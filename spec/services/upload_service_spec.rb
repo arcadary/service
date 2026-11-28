@@ -1,10 +1,10 @@
 require "rails_helper"
 require_relative "../support/screenshot_helpers"
-require_relative "../support/playthrough_hls_helpers"
+require_relative "../support/video_hls_helpers"
 
 RSpec.describe UploadService do
   include ScreenshotHelpers
-  include PlaythroughHlsHelpers
+  include VideoHlsHelpers
   include ActiveSupport::Testing::TimeHelpers
 
   def stored_screenshot
@@ -19,11 +19,12 @@ RSpec.describe UploadService do
     end
   end
 
-  it "deletes expired uploads, the private copy of a confirmed video nobody used and folders a crash left behind" do
+  it "deletes expired uploads, the unlinked media copy of a confirmed video nobody used and folders a crash left behind" do
     expired = stored_screenshot
     incomplete = partial_video(hls_transport)
     video = confirmed_upload(kind: "video", files: hls_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] })
-    expect(ActiveStorage::Blob.service.exist?("playthroughs/#{video.public_id}/index.m3u8")).to be(true)
+    playlist = VideoService.key(public_id: video.public_id, name: "index.m3u8")
+    expect(StorageConfigurationService.media_service.exist?(playlist)).to be(true)
     travel 25.hours
     live = stored_screenshot
     orphan = StorageConfigurationService.uploads_root.join(SecureRandom.uuid).tap(&:mkpath)
@@ -34,7 +35,7 @@ RSpec.describe UploadService do
     expect(UploadFile.where(upload_id: incomplete.id)).to be_empty
     expect(StorageConfigurationService.uploads_root.join(expired.public_id)).not_to exist
     expect(StorageConfigurationService.uploads_root.join(incomplete.public_id)).not_to exist
-    expect(ActiveStorage::Blob.service.exist?("playthroughs/#{video.public_id}/index.m3u8")).to be(false)
+    expect(StorageConfigurationService.media_service.exist?(playlist)).to be(false)
     expect(orphan).not_to exist
     expect(StorageConfigurationService.uploads_root.join(live.public_id, "screenshot.png")).to exist
   end

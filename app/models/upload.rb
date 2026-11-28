@@ -18,7 +18,8 @@ class Upload < ApplicationRecord
   RECEIVING = %w[requested receiving].freeze
   LIMITS = {
     "screenshot" => { file_bytes: { "image/png" => 1.megabyte }, upload_bytes: 1.megabyte, files: 1 },
-    "video" => { file_bytes: { "application/vnd.apple.mpegurl" => 1.megabyte, "video/mp2t" => 8.megabytes, "text/vtt" => 1.megabyte },
+    "video" => { file_bytes: { "application/vnd.apple.mpegurl" => 1.megabyte, "video/mp2t" => 8.megabytes, "video/mp4" => 480.megabytes,
+                               "text/vtt" => 1.megabyte },
                  upload_bytes: 2.gigabytes, files: 4096 }
   }.freeze
 
