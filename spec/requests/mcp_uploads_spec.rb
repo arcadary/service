@@ -14,6 +14,7 @@ RSpec.describe "Uploads through MCP", type: :request do
   before do
     host! "localhost"
     stub_admin_credentials
+    allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
   end
 
   def upload(type:, files:)
@@ -85,7 +86,7 @@ RSpec.describe "Uploads through MCP", type: :request do
     expect(media).to have_received(:upload).with(VideoService.key(public_id: upload_id, name: "index.m3u8"), anything, hash_including(content_type: "application/vnd.apple.mpegurl"))
   end
 
-  it "replaces the release's playthrough and deletes the previous one's files, keeping the results it was attached to" do
+  it "replaces the release's playthrough, deletes the previous one's files and purges them from the CDN, keeping the results it was attached to" do
     arguments = { release_id: release.public_id, kind: "playthrough", source_sha1: release.sha1, capture: capture }
     first = upload(type: "video", files: hls_files)
     confirm(first)
@@ -94,7 +95,8 @@ RSpec.describe "Uploads through MCP", type: :request do
     second = upload(type: "video", files: hls_fmp4_files)
     confirm(second)
 
-    expect(mcp_tool(name: "upload_video", upload_id: second, **arguments).dig("video", "id")).to eq(second)
+    expect { expect(mcp_tool(name: "upload_video", upload_id: second, **arguments).dig("video", "id")).to eq(second) }
+      .to have_enqueued_job(CdnPurgeJob).with(files: [], prefixes: [ "media.example/videos/#{first}/" ])
     expect(release.videos.reload.map(&:public_id)).to eq([ second ])
     expect(StorageConfigurationService.media_service.exist?(VideoService.key(public_id: first, name: "index.m3u8"))).to be(false)
     expect(result.reload.videos).to be_empty
@@ -131,7 +133,7 @@ RSpec.describe "Uploads through MCP", type: :request do
     expect(Upload.find_by!(public_id: second).state).to eq("confirmed")
   end
 
-  it "keeps the new publication and retries deletion when the replaced video's storage is unavailable" do
+  it "keeps the new publication and retries deletion, purging only once it succeeds, when the replaced video's storage is unavailable" do
     arguments = { release_id: release.public_id, kind: "playthrough", source_sha1: release.sha1, capture: capture }
     first = upload(type: "video", files: hls_files)
     confirm(first)
@@ -143,12 +145,12 @@ RSpec.describe "Uploads through MCP", type: :request do
 
     expect do
       expect(mcp_tool(name: "upload_video", upload_id: second, **arguments).dig("video", "id")).to eq(second)
-    end.to have_enqueued_job(VideoFileCleanupJob).with(first)
+    end.to have_enqueued_job(VideoFileCleanupJob).with(first).and have_enqueued_job(CdnPurgeJob).exactly(0).times
     expect(release.videos.reload.map(&:public_id)).to eq([ second ])
     expect(Upload.find_by!(public_id: second).state).to eq("used")
 
     allow(media).to receive(:delete_prefixed).and_call_original
-    perform_enqueued_jobs(only: VideoFileCleanupJob)
+    expect { perform_enqueued_jobs(only: VideoFileCleanupJob) }.to have_enqueued_job(CdnPurgeJob).with(files: [], prefixes: [ "media.example/videos/#{first}/" ])
     expect(media.exist?(VideoService.key(public_id: first, name: "index.m3u8"))).to be(false)
     expect(media.exist?(VideoService.key(public_id: second, name: "index.m3u8"))).to be(true)
   end

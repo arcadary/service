@@ -20,7 +20,7 @@ class McpScreenshotToolsService
     "remove_screenshot" => {
       description: "Remove one screenshot by the id list_screenshots or upload_screenshot returned. The release's public " \
         "JSON changes at once, and so does the game's picture when it was this screenshot. The image leaves the media " \
-        "bucket once no release uses it; copies the CDN already holds are not purged. Returns the release's remaining screenshots.",
+        "bucket once no release uses it and is purged from the CDN. Returns the release's remaining screenshots.",
       input: { screenshot_id: McpToolService::TEXT.merge(description: "The screenshot's id from list_screenshots or upload_screenshot.") },
       output: SCREENSHOTS,
       annotations: { read_only_hint: false, destructive_hint: true, idempotent_hint: true }

@@ -72,6 +72,23 @@ RSpec.describe ScreenshotService do
     expect { described_class.remove(screenshot_id: other.public_id) }.to raise_error(Screenshot::NotFound)
   end
 
+  it "purges an image's public URL from the CDN once its bytes are deleted, never while another screenshot uses them" do
+    screenshot = upload_screenshot(release: release)
+    other = upload_screenshot(release: create(:release, game: release.game, system: "gb", sha1: release.sha1))
+    media = ActiveStorage::Blob.services.fetch(:test_media)
+    allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
+    described_class.remove(screenshot_id: screenshot.public_id)
+    expect { perform_enqueued_jobs(only: ScreenshotBlobCleanupJob) }.not_to have_enqueued_job(CdnPurgeJob)
+
+    described_class.remove(screenshot_id: other.public_id)
+    allow(media).to receive(:delete).and_raise(IOError)
+    expect { perform_enqueued_jobs(only: ScreenshotBlobCleanupJob) }.not_to have_enqueued_job(CdnPurgeJob)
+    allow(media).to receive(:delete).and_call_original
+    expect { perform_enqueued_jobs(only: ScreenshotBlobCleanupJob) }
+      .to have_enqueued_job(CdnPurgeJob).with(files: [ "https://media.example/screenshots/#{screenshot.sha256}.png" ], prefixes: [])
+    expect(media.exist?(screenshot.blob.key)).to be(false)
+  end
+
   it "selects the smallest stable release ID, prefers its first gameplay screenshot and ignores media order and equal first checksums" do
     first = create(:release, public_id: "a", system: "c64")
     second = create(:release, public_id: "z", game: first.game, sha1: first.sha1, system: "c64")

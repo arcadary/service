@@ -1,6 +1,9 @@
 require "rails_helper"
+require_relative "../support/log_helpers"
 
 RSpec.describe "Shared private service authentication", type: :request do
+  include LogHelpers
+
   let(:username) { "disposable-admin" }
   let(:password) { "disposable:password" }
   let(:authorization) { ActionController::HttpAuthentication::Basic.encode_credentials(username, password) }
@@ -111,11 +114,7 @@ RSpec.describe "Shared private service authentication", type: :request do
   end
 
   it "silences protected successes and failures before logging and hides action exception details" do
-    output = StringIO.new
-    capture = ActiveSupport::Logger.new(output)
-    capture.level = Logger::DEBUG
-    Rails.logger.broadcast_to(capture)
-    begin
+    log = captured_log do
       private_request(authorization: authorization)
       expect_private_response(status: :ok)
       private_request(authorization: "Basic invalid-base64!")
@@ -126,10 +125,8 @@ RSpec.describe "Shared private service authentication", type: :request do
       allow(ENV).to receive(:[]).with("VALIDATION_REVIEWER_PASSWORD").and_return(nil)
       private_request(authorization: authorization)
       expect_private_response(status: :service_unavailable)
-      expect(output.string).to eq("")
-    ensure
-      Rails.logger.stop_broadcasting_to(capture)
     end
+    expect(log).to eq("")
   end
 
   it "also protects repeated-slash routes before logging or controller work" do

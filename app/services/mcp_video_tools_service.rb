@@ -29,8 +29,8 @@ class McpVideoToolsService
       annotations: { read_only_hint: true, destructive_hint: false, idempotent_hint: true }
     },
     "remove_video" => {
-      description: "Withdraw a video: delete its files from the public media bucket, detach it from compatibility results (the results " \
-        "stay) and drop it from the release's public JSON. Returns the release's remaining videos. CDN copies stay until they expire.",
+      description: "Withdraw a video: delete its files from the public media bucket and purge them from the CDN, detach it from " \
+        "compatibility results (the results stay) and drop it from the release's public JSON. Returns the release's remaining videos.",
       input: { video_id: McpToolService::TEXT.merge(description: "The video's id from upload_video or list_videos.") },
       output: LISTING,
       annotations: { read_only_hint: false, destructive_hint: true, idempotent_hint: true }

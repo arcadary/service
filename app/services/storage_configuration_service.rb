@@ -7,6 +7,10 @@ class StorageConfigurationService
     Rails.application.config.x.media_base_url
   end
 
+  def self.media_url(key:)
+    "#{media_base_url}/#{key}"
+  end
+
   def self.media_service
     ActiveStorage::Blob.service
   end

@@ -98,6 +98,7 @@ class ScreenshotService
     return if Screenshot.exists?(blob_id: blob.id)
 
     blob.delete
+    CdnService.purge_later(files: [ StorageConfigurationService.media_url(key: blob.key) ])
     blob.destroy!
   end
 

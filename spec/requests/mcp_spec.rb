@@ -1,7 +1,9 @@
 require "swagger_helper"
+require_relative "../support/log_helpers"
 require_relative "../support/mcp_helpers"
 
 RSpec.describe "Authenticated catalog MCP", type: :request do
+  include LogHelpers
   include McpHelpers
 
   let(:Authorization) { admin_authorization }
@@ -179,21 +181,15 @@ RSpec.describe "Authenticated catalog MCP", type: :request do
 
   it "suppresses private bodies, checksums, audit notes and credentials before Rails request logging" do
     release = create(:release)
-    output = StringIO.new
-    capture = ActiveSupport::Logger.new(output)
-    capture.level = Logger::DEBUG
-    Rails.logger.broadcast_to(capture)
-    begin
+    log = captured_log do
       mcp_result(name: "get_release", sha1: release.sha1)
       post "/mcp", params: '{broken "reason":"private note"', headers: mcp_headers
       mcp_rpc(method: "tools/list", headers: { "Host" => "hostile.invalid" })
       mcp_rpc(method: "tools/list", headers: { "Authorization" => "Basic malformed!" })
       allow(McpCatalogToolsService).to receive(:tools).and_raise("private note")
       mcp_rpc(method: "tools/list")
-      expect(output.string).to eq("")
-    ensure
-      Rails.logger.stop_broadcasting_to(capture)
     end
+    expect(log).to eq("")
   end
 
   it "reads catalog metadata through SDK structured results" do
