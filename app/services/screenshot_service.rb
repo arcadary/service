@@ -8,8 +8,8 @@ class ScreenshotService
     end
   end
 
-  def self.file_type?(content_type:, bytes:)
-    content_type == "image/png" && bytes.start_with?(ScreenshotPngService::SIGNATURE)
+  def self.file_type?(content_type:, head:, size:)
+    content_type == "image/png" && head.start_with?(ScreenshotPngService::SIGNATURE)
   end
 
   def self.check(upload:)

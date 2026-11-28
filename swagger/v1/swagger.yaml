@@ -427,9 +427,15 @@ paths:
         until the upload is confirmed, used or expires 24 hours after request_upload.
         The upload_id comes from the MCP tool request_upload, whose limits apply;
         name is the file''s package-relative path. Send the file''s Content-Type and
-        its SHA-256 in Content-Digest (sha-256=:BASE64:). Each file is checked on
-        arrival: digest, size and file type. Sending the same name with the same digest
-        again changes nothing.'
+        its SHA-256 in Content-Digest (sha-256=:BASE64:). A body is at most 32 MiB
+        (limits.part_bytes). A larger file goes in parts, in order: each PUT carries
+        Content-Range: bytes FIRST-LAST/TOTAL, where FIRST is the file''s received
+        bytes so far and TOTAL its whole size, and the part''s own SHA-256 in Content-Digest.
+        When the last byte arrives the file is complete: its whole SHA-256 is computed
+        and its file type checked. Each file is checked on arrival: digest, size and
+        file type. Sending a complete file again whole with the same digest changes
+        nothing; after an interruption, GET the upload and send each file from its
+        received bytes.'
       parameters:
       - name: upload_id
         in: path
@@ -447,9 +453,17 @@ paths:
         schema:
           type: string
           pattern: "^sha-256=:[A-Za-z0-9+/]{43}=:$"
+      - name: Content-Range
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: "^bytes [0-9]+-[0-9]+/[0-9]+$"
+        description: 'Only for a file sent in parts: this part''s first and last byte
+          and the whole file''s size.'
       responses:
         '200':
-          description: file stored, or the same file sent again
+          description: file or part stored, or the same file sent again
           headers:
             Cache-Control:
               schema:
@@ -461,7 +475,8 @@ paths:
               schema:
                 "$ref": "#/components/schemas/UploadFile"
         '400':
-          description: interrupted read
+          description: interrupted read, or a malformed Content-Range or one that
+            does not match the body
           headers:
             Cache-Control:
               schema:
@@ -480,6 +495,7 @@ paths:
                     type: string
                     enum:
                     - interrupted_transfer
+                    - invalid_range
         '401':
           description: authentication failed
           headers:
@@ -521,8 +537,9 @@ paths:
                     enum:
                     - not_found
         '409':
-          description: upload no longer takes files, or the name holds a different
-            file
+          description: upload no longer takes files, the name holds a different file,
+            or a part does not start at the received bytes or races another PUT of
+            the file
           headers:
             Cache-Control:
               schema:
@@ -562,7 +579,8 @@ paths:
                     enum:
                     - upload_expired
         '413':
-          description: a file or the upload exceeds its cap
+          description: a file or the upload exceeds its cap, or a body exceeds 32
+            MiB
           headers:
             Cache-Control:
               schema:
@@ -581,6 +599,7 @@ paths:
                     type: string
                     enum:
                     - upload_too_large
+                    - part_too_large
         '422':
           description: digest, size, name, type or file check failed
           headers:
@@ -665,8 +684,10 @@ paths:
       summary: An upload's state and files
       security:
       - private_service_basic: []
-      description: 'Lists the files stored so far, so an interrupted upload resumes
-        by sending the missing ones. States: requested, receiving, checking (confirm_upload
+      description: 'Lists every file with its size, the bytes received so far and
+        whether it is complete, so an interrupted upload resumes exactly: send each
+        missing file, and each incomplete file from its received bytes. A complete
+        file has its whole SHA-256. States: requested, receiving, checking (confirm_upload
         is checking it in the background), confirmed, rejected (with rejection_reason)
         and used.'
       parameters:
@@ -777,6 +798,8 @@ components:
             required:
             - name
             - size
+            - received
+            - complete
             - sha256
             properties:
               name:
@@ -784,15 +807,28 @@ components:
               size:
                 type: integer
                 minimum: 1
+                description: The whole file's size in bytes.
+              received:
+                type: integer
+                minimum: 1
+                description: Bytes stored so far; the next part starts at this offset.
+              complete:
+                type: boolean
+                description: Whether every byte has arrived.
               sha256:
-                type: string
+                type:
+                - string
+                - 'null'
                 pattern: "^[0-9a-f]{64}$"
+                description: The whole file's SHA-256 once complete, otherwise null.
     UploadFile:
       type: object
       additionalProperties: false
       required:
       - name
       - size
+      - received
+      - complete
       - sha256
       properties:
         name:
@@ -800,9 +836,20 @@ components:
         size:
           type: integer
           minimum: 1
+          description: The whole file's size in bytes.
+        received:
+          type: integer
+          minimum: 1
+          description: Bytes stored so far; the next part starts at this offset.
+        complete:
+          type: boolean
+          description: Whether every byte has arrived.
         sha256:
-          type: string
+          type:
+          - string
+          - 'null'
           pattern: "^[0-9a-f]{64}$"
+          description: The whole file's SHA-256 once complete, otherwise null.
     ControllerProfile:
       type: object
       required:

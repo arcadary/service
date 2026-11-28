@@ -8,6 +8,6 @@ class UploadFileDecorator
   end
 
   def as_json(*)
-    { "name" => @file.name, "size" => @file.byte_size, "sha256" => @file.sha256 }
+    { "name" => @file.name, "size" => @file.byte_size, "received" => @file.received_bytes, "complete" => @file.complete?, "sha256" => @file.sha256 }
   end
 end

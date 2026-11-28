@@ -2,14 +2,17 @@ class McpUploadToolsService
   ERRORS = {
     Upload::InvalidInput => "invalid_input", Screenshot::InvalidKind => "invalid_input",
     Upload::NotFound => "not_found", Release::ReleaseNotFound => "not_found",
-    Upload::Expired => "upload_expired", Upload::Conflict => "upload_conflict",
+    Upload::Expired => "upload_expired", Upload::Conflict => "upload_conflict", Upload::Incomplete => "upload_incomplete",
     Screenshot::InvalidImage => "upload_rejected", Playthrough::TargetMismatch => "target_mismatch",
     Upload::StorageDisabled => "uploads_disabled",
     Upload::StorageUnavailable => "storage_unavailable", Screenshot::StorageUnavailable => "storage_unavailable"
   }.freeze
   UPLOAD_ID = McpToolService::TEXT.merge(description: "upload_id returned by request_upload.").freeze
   FILE = McpToolService.object_schema(properties: {
-    name: { type: "string" }, size: { type: "integer", minimum: 1 }, sha256: { type: "string", pattern: "^[0-9a-f]{64}$" }
+    name: { type: "string" }, size: { type: "integer", minimum: 1, description: "The whole file's size in bytes." },
+    received: { type: "integer", minimum: 1, description: "Bytes stored so far; the next part starts at this offset." },
+    complete: { type: "boolean", description: "Whether every byte has arrived." },
+    sha256: { type: [ "string", "null" ], pattern: "^[0-9a-f]{64}$", description: "The whole file's SHA-256 once complete, otherwise null." }
   }).freeze
   UPLOAD = McpToolService.object_schema(properties: {
     upload_id: { type: "string" }, type: { type: "string", enum: Upload::LIMITS.keys }, state: { type: "string", enum: Upload::STATES },
@@ -20,7 +23,9 @@ class McpUploadToolsService
       description: "Start an upload of a screenshot (one PNG) or a playthrough video (an HLS package: index.m3u8, optional " \
         "variant playlists, .ts segments and an optional chapters.vtt). PUT each file to upload_url followed by its " \
         "package-relative name, with the same Basic credentials, its Content-Type and its SHA-256 in Content-Digest " \
-        "(sha-256=:BASE64:), within limits. Then call confirm_upload. Expires 24 hours after this call.",
+        "(sha-256=:BASE64:), within limits. A file larger than limits.part_bytes goes in parts, in order, each with " \
+        "Content-Range: bytes FIRST-LAST/TOTAL and its own SHA-256 in Content-Digest. Then call confirm_upload. " \
+        "Expires 24 hours after this call.",
       input: { type: { type: "string", enum: Upload::LIMITS.keys } },
       output: McpToolService.object_schema(properties: {
         upload_id: { type: "string" }, type: { type: "string" }, expires_at: { type: "string", format: "date-time" },
@@ -32,7 +37,7 @@ class McpUploadToolsService
       description: "Close an upload to further files and check it as a whole in the background: one PNG, or an HLS package " \
         "whose playlists, segments and chapters agree, which is then stored privately. Returns state checking; call it " \
         "again until it is confirmed, or rejected with rejection_reason (its files are deleted). Back at receiving means " \
-        "the check could not finish: confirm again.",
+        "the check could not finish: confirm again. upload_incomplete means a file still lacks parts: send them first.",
       input: { upload_id: UPLOAD_ID },
       output: UPLOAD,
       annotations: { read_only_hint: false, destructive_hint: false, idempotent_hint: true }

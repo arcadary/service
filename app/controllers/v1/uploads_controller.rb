@@ -4,6 +4,8 @@ module V1
     rescue_from Upload::Conflict, with: -> { render_error("upload_conflict", status: :conflict) }
     rescue_from Upload::Expired, with: -> { render_error("upload_expired", status: :gone) }
     rescue_from Upload::TooLarge, with: -> { render_error("upload_too_large", status: :content_too_large) }
+    rescue_from Upload::PartTooLarge, with: -> { render_error("part_too_large", status: :content_too_large) }
+    rescue_from Upload::InvalidRange, with: -> { render_error("invalid_range", status: :bad_request) }
     rescue_from Upload::Rejected, with: -> { render_error("upload_rejected", status: :unprocessable_content) }
     rescue_from Upload::Full, with: -> { render_error("uploads_full", status: :insufficient_storage) }
     rescue_from Upload::InterruptedTransfer, with: -> { render_error("interrupted_transfer", status: :bad_request) }
@@ -27,7 +29,8 @@ module V1
 
       def receive_file
         @file = UploadService.receive(upload_id: params[:upload_id].to_s, name: params[:name].to_s, io: request.body,
-          content_type: request.media_type, content_length: request.content_length&.to_i, digest: request.headers["Content-Digest"])
+          content_type: request.media_type, content_length: request.content_length&.to_i, digest: request.headers["Content-Digest"],
+          content_range: request.headers["Content-Range"])
       end
   end
 end

@@ -13,8 +13,15 @@ RSpec.describe UploadService do
     end
   end
 
+  def partial_video(bytes)
+    described_class.create(kind: "video").tap do |upload|
+      receive_part(upload: upload, name: "media.ts", bytes: bytes, range: 0..187, content_type: "video/mp2t")
+    end
+  end
+
   it "deletes expired uploads, the private copy of a confirmed video nobody used and folders a crash left behind" do
     expired = stored_screenshot
+    incomplete = partial_video(hls_transport)
     video = confirmed_upload(kind: "video", files: hls_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] })
     expect(ActiveStorage::Blob.service.exist?("playthroughs/#{video.public_id}/index.m3u8")).to be(true)
     travel 25.hours
@@ -23,8 +30,10 @@ RSpec.describe UploadService do
 
     UploadCleanupJob.perform_now
 
-    expect(Upload.where(id: [ expired.id, video.id ])).to be_empty
+    expect(Upload.where(id: [ expired.id, video.id, incomplete.id ])).to be_empty
+    expect(UploadFile.where(upload_id: incomplete.id)).to be_empty
     expect(StorageConfigurationService.uploads_root.join(expired.public_id)).not_to exist
+    expect(StorageConfigurationService.uploads_root.join(incomplete.public_id)).not_to exist
     expect(ActiveStorage::Blob.service.exist?("playthroughs/#{video.public_id}/index.m3u8")).to be(false)
     expect(orphan).not_to exist
     expect(StorageConfigurationService.uploads_root.join(live.public_id, "screenshot.png")).to exist
@@ -38,5 +47,12 @@ RSpec.describe UploadService do
     UploadCheckJob.perform_now(upload.id)
     described_class.use(upload_id: upload.public_id, kind: "screenshot") { :used }
     expect(stored_screenshot.files.size).to eq(1)
+  end
+
+  it "counts an incomplete file's whole size against the disk quota from its first part" do
+    transport = hls_transport
+    stub_const("Upload::QUOTA_BYTES", transport.bytesize + png.bytesize - 1)
+    partial_video(transport)
+    expect { stored_screenshot }.to raise_error(Upload::Full)
   end
 end
