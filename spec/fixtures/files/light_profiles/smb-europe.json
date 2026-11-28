@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "smb",
+  "revision": 1,
+  "title": "Super Mario Bros.",
+  "system": "nes",
+  "files": ["353bc2203f8626c5a52cf1e47264acad07503c01"],
+  "tested": { "core": "mesen", "core_version": "0.9.9" },
+  "values": {
+    "timer": { "source": "system_ram", "offset": "0x7F8", "type": "digits", "length": 3 },
+    "state": { "source": "system_ram", "offset": "0xE" },
+    "lives": { "source": "system_ram", "offset": "0x75A" }
+  },
+  "active_when": [{ "value": "timer", "above": 0 }],
+  "layers": [
+    {
+      "show": "countdown", "value": "timer", "max": 400, "warn": 0.25,
+      "colours": [{ "upto": 0.25, "colour": "#ff2000" }, { "upto": 0.5, "colour": "#ffa000" }, { "upto": 1, "colour": "#20ff40" }]
+    },
+    { "show": "flash", "colour": "#ff0000", "rate": 2, "when": [{ "value": "state", "equals": 11 }] }
+  ]
+}

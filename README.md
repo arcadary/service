@@ -11,6 +11,7 @@ The remote service for [Arcadary](https://github.com/arcadary/arcadary): a Rails
 - `register_release` (MCP) adds a release by checksum metadata alone, through the audited catalog operations. See [Registering releases over MCP](#registering-releases-over-mcp).
 - Shared database operations create and correct catalog metadata with expected authoring revisions, retry protection and atomic audit history. Aliases and retained source values stay internal. See [Catalog authoring](#catalog-authoring).
 - The admin records per-device compatibility (`works`, `attention`, `does_not_work` or `unknown` per release and device class, with core, core version, startup revision, evidence, a short reason and required input devices) through MCP; the release response returns the newest current result per device as `release.compatibility`, `unknown` when none. See [Device compatibility](#device-compatibility).
+- The admin records light profiles through MCP: declarative documents, bound to the exact files they were verified with, that tell the launcher what to show on the Steam Machine's light strip. The release response lists the current one of each as `release.lights`. See [Light profiles](#light-profiles).
 
 ## Setup
 
@@ -226,6 +227,37 @@ Every release response carries `release.compatibility`:
 ```
 
 Each device class shows the newest result whose `startup_revision` is still the release's current one, or `{"status":"unknown"}`. A Steam Machine result never fills in for Steam Deck, and a media or startup correction turns both back to unknown until someone plays the file again. The service cannot see a launcher's core version, so it returns the core and version tested; a launcher compares them with its own. Unknown must never stop a player launching a file. These follow the owner's decision on per-device states (Uberblick, "What can a player be told about a release's support on a device?"): Works, Attention (!), Does not work and Unknown, and no state blocks Play. Attention has two sources. One is a recorded `attention` result. The other is a needed input device that is not connected: `requires_input` is separate from `status`, and only the launcher can see what is connected, so it shows Attention for a missing device. Does not work outranks Attention. The reviewer's name stays internal. Recording a result refreshes the release's and its media's ETag and Last-Modified; reads stay anonymous and cacheable for 300 seconds.
+
+## Light profiles
+
+The Steam Machine's light strip can show what is happening in a game, such as Link's hearts in Zelda. A light profile says how: values read from the running game or from a core's LED, the conditions under which it shows, and the layers drawn from those values. It is data only, with no scripts or expressions; the launcher interprets it, and its parser is the authority on the format. The tools and the rules are in [docs/mcp.md](docs/mcp.md#light-profiles).
+
+Every profile is bound to the exact files it was verified with, each a media file of a catalog release of the profile's system; profiles for a whole system, with no files, are not accepted yet. The admin records a profile over MCP after a reviewer has watched it work on those files, and it is public as soon as it is recorded. Revisions are append-only and numbered by the service, and a withdrawn revision gives way to the newest one left.
+
+Every release response carries `release.lights`: the current revision's document of every profile of the release's system that binds one of its files, exactly as recorded, ordered by profile id, and `[]` when there is none. A media response carries it on each release. The first trial is Zelda: A Link to the Past (USA):
+
+```json
+"lights": [
+  {
+    "schema": 1, "id": "alttp", "revision": 1, "title": "The Legend of Zelda: A Link to the Past", "system": "snes",
+    "files": ["6d4f10a8b10e10dbe624cb23cf03b88bb8252973"], "tested": { "core": "bsnes", "core_version": "115" },
+    "values": {
+      "module": { "source": "system_ram", "offset": "0x10" },
+      "health": { "source": "system_ram", "offset": "0xF36D" },
+      "max_health": { "source": "system_ram", "offset": "0xF36C" }
+    },
+    "active_when": [{ "value": "module", "in": [7, 9, 14] }, { "value": "max_health", "above": 0 }],
+    "layers": [
+      { "show": "segments", "value": "health", "max": "max_health", "unit": 8,
+        "colours": [{ "upto": 0.25, "colour": "#ff1000" }, { "upto": 1, "colour": "#ff2050" }],
+        "flash_when": [{ "value": "health", "below": 9 }], "rate": 1 },
+      { "show": "flash", "colour": "#ffffff", "rate": 2, "when": [{ "value": "health", "decreased_within": 0.25 }] }
+    ]
+  }
+]
+```
+
+Recording or withdrawing a revision refreshes the ETag and Last-Modified of every release that holds one of the profile's files; reads stay anonymous and cacheable for 300 seconds.
 
 ## Uploads
 

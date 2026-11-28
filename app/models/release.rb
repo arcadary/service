@@ -14,6 +14,7 @@ class Release < ApplicationRecord
   has_many :screenshots, -> { in_order_of(:kind, %w[title gameplay]).order(:id) }, dependent: :restrict_with_exception, inverse_of: :release
   has_many :videos, -> { order(:id) }, dependent: :restrict_with_exception, inverse_of: :release
   has_many :compatibility_results, -> { order(:id) }, dependent: :restrict_with_exception, inverse_of: :release
+  has_many :current_light_profile_revisions, -> { current }, through: :media_files, source: :light_profile_revisions
   accepts_nested_attributes_for :release_media, allow_destroy: true
 
   attribute :public_id, :string, default: -> { SecureRandom.uuid }
