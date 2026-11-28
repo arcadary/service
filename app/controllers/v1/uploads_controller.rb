@@ -27,7 +27,8 @@ module V1
 
       def receive_file
         @file = UploadService.receive(upload_id: params[:upload_id].to_s, name: params[:name].to_s, io: request.body,
-          content_type: request.media_type, content_length: request.content_length&.to_i, digest: request.headers["Content-Digest"])
+          content_type: request.media_type, content_length: request.content_length&.to_i, digest: request.headers["Content-Digest"],
+          content_range: request.headers["Content-Range"])
       end
   end
 end

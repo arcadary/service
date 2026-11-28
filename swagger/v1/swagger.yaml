@@ -427,13 +427,14 @@ paths:
       summary: Store one file of an upload
       security:
       - private_service_basic: []
-      description: 'Stores one file, exactly as sent, on the service host''s own disk
+      description: Stores one file, exactly as sent, on the service host's own disk
         until the upload is confirmed, used or expires 24 hours after request_upload.
         The upload_id comes from the MCP tool request_upload, whose limits apply;
-        name is the file''s package-relative path. Send the file''s Content-Type and
-        its SHA-256 in Content-Digest (sha-256=:BASE64:). Each file is checked on
-        arrival: digest, size and file type. Sending the same name with the same digest
-        again changes nothing.'
+        name is the file's package-relative path. Send the file's Content-Type and
+        its SHA-256 in Content-Digest (sha-256=:BASE64:). A file over limits.part_bytes
+        goes in parts with Content-Range, as https://github.com/arcadary/service/blob/main/README.md#large-files-in-parts
+        describes. Sending a complete file again whole with the same digest changes
+        nothing.
       parameters:
       - name: upload_id
         in: path
@@ -451,9 +452,17 @@ paths:
         schema:
           type: string
           pattern: "^sha-256=:[A-Za-z0-9+/]{43}=:$"
+      - name: Content-Range
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: "^bytes [0-9]+-[0-9]+/[0-9]+$"
+        description: 'Only for a file sent in parts: this part''s first and last byte
+          and the whole file''s size.'
       responses:
         '200':
-          description: file stored, or the same file sent again
+          description: file or part stored, or the same file sent again
           headers:
             Cache-Control:
               schema:
@@ -525,8 +534,9 @@ paths:
                     enum:
                     - not_found
         '409':
-          description: upload no longer takes files, or the name holds a different
-            file
+          description: upload no longer takes files, the name holds a different file,
+            or a part does not start at the received bytes or races another PUT of
+            the file
           headers:
             Cache-Control:
               schema:
@@ -566,7 +576,7 @@ paths:
                     enum:
                     - upload_expired
         '413':
-          description: a file or the upload exceeds its cap
+          description: a file, a part or the upload exceeds its cap
           headers:
             Cache-Control:
               schema:
@@ -586,7 +596,7 @@ paths:
                     enum:
                     - upload_too_large
         '422':
-          description: digest, size, name, type or file check failed
+          description: digest, size, name, type, Content-Range or file check failed
           headers:
             Cache-Control:
               schema:
@@ -673,8 +683,9 @@ paths:
       summary: An upload's state and files
       security:
       - private_service_basic: []
-      description: 'Lists the files stored so far, so an interrupted upload resumes
-        by sending the missing ones. States: requested, receiving, checking (confirm_upload
+      description: 'Lists every file with its size, the bytes received so far, whether
+        it is complete and, once complete, its SHA-256, so an interrupted upload resumes
+        by sending what is missing. States: requested, receiving, checking (confirm_upload
         is checking it in the background), confirmed, rejected (with rejection_reason)
         and used.'
       parameters:
@@ -825,6 +836,8 @@ components:
             required:
             - name
             - size
+            - received
+            - complete
             - sha256
             properties:
               name:
@@ -832,15 +845,28 @@ components:
               size:
                 type: integer
                 minimum: 1
+                description: The whole file's size in bytes.
+              received:
+                type: integer
+                minimum: 1
+                description: Bytes stored so far; the next part starts at this offset.
+              complete:
+                type: boolean
+                description: Whether every byte has arrived.
               sha256:
-                type: string
+                type:
+                - string
+                - 'null'
                 pattern: "^[0-9a-f]{64}$"
+                description: The whole file's SHA-256 once complete, otherwise null.
     UploadFile:
       type: object
       additionalProperties: false
       required:
       - name
       - size
+      - received
+      - complete
       - sha256
       properties:
         name:
@@ -848,9 +874,20 @@ components:
         size:
           type: integer
           minimum: 1
+          description: The whole file's size in bytes.
+        received:
+          type: integer
+          minimum: 1
+          description: Bytes stored so far; the next part starts at this offset.
+        complete:
+          type: boolean
+          description: Whether every byte has arrived.
         sha256:
-          type: string
+          type:
+          - string
+          - 'null'
           pattern: "^[0-9a-f]{64}$"
+          description: The whole file's SHA-256 once complete, otherwise null.
     ControllerProfile:
       type: object
       required:

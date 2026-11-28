@@ -1,6 +1,14 @@
 class UploadService
   DIGEST = %r{(?:\A|,)\s*sha-256=:([A-Za-z0-9+/]{43}=):\s*(?:,|\z)}
+  CONTENT_RANGE = %r{\Abytes (\d{1,15})-(\d{1,15})/(\d{1,15})\z}
+  HEAD_BYTES = 16
+  CHUNK_BYTES = 1.megabyte
   KEPT = %w[requested receiving checking confirmed].freeze
+  Part = Data.define(:offset, :length, :total) do
+    def last?
+      offset + length == total
+    end
+  end
 
   def self.create(kind:)
     raise Upload::InvalidInput unless Upload::LIMITS.key?(kind)
@@ -17,37 +25,27 @@ class UploadService
     upload
   end
 
-  def self.receive(upload_id:, name:, io:, content_type:, content_length:, digest:)
+  def self.receive(upload_id:, name:, io:, content_type:, content_length:, digest:, content_range: nil)
     upload = find_by(upload_id: upload_id)
     raise Upload::Conflict unless Upload::RECEIVING.include?(upload.state)
 
     sha256 = sha256(digest: digest)
-    unless UploadFile.valid_name?(name) && upload.limits.fetch(:content_types).include?(content_type) &&
-        content_length.is_a?(Integer) && content_length.positive?
-      raise Upload::Rejected
-    end
+    file_bytes = upload.limits.fetch(:file_bytes)[content_type]
+    raise Upload::Rejected unless UploadFile.valid_name?(name) && file_bytes && content_length.is_a?(Integer) && content_length.positive?
 
-    require_room!(upload: upload, size: content_length) unless upload.files.exists?(name: name)
-    bytes = read(io: io, limit: upload.limits.fetch(:file_bytes))
-    unless bytes.bytesize == content_length && Digest::SHA256.hexdigest(bytes) == sha256 &&
-        handler(upload: upload).file_type?(content_type: content_type, bytes: bytes)
-      raise Upload::Rejected
-    end
+    part = part(content_range: content_range, length: content_length)
+    raise Upload::TooLarge if part.total > file_bytes || part.length > upload.limits.fetch(:part_bytes)
 
-    file = record(upload: upload, name: name, byte_size: content_length, sha256: sha256, content_type: content_type)
-    begin
-      UploadStorageService.write(upload: upload, name: name, bytes: bytes)
-    rescue Upload::StorageUnavailable
-      file.destroy if file.previously_new_record?
-      raise
-    end
-    file
+    store(upload: upload, name: name, io: io, part: part, sha256: sha256, content_type: content_type)
   end
 
   def self.confirm(upload_id:)
     upload = find_by(upload_id: upload_id)
     return upload if %w[checking confirmed rejected].include?(upload.state)
-    raise Upload::Conflict unless Upload.where(id: upload.id, state: "receiving").update_all(state: "checking", updated_at: Time.current) == 1
+    unless Upload.where(id: upload.id, state: "receiving").where.not(id: UploadFile.incomplete.select(:upload_id))
+        .update_all(state: "checking", updated_at: Time.current) == 1
+      raise upload.files.incomplete.exists? ? Upload::Incomplete : Upload::Conflict
+    end
 
     UploadCheckJob.perform_later(upload.id)
     upload.reload
@@ -104,37 +102,111 @@ class UploadService
   end
   private_class_method :sha256
 
+  def self.part(content_range:, length:)
+    return Part.new(offset: 0, length: length, total: length) unless content_range
+
+    first, last, total = CONTENT_RANGE.match(content_range)&.captures&.map(&:to_i)
+    unless first && last < total && last - first + 1 == length && (first.positive? || length >= [ HEAD_BYTES, total ].min)
+      raise Upload::Rejected
+    end
+
+    Part.new(offset: first, length: length, total: total)
+  end
+  private_class_method :part
+
+  def self.store(upload:, name:, io:, part:, sha256:, content_type:)
+    UploadStorageService.lock(upload: upload, name: name) do |data|
+      file = upload.files.find_by(name: name)
+      if file && part.offset.zero? && part.last?
+        resent(file: file, io: io, part: part, sha256: sha256, content_type: content_type)
+      else
+        continue!(upload: upload, file: file, part: part, content_type: content_type)
+        append(upload: upload, file: file, name: name, data: data, io: io, part: part, sha256: sha256, content_type: content_type)
+      end
+    end
+  end
+  private_class_method :store
+
+  def self.resent(file:, io:, part:, sha256:, content_type:)
+    raise Upload::Conflict unless file.complete? && file.sha256 == sha256 && file.content_type == content_type
+    raise Upload::Rejected unless stream(io: io, length: part.length) == sha256
+
+    file
+  end
+  private_class_method :resent
+
+  def self.continue!(upload:, file:, part:, content_type:)
+    if file
+      raise Upload::Conflict unless file.received_bytes == part.offset && file.byte_size == part.total && file.content_type == content_type
+    else
+      raise Upload::Conflict unless part.offset.zero?
+
+      require_room!(upload: upload, size: part.total)
+    end
+  end
+  private_class_method :continue!
+
+  def self.append(upload:, file:, name:, data:, io:, part:, sha256:, content_type:)
+    UploadStorageService.resume_at(file: data, offset: part.offset)
+    streamed = stream(io: io, length: part.length) do |chunk|
+      require_type!(upload: upload, content_type: content_type, head: chunk.byteslice(0, HEAD_BYTES), size: part.total) if data.pos.zero?
+      data.write(chunk)
+    end
+    raise Upload::Rejected unless streamed == sha256
+
+    data.flush
+    file_sha256 =
+      if part.last?
+        part.offset.zero? ? sha256 : Digest::SHA256.file(data.path).hexdigest
+      end
+    record(upload: upload, file: file, name: name, part: part, sha256: file_sha256, content_type: content_type)
+  end
+  private_class_method :append
+
+  def self.require_type!(upload:, content_type:, head:, size:)
+    raise Upload::Rejected unless handler(upload: upload).file_type?(content_type: content_type, head: head, size: size)
+  end
+  private_class_method :require_type!
+
   def self.require_room!(upload:, size:)
     limits = upload.limits
-    raise Upload::TooLarge if size > limits.fetch(:file_bytes) || upload.files.count >= limits.fetch(:files) ||
-      upload.files.sum(:byte_size) + size > limits.fetch(:upload_bytes)
+    raise Upload::TooLarge if upload.files.count >= limits.fetch(:files) || upload.files.sum(:byte_size) + size > limits.fetch(:upload_bytes)
 
     stored = UploadFile.joins(:upload).where(uploads: { state: KEPT }).sum(:byte_size)
     raise Upload::Full if stored + size > Upload::QUOTA_BYTES
   end
   private_class_method :require_room!
 
-  def self.read(io:, limit:)
-    bytes = io.read(limit + 1).to_s.b
-    raise Upload::TooLarge if bytes.bytesize > limit
+  def self.stream(io:, length:)
+    digest = Digest::SHA256.new
+    received = 0
+    buffer = String.new
+    while received <= length && read(io: io, length: [ CHUNK_BYTES, length + 1 - received ].min, buffer: buffer)
+      received += buffer.bytesize
+      digest.update(buffer)
+      yield buffer if block_given?
+    end
+    raise Upload::Rejected unless received == length
 
-    bytes
+    digest.hexdigest
+  end
+  private_class_method :stream
+
+  def self.read(io:, length:, buffer:)
+    io.read(length, buffer)
   rescue IOError, EOFError, SystemCallError
     raise Upload::InterruptedTransfer
   end
   private_class_method :read
 
-  def self.record(upload:, name:, byte_size:, sha256:, content_type:)
-    file = Upload.transaction do
+  def self.record(upload:, file:, name:, part:, sha256:, content_type:)
+    Upload.transaction do
       raise Upload::Conflict unless Upload.where(id: upload.id, state: Upload::RECEIVING).update_all(state: "receiving", updated_at: Time.current) == 1
 
-      upload.files.create_or_find_by!(name: name) do |created|
-        created.assign_attributes(byte_size: byte_size, sha256: sha256, content_type: content_type)
-      end
+      file ||= UploadFile.new(upload: upload, name: name, byte_size: part.total, content_type: content_type)
+      file.update!(received_bytes: part.offset + part.length, sha256: sha256)
+      file
     end
-    raise Upload::Conflict unless file.sha256 == sha256 && file.content_type == content_type
-
-    file
   end
   private_class_method :record
 end

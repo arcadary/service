@@ -7,17 +7,20 @@ class Upload < ApplicationRecord
   class Rejected < StandardError; end
   class Full < StandardError; end
   class InterruptedTransfer < StandardError; end
+  class Incomplete < StandardError; end
   class StorageDisabled < StandardError; end
   class StorageUnavailable < StandardError; end
 
   LIFETIME = 24.hours
   QUOTA_BYTES = 10.gigabytes
+  PART_BYTES = 32.megabytes
   STATES = %w[requested receiving checking confirmed rejected used].freeze
   RECEIVING = %w[requested receiving].freeze
   LIMITS = {
-    "screenshot" => { file_bytes: 1.megabyte, upload_bytes: 1.megabyte, files: 1, content_types: %w[image/png] },
-    "video" => { file_bytes: 8.megabytes, upload_bytes: 2.gigabytes, files: 4096,
-                 content_types: %w[application/vnd.apple.mpegurl video/mp2t video/mp4 text/vtt] }
+    "screenshot" => { file_bytes: { "image/png" => 1.megabyte }, upload_bytes: 1.megabyte, files: 1 },
+    "video" => { file_bytes: { "application/vnd.apple.mpegurl" => 1.megabyte, "video/mp2t" => 8.megabytes, "video/mp4" => 480.megabytes,
+                               "text/vtt" => 1.megabyte },
+                 upload_bytes: 2.gigabytes, files: 4096 }
   }.freeze
 
   has_many :files, -> { order(:name) }, class_name: "UploadFile", dependent: :delete_all, inverse_of: :upload
@@ -29,7 +32,7 @@ class Upload < ApplicationRecord
   attr_readonly :public_id, :kind, :expires_at
 
   def limits
-    LIMITS.fetch(kind)
+    LIMITS.fetch(kind).merge(part_bytes: PART_BYTES)
   end
 
   def expired?
