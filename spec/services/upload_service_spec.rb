@@ -15,7 +15,7 @@ RSpec.describe UploadService do
 
   def partial_video(bytes)
     described_class.create(kind: "video").tap do |upload|
-      receive_part(upload: upload, name: "media.ts", bytes: bytes, range: 0..187, content_type: "video/mp2t")
+      receive_file(upload: upload, name: "media.ts", bytes: bytes, range: 0..187, content_type: "video/mp2t")
     end
   end
 

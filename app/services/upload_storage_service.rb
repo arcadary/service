@@ -1,6 +1,4 @@
 class UploadStorageService
-  CHUNK_BYTES = 1.megabyte
-
   def self.lock(upload:, name:)
     path = path(upload: upload, name: name)
     path.dirname.mkpath
@@ -13,21 +11,11 @@ class UploadStorageService
     raise Upload::StorageUnavailable
   end
 
-  def self.write(file:, offset:)
+  def self.resume_at(file:, offset:)
+    raise Upload::StorageUnavailable if file.size < offset
+
     file.truncate(offset)
     file.seek(offset)
-    yield
-  rescue StandardError
-    file.truncate(offset)
-    raise
-  end
-
-  def self.sha256(file:)
-    Digest::SHA256.file(file.path).hexdigest
-  end
-
-  def self.head(file:, length:)
-    File.binread(file.path, length)
   end
 
   def self.read(upload:, name:)

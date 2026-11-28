@@ -7,8 +7,6 @@ class Upload < ApplicationRecord
   class Rejected < StandardError; end
   class Full < StandardError; end
   class InterruptedTransfer < StandardError; end
-  class InvalidRange < StandardError; end
-  class PartTooLarge < StandardError; end
   class Incomplete < StandardError; end
   class StorageDisabled < StandardError; end
   class StorageUnavailable < StandardError; end
@@ -19,9 +17,9 @@ class Upload < ApplicationRecord
   STATES = %w[requested receiving checking confirmed rejected used].freeze
   RECEIVING = %w[requested receiving].freeze
   LIMITS = {
-    "screenshot" => { file_bytes: 1.megabyte, upload_bytes: 1.megabyte, files: 1, content_types: %w[image/png] },
-    "video" => { file_bytes: 480.megabytes, upload_bytes: 2.gigabytes, files: 4096,
-                 content_types: %w[application/vnd.apple.mpegurl video/mp2t text/vtt] }
+    "screenshot" => { file_bytes: { "image/png" => 1.megabyte }, upload_bytes: 1.megabyte, files: 1 },
+    "video" => { file_bytes: { "application/vnd.apple.mpegurl" => 1.megabyte, "video/mp2t" => 8.megabytes, "text/vtt" => 1.megabyte },
+                 upload_bytes: 2.gigabytes, files: 4096 }
   }.freeze
 
   has_many :files, -> { order(:name) }, class_name: "UploadFile", dependent: :delete_all, inverse_of: :upload

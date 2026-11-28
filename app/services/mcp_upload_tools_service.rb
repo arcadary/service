@@ -23,9 +23,9 @@ class McpUploadToolsService
       description: "Start an upload of a screenshot (one PNG) or a playthrough video (an HLS package: index.m3u8, optional " \
         "variant playlists, .ts segments and an optional chapters.vtt). PUT each file to upload_url followed by its " \
         "package-relative name, with the same Basic credentials, its Content-Type and its SHA-256 in Content-Digest " \
-        "(sha-256=:BASE64:), within limits. A file larger than limits.part_bytes goes in parts, in order, each with " \
-        "Content-Range: bytes FIRST-LAST/TOTAL and its own SHA-256 in Content-Digest. Then call confirm_upload. " \
-        "Expires 24 hours after this call.",
+        "(sha-256=:BASE64:), within limits. A file over limits.part_bytes goes in parts with Content-Range, as " \
+        "https://github.com/arcadary/service/blob/main/README.md#large-files-in-parts describes. Then call " \
+        "confirm_upload. Expires 24 hours after this call.",
       input: { type: { type: "string", enum: Upload::LIMITS.keys } },
       output: McpToolService.object_schema(properties: {
         upload_id: { type: "string" }, type: { type: "string" }, expires_at: { type: "string", format: "date-time" },

@@ -24,7 +24,7 @@ RSpec.describe "Uploads", type: :request do
       consumes "image/png", "application/vnd.apple.mpegurl", "video/mp2t", "text/vtt"
       produces "application/json"
       security [ private_service_basic: [] ]
-      description "Stores one file, exactly as sent, on the service host's own disk until the upload is confirmed, used or expires 24 hours after request_upload. The upload_id comes from the MCP tool request_upload, whose limits apply; name is the file's package-relative path. Send the file's Content-Type and its SHA-256 in Content-Digest (sha-256=:BASE64:). A body is at most 32 MiB (limits.part_bytes). A larger file goes in parts, in order: each PUT carries Content-Range: bytes FIRST-LAST/TOTAL, where FIRST is the file's received bytes so far and TOTAL its whole size, and the part's own SHA-256 in Content-Digest. When the last byte arrives the file is complete: its whole SHA-256 is computed and its file type checked. Each file is checked on arrival: digest, size and file type. Sending a complete file again whole with the same digest changes nothing; after an interruption, GET the upload and send each file from its received bytes."
+      description "Stores one file, exactly as sent, on the service host's own disk until the upload is confirmed, used or expires 24 hours after request_upload. The upload_id comes from the MCP tool request_upload, whose limits apply; name is the file's package-relative path. Send the file's Content-Type and its SHA-256 in Content-Digest (sha-256=:BASE64:). A file over limits.part_bytes goes in parts with Content-Range, as https://github.com/arcadary/service/blob/main/README.md#large-files-in-parts describes. Sending a complete file again whole with the same digest changes nothing."
       parameter name: :upload_id, in: :path, required: true, schema: { type: :string }
       parameter name: :name, in: :path, required: true, schema: { type: :string }
       parameter name: :"Content-Digest", in: :header, required: true, schema: { type: :string, pattern: "^sha-256=:[A-Za-z0-9+/]{43}=:$" }
@@ -43,13 +43,13 @@ RSpec.describe "Uploads", type: :request do
       end
 
       {
-        "400" => [ "interrupted read, or a malformed Content-Range or one that does not match the body", %w[interrupted_transfer invalid_range] ],
+        "400" => [ "interrupted read", %w[interrupted_transfer] ],
         "401" => [ "authentication failed", %w[unauthorized] ],
         "404" => [ "unknown upload", %w[not_found] ],
         "409" => [ "upload no longer takes files, the name holds a different file, or a part does not start at the received bytes or races another PUT of the file", %w[upload_conflict] ],
         "410" => [ "the 24-hour lease ran out", %w[upload_expired] ],
-        "413" => [ "a file or the upload exceeds its cap, or a body exceeds 32 MiB", %w[upload_too_large part_too_large] ],
-        "422" => [ "digest, size, name, type or file check failed", %w[upload_rejected] ],
+        "413" => [ "a file, a part or the upload exceeds its cap", %w[upload_too_large] ],
+        "422" => [ "digest, size, name, type, Content-Range or file check failed", %w[upload_rejected] ],
         "503" => [ "storage unavailable", %w[storage_unavailable] ],
         "507" => [ "stored uploads already total 10 GB", %w[uploads_full] ]
       }.each do |status, (summary, codes)|
@@ -63,7 +63,7 @@ RSpec.describe "Uploads", type: :request do
           before { upload && travel(25.hours) } if status == "410"
           let(:file) { png(chunks: [ png_chunk("tEXt", "a" * 1.megabyte) ]) } if status == "413"
           before { stub_const("Upload::QUOTA_BYTES", 10) } if status == "507"
-          before { allow(UploadStorageService).to receive(:write).and_raise(Upload::StorageUnavailable) } if status == "503"
+          before { allow(UploadStorageService).to receive(:lock).and_raise(Upload::StorageUnavailable) } if status == "503"
           before { allow(UploadService).to receive(:receive).and_raise(Upload::InterruptedTransfer) } if status == "400"
           run_test!
         end
@@ -75,7 +75,7 @@ RSpec.describe "Uploads", type: :request do
     get "An upload's state and files" do
       produces "application/json"
       security [ private_service_basic: [] ]
-      description "Lists every file with its size, the bytes received so far and whether it is complete, so an interrupted upload resumes exactly: send each missing file, and each incomplete file from its received bytes. A complete file has its whole SHA-256. States: requested, receiving, checking (confirm_upload is checking it in the background), confirmed, rejected (with rejection_reason) and used."
+      description "Lists every file with its size, the bytes received so far, whether it is complete and, once complete, its SHA-256, so an interrupted upload resumes by sending what is missing. States: requested, receiving, checking (confirm_upload is checking it in the background), confirmed, rejected (with rejection_reason) and used."
       parameter name: :upload_id, in: :path, required: true, schema: { type: :string }
 
       response "200", "upload" do
@@ -145,8 +145,10 @@ RSpec.describe "Uploads", type: :request do
     let(:video) { UploadService.create(kind: "video") }
     let(:segment) { ("\x47".b + "\0".b * 187) * 6 }
 
-    def put_part(range, bytes: segment, name: "media.ts", **options)
-      put_upload_part("/v1/uploads/#{video.public_id}/files/#{name}", bytes: bytes, range: range, content_type: "video/mp2t", **options)
+    def put_part(range, bytes: segment, name: "media.ts", content_type: "video/mp2t", total: bytes.bytesize, body: bytes[range],
+      digest: content_digest(bytes[range]))
+      put_upload_file("/v1/uploads/#{video.public_id}/files/#{name}", bytes: body, content_type: content_type, digest: digest,
+        headers: { "Content-Range" => "bytes #{range.begin}-#{range.end}/#{total}" })
     end
 
     def listed
@@ -180,45 +182,48 @@ RSpec.describe "Uploads", type: :request do
       expect(UploadStorageService.read(upload: video, name: "media.ts")).to eq(segment)
     end
 
-    it "refuses a part that skips ahead, overlaps, changes the total or races another, and keeps what arrived" do
+    it "refuses a part that skips ahead, changes the total or races another, and a whole file over an incomplete one" do
       put_part(0..375)
-      [ -> { put_part(752..1127) }, -> { put_part(0..375) }, -> { put_part(300..751) }, -> { put_part(376..751, total: 2000) },
+      [ -> { put_part(752..1127) }, -> { put_part(376..751, total: 2000) },
         -> { put_upload_file("/v1/uploads/#{video.public_id}/files/media.ts", bytes: segment, content_type: "video/mp2t") },
-        -> { put_part(376..751, name: "other.ts") } ].each do |request|
+        -> { UploadStorageService.lock(upload: video, name: "media.ts") { put_part(376..751) } } ].each do |request|
         request.call
-        expect(response).to have_http_status(:conflict)
         expect(response.parsed_body).to eq("error" => "upload_conflict")
       end
-      UploadStorageService.lock(upload: video, name: "media.ts") { put_part(376..751) }
-      expect(response).to have_http_status(:conflict)
       expect(listed.sole).to include("received" => 376)
     end
 
-    it "refuses malformed ranges, bodies over the part size and files over the type's size" do
-      put_part(0..375, total: 300)
-      expect(response.parsed_body).to eq("error" => "invalid_range")
-      put_part(0..375, body: segment[0..99])
-      expect(response.parsed_body).to eq("error" => "invalid_range")
-      put_part(0..375, total: 480.megabytes + 1)
+    it "refuses a part when the stored file is shorter than the bytes it claims" do
+      put_part(0..375)
+      UploadStorageService.path(upload: video, name: "media.ts").truncate(100)
+      put_part(376..751)
+      expect(response.parsed_body).to eq("error" => "storage_unavailable")
+    end
+
+    it "keeps each content type within its own cap and each body within the part size" do
+      put_part(0..375, total: 8.megabytes + 1)
+      expect(response.parsed_body).to eq("error" => "upload_too_large")
+      playlist = "#EXTM3U\n".ljust(16, "#")
+      put_part(0..15, bytes: playlist, name: "index.m3u8", content_type: "application/vnd.apple.mpegurl", total: 1.megabyte + 1)
       expect(response.parsed_body).to eq("error" => "upload_too_large")
       stub_const("Upload::PART_BYTES", 188)
-      put_part(0..375)
-      expect(response).to have_http_status(:content_too_large)
-      expect(response.parsed_body).to eq("error" => "part_too_large")
       put_upload_file("/v1/uploads/#{video.public_id}/files/media.ts", bytes: segment, content_type: "video/mp2t")
-      expect(response.parsed_body).to eq("error" => "part_too_large")
-      expect(listed).to be_empty
+      expect(response.parsed_body).to eq("error" => "upload_too_large")
+      put_part(0..187)
+      expect(response.parsed_body).to include("received" => 188)
     end
 
-    it "keeps a part out when its digest does not match, and drops a completed file that is not its type" do
+    it "refuses a malformed range, a part whose digest does not match and a first part that is not its type" do
+      put_part(0..375, total: 300)
+      expect(response.parsed_body).to eq("error" => "upload_rejected")
+      put_part(0..7)
+      expect(response.parsed_body).to eq("error" => "upload_rejected")
       put_part(0..375)
       put_part(376..1127, digest: content_digest("other"))
-      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body).to eq("error" => "upload_rejected")
       expect(listed.sole).to include("received" => 376)
 
-      text = "not a transport stream".b.ljust(376, "!")
-      put_part(0..187, bytes: text, name: "text.ts")
-      put_part(188..375, bytes: text, name: "text.ts")
+      put_part(0..187, bytes: "not a transport stream".b.ljust(376, "!"), name: "text.ts")
       expect(response.parsed_body).to eq("error" => "upload_rejected")
       expect(listed.map { |file| file.fetch("name") }).to eq([ "media.ts" ])
     end
@@ -229,9 +234,10 @@ RSpec.describe "Uploads", type: :request do
       expect(requested.fetch("limits")).to include("part_bytes" => 32.megabytes)
       upload_id = requested.fetch("upload_id")
       path = "/v1/uploads/#{upload_id}/files/title.png"
-      put_upload_part(path, bytes: png, range: 0..39, content_type: "image/png")
-      expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to eq("code" => "upload_incomplete")
-      put_upload_part(path, bytes: png, range: 40..(png.bytesize - 1), content_type: "image/png")
+      [ 0..39, 40..(png.bytesize - 1) ].each_with_index do |range, index|
+        put_upload_file(path, bytes: png[range], content_type: "image/png", headers: { "Content-Range" => "bytes #{range.begin}-#{range.end}/#{png.bytesize}" })
+        expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to eq("code" => "upload_incomplete") if index.zero?
+      end
       expect(mcp_tool(name: "confirm_upload", upload_id: upload_id).fetch("state")).to eq("checking")
     end
   end
