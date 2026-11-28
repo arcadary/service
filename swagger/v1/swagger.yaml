@@ -18,7 +18,7 @@ info:
 
     Image credits keyed by game.id: ucity — µCity graphics by AntonioND/SkyLyrac (Antonio Niño Díaz), [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/), [upstream v1.3 notice](https://github.com/AntonioND/ucity/blob/v1.3/readme.rst#license). tobu-tobu-girl — Tobu Tobu Girl assets by Tangram Games, [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/), [upstream notice](https://github.com/SimonLarsen/tobutobugirl/blob/048a22c2d7ebbe25811322e8692803fa86bb643a/README.md#license). Arcadary re-encodes captures as pixel-only PNGs, removing metadata. Launchers can attribute using game.id and the image's public licence value together with these credits.
 
-    Image and video URLs identify releases; the service and CDN see callers' IP addresses. Reads are anonymous, not private. Uploads and authentication responses are never shared-cacheable. Takedown requests: takedown@arcadary.org. Removing an image or video purges it from the CDN ([CDN purging](https://github.com/arcadary/service/blob/main/README.md#cdn-purging)). Before public launch the deployment owner must verify CDN purging, delivery-layer access-log suppression, and that the alias accepts mail and forwards to a monitored inbox.
+    Image and video URLs identify releases; the service and CDN see callers' IP addresses. Reads are anonymous, not private. Uploads and authentication responses are never shared-cacheable. Takedown requests: takedown@arcadary.org. Removing an image or video purges it from the CDN ([CDN purging](https://github.com/arcadary/service/blob/main/README.md#cdn-purging)). Before public launch the deployment owner must verify delivery-layer access-log suppression, and that the alias accepts mail and forwards to a monitored inbox.
 paths:
   "/v1/lookup/{sha1}.json":
     get:
@@ -92,7 +92,7 @@ paths:
       security:
       - private_service_basic: []
       description: |
-        Catalog reads, uploads, append-only device compatibility results (record_compatibility_result, get_compatibility) and release registration (register_release) over MCP 1.11.0. See https://github.com/arcadary/service/blob/main/docs/mcp.md for discoverable input/output schemas, targeting, pagination and client setup. Every method and subtree requires current shared admin Basic credentials before parsing and returns no-store. No OAuth discovery/login, SSE subscriptions or persistent sessions.
+        Catalog reads, uploads, append-only device compatibility results (record_compatibility_result, get_compatibility), release registration (register_release) and light profiles (record_light_profile, get_light_profile, withdraw_light_profile) over MCP 1.11.0. See https://github.com/arcadary/service/blob/main/docs/mcp.md for discoverable input/output schemas, targeting, pagination and client setup. Every method and subtree requires current shared admin Basic credentials before parsing and returns no-store. No OAuth discovery/login, SSE subscriptions or persistent sessions.
 
         Complete HTTP request bodies are bounded at 2 MiB (2097152 bytes) regardless of Content-Length; an oversized request returns HTTP 413. JSON nesting remains limited to 64. request_upload returns an upload_id and the upload_url its files are PUT to; confirm_upload checks the upload as a whole; upload_screenshot and upload_video turn a confirmed upload into a release's public screenshot or video; list_videos and remove_video list and withdraw a release's videos. File bytes never travel through MCP.
 
@@ -329,11 +329,13 @@ paths:
         (with a reason), does_not_work or unknown for steam_machine and steam_deck
         separately: the newest recorded result under the current startup revision,
         with its core, core version, evidence and the input devices besides the controller
-        it needs (requires_input), or unknown. The service never infers a set from
-        one checksum or from file names. Successes are public for 300 seconds with
-        ETag and Last-Modified validators; corrections refresh both, while cached
-        responses may remain until their existing TTL expires. Current conditional
-        requests return 304. Errors are never stored.'
+        it needs (requires_input), or unknown. release.lights holds the current revision
+        of every light profile that binds one of the release''s files, ordered by
+        profile id, empty when none: declarative light strip data the launcher interprets.
+        The service never infers a set from one checksum or from file names. Successes
+        are public for 300 seconds with ETag and Last-Modified validators; corrections
+        refresh both, while cached responses may remain until their existing TTL expires.
+        Current conditional requests return 304. Errors are never stored.'
       parameters:
       - name: sha1
         in: path
@@ -427,13 +429,14 @@ paths:
       summary: Store one file of an upload
       security:
       - private_service_basic: []
-      description: 'Stores one file, exactly as sent, on the service host''s own disk
+      description: Stores one file, exactly as sent, on the service host's own disk
         until the upload is confirmed, used or expires 24 hours after request_upload.
         The upload_id comes from the MCP tool request_upload, whose limits apply;
-        name is the file''s package-relative path. Send the file''s Content-Type and
-        its SHA-256 in Content-Digest (sha-256=:BASE64:). Each file is checked on
-        arrival: digest, size and file type. Sending the same name with the same digest
-        again changes nothing.'
+        name is the file's package-relative path. Send the file's Content-Type and
+        its SHA-256 in Content-Digest (sha-256=:BASE64:). A file over limits.part_bytes
+        goes in parts with Content-Range, as https://github.com/arcadary/service/blob/main/README.md#large-files-in-parts
+        describes. Sending a complete file again whole with the same digest changes
+        nothing.
       parameters:
       - name: upload_id
         in: path
@@ -451,9 +454,17 @@ paths:
         schema:
           type: string
           pattern: "^sha-256=:[A-Za-z0-9+/]{43}=:$"
+      - name: Content-Range
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: "^bytes [0-9]+-[0-9]+/[0-9]+$"
+        description: 'Only for a file sent in parts: this part''s first and last byte
+          and the whole file''s size.'
       responses:
         '200':
-          description: file stored, or the same file sent again
+          description: file or part stored, or the same file sent again
           headers:
             Cache-Control:
               schema:
@@ -525,8 +536,9 @@ paths:
                     enum:
                     - not_found
         '409':
-          description: upload no longer takes files, or the name holds a different
-            file
+          description: upload no longer takes files, the name holds a different file,
+            or a part does not start at the received bytes or races another PUT of
+            the file
           headers:
             Cache-Control:
               schema:
@@ -566,7 +578,7 @@ paths:
                     enum:
                     - upload_expired
         '413':
-          description: a file or the upload exceeds its cap
+          description: a file, a part or the upload exceeds its cap
           headers:
             Cache-Control:
               schema:
@@ -586,7 +598,7 @@ paths:
                     enum:
                     - upload_too_large
         '422':
-          description: digest, size, name, type or file check failed
+          description: digest, size, name, type, Content-Range or file check failed
           headers:
             Cache-Control:
               schema:
@@ -673,8 +685,9 @@ paths:
       summary: An upload's state and files
       security:
       - private_service_basic: []
-      description: 'Lists the files stored so far, so an interrupted upload resumes
-        by sending the missing ones. States: requested, receiving, checking (confirm_upload
+      description: 'Lists every file with its size, the bytes received so far, whether
+        it is complete and, once complete, its SHA-256, so an interrupted upload resumes
+        by sending what is missing. States: requested, receiving, checking (confirm_upload
         is checking it in the background), confirmed, rejected (with rejection_reason)
         and used.'
       parameters:
@@ -825,6 +838,8 @@ components:
             required:
             - name
             - size
+            - received
+            - complete
             - sha256
             properties:
               name:
@@ -832,15 +847,28 @@ components:
               size:
                 type: integer
                 minimum: 1
+                description: The whole file's size in bytes.
+              received:
+                type: integer
+                minimum: 1
+                description: Bytes stored so far; the next part starts at this offset.
+              complete:
+                type: boolean
+                description: Whether every byte has arrived.
               sha256:
-                type: string
+                type:
+                - string
+                - 'null'
                 pattern: "^[0-9a-f]{64}$"
+                description: The whole file's SHA-256 once complete, otherwise null.
     UploadFile:
       type: object
       additionalProperties: false
       required:
       - name
       - size
+      - received
+      - complete
       - sha256
       properties:
         name:
@@ -848,9 +876,20 @@ components:
         size:
           type: integer
           minimum: 1
+          description: The whole file's size in bytes.
+        received:
+          type: integer
+          minimum: 1
+          description: Bytes stored so far; the next part starts at this offset.
+        complete:
+          type: boolean
+          description: Whether every byte has arrived.
         sha256:
-          type: string
+          type:
+          - string
+          - 'null'
           pattern: "^[0-9a-f]{64}$"
+          description: The whole file's SHA-256 once complete, otherwise null.
     ControllerProfile:
       type: object
       required:
@@ -1008,6 +1047,13 @@ components:
           "$ref": "#/components/schemas/DeviceCompatibility"
         steam_deck:
           "$ref": "#/components/schemas/DeviceCompatibility"
+    LightProfile:
+      type: object
+      description: 'The current revision of a light profile that binds one of this
+        release''s files, exactly as a reviewer recorded it: a closed schema 1 document,
+        data only, that the launcher interprets to drive the light strip. revision
+        is the service''s revision number. The format is the record_light_profile
+        input schema; see https://github.com/arcadary/service/blob/main/docs/mcp.md#light-profiles.'
     Release:
       type: object
       required:
@@ -1028,6 +1074,7 @@ components:
           - screenshots
           - compatibility
           - videos
+          - lights
           additionalProperties: false
           properties:
             id:
@@ -1065,6 +1112,12 @@ components:
               type: array
               items:
                 "$ref": "#/components/schemas/Video"
+            lights:
+              type: array
+              items:
+                "$ref": "#/components/schemas/LightProfile"
+              description: Every light profile that binds one of this release's files,
+                ordered by profile id, empty when none.
         game:
           type: object
           required:

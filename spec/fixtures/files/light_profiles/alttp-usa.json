@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "alttp",
+  "revision": 1,
+  "title": "The Legend of Zelda: A Link to the Past",
+  "system": "snes",
+  "files": ["6d4f10a8b10e10dbe624cb23cf03b88bb8252973"],
+  "tested": { "core": "bsnes", "core_version": "115" },
+  "values": {
+    "module": { "source": "system_ram", "offset": "0x10" },
+    "health": { "source": "system_ram", "offset": "0xF36D" },
+    "max_health": { "source": "system_ram", "offset": "0xF36C" }
+  },
+  "active_when": [
+    { "value": "module", "in": [7, 9, 14] },
+    { "value": "max_health", "above": 0 }
+  ],
+  "layers": [
+    {
+      "show": "segments", "value": "health", "max": "max_health", "unit": 8,
+      "colours": [{ "upto": 0.25, "colour": "#ff1000" }, { "upto": 1, "colour": "#ff2050" }],
+      "flash_when": [{ "value": "health", "below": 9 }], "rate": 1
+    },
+    { "show": "flash", "colour": "#ffffff", "rate": 2, "when": [{ "value": "health", "decreased_within": 0.25 }] }
+  ]
+}

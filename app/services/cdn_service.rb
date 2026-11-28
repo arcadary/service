@@ -6,8 +6,6 @@ class CdnService
   class PurgeFailed < StandardError; end
   class PurgeRefused < StandardError; end
 
-  FILES_PER_REQUEST = 100
-
   def self.purge_later(files: [], prefixes: [])
     CdnPurgeJob.perform_later(files: files, prefixes: prefixes) if Rails.application.config.x.cdn_purge
   end
@@ -21,7 +19,8 @@ class CdnService
 
   def self.purge(files: [], prefixes: [])
     zone_id, token = secrets
-    bodies = files.each_slice(FILES_PER_REQUEST).map { |batch| { files: batch } }
+    bodies = []
+    bodies << { files: files } if files.any?
     bodies << { prefixes: prefixes } if prefixes.any?
     post(path: "/client/v4/zones/#{zone_id}/purge_cache", token: token, bodies: bodies)
   end

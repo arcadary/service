@@ -4,7 +4,7 @@ RSpec.describe CdnService do
   include ActiveJob::TestHelper
 
   let(:http) { instance_double(Net::HTTP) }
-  let(:files) { Array.new(250) { |index| "https://media.example/screenshots/#{index}.png" } }
+  let(:files) { [ "https://media.example/screenshots/image.png" ] }
   let(:prefix) { "media.example/videos/7c1f0a52-0d39-4c43-a3a4-6d3b1f0e9a11/" }
 
   def cloudflare_answer(code: "200", body: { success: true, errors: [], messages: [], result: { id: "test-zone" } }.to_json)
@@ -18,7 +18,7 @@ RSpec.describe CdnService do
   end
 
   it "queues a purge only where purging is on, as in production" do
-    expect { described_class.purge_later(files: files.first(1)) }.not_to have_enqueued_job(CdnPurgeJob)
+    expect { described_class.purge_later(files: files) }.not_to have_enqueued_job(CdnPurgeJob)
     allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
     expect { described_class.purge_later(prefixes: [ prefix ]) }.to have_enqueued_job(CdnPurgeJob).with(files: [], prefixes: [ prefix ])
   end
@@ -28,17 +28,13 @@ RSpec.describe CdnService do
     expect { described_class.secrets }.to raise_error(CdnService::SecretsMissing)
   end
 
-  it "purges files in batches of at most 100 and prefixes in one request over one connection with the token" do
-    requests = []
-    allow(http).to receive(:post) do |*request|
-      requests << request
-      cloudflare_answer
-    end
-    described_class.purge(files: files, prefixes: [ prefix ])
-    expect(Net::HTTP).to have_received(:start).with("api.cloudflare.com", 443, hash_including(use_ssl: true)).once
+  it "purges a screenshot URL or a video prefix in one request with the token" do
+    described_class.purge(files: files)
+    described_class.purge(prefixes: [ prefix ])
+    expect(Net::HTTP).to have_received(:start).with("api.cloudflare.com", 443, hash_including(use_ssl: true)).twice
     headers = { "Authorization" => "Bearer test-token", "Content-Type" => "application/json" }
-    bodies = [ { files: files.first(100) }, { files: files[100, 100] }, { files: files.last(50) }, { prefixes: [ prefix ] } ]
-    expect(requests).to eq(bodies.map { |body| [ "/client/v4/zones/test-zone/purge_cache", body.to_json, headers ] })
+    expect(http).to have_received(:post).with("/client/v4/zones/test-zone/purge_cache", { files: files }.to_json, headers).once
+    expect(http).to have_received(:post).with("/client/v4/zones/test-zone/purge_cache", { prefixes: [ prefix ] }.to_json, headers).once
   end
 
   it "fails a throttled, unavailable or unreachable Cloudflare for a retry and refuses any other answer at once" do

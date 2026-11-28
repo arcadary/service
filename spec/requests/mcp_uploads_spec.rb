@@ -86,6 +86,24 @@ RSpec.describe "Uploads through MCP", type: :request do
     expect(media).to have_received(:upload).with(VideoService.key(public_id: upload_id, name: "index.m3u8"), anything, hash_including(content_type: "application/vnd.apple.mpegurl"))
   end
 
+  it "takes a fragmented MP4 media file larger than one part in parts and confirms the single-file package" do
+    stub_const("Upload::PART_BYTES", 64)
+    requested = mcp_tool(name: "request_upload", type: "video")
+    files = hls_fmp4_files.transform_values(&:b)
+    expect(files.fetch("index.mp4").bytesize).to be > 3 * 64
+    files.each do |name, bytes|
+      (0...bytes.bytesize).step(64).map { |first| first..[ first + 63, bytes.bytesize - 1 ].min }.each do |range|
+        put_upload_file(URI.join(requested.fetch("upload_url"), name).path, bytes: bytes[range], content_type: hls_content_type(name),
+          headers: { "Content-Range" => "bytes #{range.begin}-#{range.end}/#{bytes.bytesize}" })
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    confirmed = confirm(requested.fetch("upload_id"))
+    expect(confirmed).to include("state" => "confirmed")
+    expect(confirmed.fetch("files")).to include(include("name" => "index.mp4", "complete" => true, "sha256" => Digest::SHA256.hexdigest(files.fetch("index.mp4"))))
+  end
+
   it "replaces the release's playthrough, deletes the previous one's files and purges them from the CDN, keeping the results it was attached to" do
     arguments = { release_id: release.public_id, kind: "playthrough", source_sha1: release.sha1, capture: capture }
     first = upload(type: "video", files: hls_files)

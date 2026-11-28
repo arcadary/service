@@ -6,11 +6,12 @@ The remote service for [Arcadary](https://github.com/arcadary/arcadary): a Rails
 
 - `GET /v1/lookup/{sha1}.json`: a known checksum answers `301` to its resource, with `Cache-Control: public` for a day; an unknown one answers `404`. The target is `GET /v1/releases/{sha1}.json` (a release, its game, ordered media and validated startup), or `GET /v1/media/{sha1}.json` when the file is shared by several releases; both are cached for 300 seconds with ETags. See [Ordered media and startup](#ordered-media-and-startup). The `.json` suffix is required. Errors are JSON with `no-store`. `/api-docs` documents the contract.
 - An offline importer for eight pinned No-Intro lists (29,336 distinct checksums) and two bundled homebrew seeds that need no DATs. Commands, identity rules and the CC-BY-SA-4.0 catalog licence: [Catalog data](#catalog-data).
-- Screenshots and videos arrive through one upload flow: MCP `request_upload`, files PUT to `/v1/uploads` onto the host's own disk, `confirm_upload` checks them, and `upload_screenshot` or `upload_video` turns them into a release's screenshot or video (`playthrough`, one per kind), both served to anyone from the public media bucket at `media.arcadary.org` and linked from the release's JSON. `list_videos` and `remove_video` list and withdraw a release's videos. Removing or replacing either deletes its files and purges them from the CDN ([CDN purging](#cdn-purging)). Screenshots carry their own image licence; the catalog licence excludes images and video. See [Uploads](#uploads) and the Uploads technical reference in the corpus.
+- Screenshots and videos arrive through one upload flow: MCP `request_upload`, files PUT to `/v1/uploads` onto the host's own disk, large ones in resumable parts of up to 32 MiB, `confirm_upload` checks them, and `upload_screenshot` or `upload_video` turns them into a release's screenshot or video (`playthrough`, one per kind), both served to anyone from the public media bucket at `media.arcadary.org` and linked from the release's JSON. `list_videos` and `remove_video` list and withdraw a release's videos. Removing or replacing either deletes its files and purges them from the CDN ([CDN purging](#cdn-purging)). Screenshots carry their own image licence; the catalog licence excludes images and video. See [Uploads](#uploads) and the Uploads technical reference in the corpus.
 - A release shows one title screenshot and up to 50 gameplay screenshots in order; MCP `list_screenshots` lists them with their ids and `remove_screenshot` removes one. See [Screenshots](#screenshots) and [Screenshots over MCP](docs/mcp.md#screenshots).
 - `register_release` (MCP) adds a release by checksum metadata alone, through the audited catalog operations. See [Registering releases over MCP](#registering-releases-over-mcp).
 - Shared database operations create and correct catalog metadata with expected authoring revisions, retry protection and atomic audit history. Aliases and retained source values stay internal. See [Catalog authoring](#catalog-authoring).
 - The admin records per-device compatibility (`works`, `attention`, `does_not_work` or `unknown` per release and device class, with core, core version, startup revision, evidence, a short reason and required input devices) through MCP; the release response returns the newest current result per device as `release.compatibility`, `unknown` when none. See [Device compatibility](#device-compatibility).
+- The admin records light profiles through MCP: declarative documents, bound to the exact files they were verified with, that tell the launcher what to show on the Steam Machine's light strip. The release response lists the current one of each as `release.lights`. See [Light profiles](#light-profiles).
 
 ## Setup
 
@@ -227,25 +228,68 @@ Every release response carries `release.compatibility`:
 
 Each device class shows the newest result whose `startup_revision` is still the release's current one, or `{"status":"unknown"}`. A Steam Machine result never fills in for Steam Deck, and a media or startup correction turns both back to unknown until someone plays the file again. The service cannot see a launcher's core version, so it returns the core and version tested; a launcher compares them with its own. Unknown must never stop a player launching a file. These follow the owner's decision on per-device states (Uberblick, "What can a player be told about a release's support on a device?"): Works, Attention (!), Does not work and Unknown, and no state blocks Play. Attention has two sources. One is a recorded `attention` result. The other is a needed input device that is not connected: `requires_input` is separate from `status`, and only the launcher can see what is connected, so it shows Attention for a missing device. Does not work outranks Attention. The reviewer's name stays internal. Recording a result refreshes the release's and its media's ETag and Last-Modified; reads stay anonymous and cacheable for 300 seconds.
 
+## Light profiles
+
+The Steam Machine's light strip can show what is happening in a game, such as Link's hearts in Zelda. A light profile says how: values read from the running game or from a core's LED, the conditions under which it shows, and the layers drawn from those values. It is data only, with no scripts or expressions; the launcher interprets it, and its parser is the authority on the format. The tools and the rules are in [docs/mcp.md](docs/mcp.md#light-profiles).
+
+Every profile is bound to the exact files it was verified with, each a media file of a catalog release of the profile's system; profiles for a whole system, with no files, are not accepted yet. The admin records a profile over MCP after a reviewer has watched it work on those files, and it is public as soon as it is recorded. Revisions are append-only and numbered by the service, and a withdrawn revision gives way to the newest one left.
+
+Every release response carries `release.lights`: the current revision's document of every profile of the release's system that binds one of its files, exactly as recorded, ordered by profile id, and `[]` when there is none. A media response carries it on each release. The first trial is Zelda: A Link to the Past (USA):
+
+```json
+"lights": [
+  {
+    "schema": 1, "id": "alttp", "revision": 1, "title": "The Legend of Zelda: A Link to the Past", "system": "snes",
+    "files": ["6d4f10a8b10e10dbe624cb23cf03b88bb8252973"], "tested": { "core": "bsnes", "core_version": "115" },
+    "values": {
+      "module": { "source": "system_ram", "offset": "0x10" },
+      "health": { "source": "system_ram", "offset": "0xF36D" },
+      "max_health": { "source": "system_ram", "offset": "0xF36C" }
+    },
+    "active_when": [{ "value": "module", "in": [7, 9, 14] }, { "value": "max_health", "above": 0 }],
+    "layers": [
+      { "show": "segments", "value": "health", "max": "max_health", "unit": 8,
+        "colours": [{ "upto": 0.25, "colour": "#ff1000" }, { "upto": 1, "colour": "#ff2050" }],
+        "flash_when": [{ "value": "health", "below": 9 }], "rate": 1 },
+      { "show": "flash", "colour": "#ffffff", "rate": 2, "when": [{ "value": "health", "decreased_within": 0.25 }] }
+    ]
+  }
+]
+```
+
+Recording or withdrawing a revision refreshes the ETag and Last-Modified of every release that holds one of the profile's files; reads stay anonymous and cacheable for 300 seconds.
+
 ## Uploads
 
 Screenshots and videos reach the service in six steps, whatever their type. Every upload is public, fetched by anyone from `media.arcadary.org` without signing in: a video once confirmed, linked from the release when used, and a screenshot once used. The Uploads technical reference in the corpus, the project's Uberblick workspace, has the flow diagram, the states and the error codes; this section covers what the code does.
 
 1. The admin agent picks the files and their release.
 2. MCP `request_upload(type:)`, with `type` `screenshot` or `video`, creates an upload and answers `upload_id`, `upload_url`, `expires_at` (24 hours later) and the type's limits. Only MCP creates uploads, and only once storage is configured (otherwise `uploads_disabled`).
-3. `PUT /v1/uploads/{upload_id}/files/{name}` sends one file as the raw body, with its `Content-Type` and its SHA-256 in `Content-Digest` (`sha-256=:BASE64:`). `name` is the file's package-relative path, such as `low/segment-0001.ts`. `GET /v1/uploads/{upload_id}.json` lists what has arrived, so an interrupted upload resumes by sending the rest. Sending a stored name again with the same digest changes nothing; a different digest is a conflict.
-4. Each file is checked on arrival: its digest and size, and that it looks like its type (a PNG signature; `#EXTM3U`, transport-stream sync bytes, an `ftyp`, `styp` or `moof` box, or `WEBVTT` for a video). A file that fails is not stored.
-5. MCP `confirm_upload(upload_id:)` closes the upload and answers `checking`; `UploadCheckJob` then checks it as a whole in the background: exactly one PNG, or an HLS package whose playlists, segments and chapters agree (`VideoHlsService`; the rules are in [Video packages](docs/mcp.md#video-packages)), which it then copies to its own path in the public media bucket, not yet linked from any release. Calling `confirm_upload` again reports `confirmed`, or `rejected` with `rejection_reason` (`too_many_files`, `invalid_hls`), whose files are deleted. If the check cannot finish, for example because storage fails, the upload goes back to `receiving` and can be confirmed again.
+3. `PUT /v1/uploads/{upload_id}/files/{name}` sends one file as the raw body, with its `Content-Type` and its SHA-256 in `Content-Digest` (`sha-256=:BASE64:`). `name` is the file's package-relative path, such as `low/segment-0001.ts`. A file over `limits.part_bytes` goes in [parts](#large-files-in-parts). `GET /v1/uploads/{upload_id}.json` lists each file with its `size`, the bytes `received` so far, whether it is `complete` and, once complete, its `sha256`, so an interrupted upload resumes by sending what is missing. Sending a complete file again whole with the same digest changes nothing; a different digest is a conflict.
+4. Each body is checked on arrival: its digest and size, and, for a file's first bytes, that it looks like its type (a PNG signature; `#EXTM3U`, transport-stream sync bytes, an `ftyp`, `styp` or `moof` box, or `WEBVTT` for a video). A body that fails is not counted.
+5. MCP `confirm_upload(upload_id:)` refuses with `upload_incomplete` while a file still lacks parts. Otherwise it closes the upload and answers `checking`; `UploadCheckJob` then checks it as a whole in the background: exactly one PNG, or an HLS package whose playlists, segments and chapters agree (`VideoHlsService`; the rules are in [Video packages](docs/mcp.md#video-packages)), which it then copies to its own path in the public media bucket, not yet linked from any release. Calling `confirm_upload` again reports `confirmed`, or `rejected` with `rejection_reason` (`too_many_files`, `invalid_hls`), whose files are deleted. If the check cannot finish, for example because storage fails, the upload goes back to `receiving` and can be confirmed again.
 6. MCP `upload_screenshot(upload_id:, release_id:, kind:)` or `upload_video(upload_id:, release_id:, kind:, source_sha1:, capture:, verification:)` turns a confirmed upload into its record and uses the upload up. `upload_screenshot` decodes the PNG against the release system's limits (`upload_rejected` when it doesn't fit) and stores it in the public media bucket; `upload_video` links the package already there to the release, replacing the release's previous video of that kind. A failure leaves the upload confirmed, to try again before it expires.
 
 | Type | Per file | Per upload |
 | --- | --- | --- |
-| `screenshot` | one PNG, at most 1 MiB | one file |
-| `video` | at most 8 MiB, `application/vnd.apple.mpegurl`, `video/mp2t`, `video/mp4` or `text/vtt` | at most 2 GiB in 4,096 files |
+| `screenshot` | one PNG (`image/png`), at most 1 MiB | one file |
+| `video` | a playlist (`application/vnd.apple.mpegurl`) or WebVTT chapters (`text/vtt`) of at most 1 MiB, an MPEG-TS segment (`video/mp2t`) of at most 8 MiB, or a fragmented MP4 media file (`video/mp4`) of at most 480 MiB | at most 2 GiB in 4,096 files |
 
-All stored uploads together stay within 10 GB; past that, a file is refused with `507 uploads_full` until uploads expire or are used.
+`limits.file_bytes` maps each content type an upload takes to its per-file cap. 480 MiB keeps a media file under the 512 MB Cloudflare caches at most; a longer video is split by time into several media files, as [Video packages](docs/mcp.md#video-packages) describes. All stored uploads together stay within 10 GB; past that, a file is refused with `507 uploads_full` until uploads expire or are used. A file sent in parts counts with its whole size from its first part.
 
-Uploads wait on the service host's own disk (`config.x.uploads_root`; in production the `arcadary_service_uploads` Docker volume at `/rails/uploads`), never on the volume that holds the databases. A rejected upload's files are deleted at once, a used upload's once its record exists, and `UploadCleanupJob` deletes every expired upload hourly, with any folder a crash left behind and the unlinked media copy of a video nobody used.
+Uploads wait on the service host's own disk (`config.x.uploads_root`; in production the `arcadary_service_uploads` Docker volume at `/rails/uploads`), never on the volume that holds the databases. The application reads each body in 1 MiB chunks and writes them to that disk as they arrive, so it never holds a whole file or part in memory; Puma itself buffers a body over 112 KiB in a temporary file before the application reads it. A rejected upload's files are deleted at once, a used upload's once its record exists, and `UploadCleanupJob` deletes every expired upload hourly, incomplete files included, with any folder a crash left behind and the unlinked media copy of a video nobody used.
+
+### Large files in parts
+
+Cloudflare, in front of the service, refuses request bodies over 100 MB and gives up on a response after 100 seconds, so one PUT carries at most 32 MiB (`Upload::PART_BYTES`, returned as `limits.part_bytes`). A larger file goes in parts, one after the other, to the same URL; the client still sees one upload of one file.
+
+1. Cut the file into parts of at most `limits.part_bytes`. PUT each part to `upload_url` followed by the file's name, with the file's `Content-Type`, `Content-Range: bytes FIRST-LAST/TOTAL` (byte offsets from 0, `LAST` included, `TOTAL` the whole file's size, within the content type's `file_bytes`) and the part's own SHA-256 in `Content-Digest`.
+2. The first part starts at 0 and carries at least the file's first 16 bytes, or the whole file; those bytes must look like the file's type. Each later part starts at the file's `received` bytes, with the same `TOTAL` and `Content-Type`.
+3. Each answer is the file as stored so far: `size` (`TOTAL`), `received` (where the next part starts), `complete`, and `sha256`, `null` until the last byte has arrived and then the whole file's SHA-256. Compare it with the file's own.
+
+A part that does not start at `received`, changes `TOTAL` or `Content-Type`, or arrives while another PUT is still writing the same file is `409 upload_conflict`, as is a whole file sent over an incomplete one. A malformed `Content-Range`, one whose length differs from the body's, a part whose digest does not match and a first part that is not the file's type are `422 upload_rejected`. A body over `limits.part_bytes` or a `TOTAL` over the content type's cap is `413 upload_too_large`. None of these changes the file's `received` bytes. If the file on disk holds fewer bytes than `received`, for example after the host lost data, the part is refused with `503 storage_unavailable`; start a new upload.
+
+To resume after an interruption, such as a dropped connection, a timeout or a deploy restarting the service, `GET /v1/uploads/{upload_id}.json` and send, for each file, nothing when it is `complete`, the rest from `received` when it is not, and the whole file when it is not listed. A part cut off midway counts for nothing: only whole parts whose digest matched are counted, and the next part overwrites anything after `received`, so resending from `received` is always safe. Until then the bytes of a failed part stay on disk outside the quota, at most one part per file, and go with the upload.
 
 ## Videos
 
@@ -282,11 +326,13 @@ Infrastructure supplies the public R2 media bucket and an access key for it thro
 
 Configured nonempty R2 names pass through Kamal `env.secret` and `.kamal/secrets`; no values are committed, and absent or empty names are left out. Production boots, answers `/up` and serves lookups without them, but `request_upload` answers `uploads_disabled` until all four are set, with no local-storage fallback. Production config makes `:r2_media` Active Storage's service and sets `config.x.media_base_url`, `https://media.arcadary.org`; development and test use a local disk service in its place. `r2_media` sends every file under 512 MiB, so every screenshot and video file, as a single PUT whose Content-MD5 R2 checks, and the AWS SDK adds checksums only where an operation requires them. Specs use local test storage, never R2. Local decoder checks require libvips; CI and Docker install it.
 
-Before public launch the deployment owner must verify Cloudflare CDN purging, access-log suppression at every delivery layer for both image reads and uploads, and that `takedown@arcadary.org` accepts mail and forwards to a monitored inbox. These are launch prerequisites, not claims that provisioning or verification has happened.
+Before public launch the deployment owner must verify access-log suppression at every delivery layer for both image reads and uploads, and that `takedown@arcadary.org` accepts mail and forwards to a monitored inbox. These are launch prerequisites, not claims that provisioning or verification has happened.
 
 ### CDN purging
 
-Every object in the public media bucket is stored with `Cache-Control: public, max-age=3600, s-maxage=31536000`: Cloudflare keeps its copy for a year, a browser for an hour. Removing media therefore purges Cloudflare's copies, so a takedown reaches the edge at once: a screenshot's URL once its image is deleted (when no screenshot uses it any more), and a removed or replaced video's whole `videos/{id}/` prefix once its files are deleted. Nothing is purged before its delete succeeds; a delete that is retried purges once it succeeds. A browser that fetched a file before it was removed may keep showing it for up to an hour.
+Objects first stored in the public media bucket after this change get `Cache-Control: public, max-age=3600, s-maxage=31536000`: Cloudflare keeps its copy for a year, a browser for an hour. Existing objects retain `public, max-age=31536000, immutable`; this change does not rewrite their metadata. A browser that fetched a file before it was removed may keep showing it for up to an hour under the new header, or up to a year under the old one. Purging Cloudflare cannot withdraw a copy already cached by a browser.
+
+Removing media purges Cloudflare's copies: a screenshot's URL once its image is deleted (when no screenshot uses it any more), and a removed or replaced video's whole `videos/{id}/` prefix once its files are deleted. Nothing is purged before its delete succeeds; a delete that is retried purges once it succeeds. URL and prefix purges were verified against production on 2026-11-28: each changed a cached screenshot response from HIT to MISS after Cloudflare accepted the purge.
 
 `CdnPurgeJob` sends each purge to Cloudflare's purge API through `CdnService` in the background. When Cloudflare throttles, fails or cannot be reached, the job retries with growing waits over several hours; any other refusal, such as a rejected token, fails it at once. A job that gives up logs an error naming only its job ID and Cloudflare's status or the network error, never the URLs, and stays failed in Solid Queue.
 

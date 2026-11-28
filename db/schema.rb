@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_183000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_191000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -102,6 +102,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_183000) do
     t.index ["retired_into_game_id"], name: "index_games_on_retired_into_game_id"
   end
 
+  create_table "light_profile_revision_files", id: false, force: :cascade do |t|
+    t.integer "light_profile_revision_id", null: false
+    t.integer "media_file_id", null: false
+    t.index ["light_profile_revision_id", "media_file_id"], name: "index_light_profile_revision_files_unique", unique: true
+    t.index ["media_file_id"], name: "index_light_profile_revision_files_on_media_file_id"
+  end
+
+  create_table "light_profile_revisions", force: :cascade do |t|
+    t.integer "light_profile_id", null: false
+    t.integer "number", null: false
+    t.json "document", null: false
+    t.text "observed", null: false
+    t.string "reviewer", null: false
+    t.datetime "created_at", null: false
+    t.datetime "withdrawn_at"
+    t.text "withdrawal_reason"
+    t.index ["light_profile_id", "number"], name: "index_light_profile_revisions_on_light_profile_id_and_number", unique: true
+  end
+
+  create_table "light_profiles", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.string "system", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["public_id"], name: "index_light_profiles_on_public_id", unique: true
+  end
+
   create_table "media_files", force: :cascade do |t|
     t.string "sha1", null: false
     t.bigint "size"
@@ -181,10 +208,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_183000) do
     t.integer "upload_id", null: false
     t.string "name", null: false
     t.bigint "byte_size", null: false
-    t.string "sha256", null: false
+    t.string "sha256"
     t.string "content_type", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "received_bytes", null: false
     t.index ["upload_id", "name"], name: "index_upload_files_on_upload_id_and_name", unique: true
   end
 
@@ -222,6 +250,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_183000) do
   add_foreign_key "compatibility_results", "releases"
   add_foreign_key "game_identities", "games"
   add_foreign_key "games", "games", column: "retired_into_game_id"
+  add_foreign_key "light_profile_revision_files", "light_profile_revisions"
+  add_foreign_key "light_profile_revision_files", "media_files"
+  add_foreign_key "light_profile_revisions", "light_profiles"
   add_foreign_key "release_media", "media_files"
   add_foreign_key "release_media", "releases"
   add_foreign_key "releases", "games"

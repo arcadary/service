@@ -1,6 +1,6 @@
 # Private catalog MCP
 
-`/mcp` is the single admin's MCP endpoint for catalog reads, uploads, device compatibility results and release registration in the Rails application. It uses the official Ruby `mcp` SDK **1.11.0**, in stateless Streamable HTTP mode with finite JSON responses. Writes start and confirm uploads, turn a confirmed upload into a release's public screenshot or video, remove a release's screenshot or video, append a reviewer's compatibility result for one release and device class, or register a release by its checksums. It exposes no other catalog metadata writes, game files, downloads, submissions, shell, SQL or arbitrary URL tools. Catalog coverage is not a playability verdict; only a recorded compatibility result is.
+`/mcp` is the single admin's MCP endpoint for catalog reads, uploads, device compatibility results and release registration in the Rails application. It uses the official Ruby `mcp` SDK **1.11.0**, in stateless Streamable HTTP mode with finite JSON responses. Writes start and confirm uploads, turn a confirmed upload into a release's public screenshot or video, remove a release's screenshot or video, append a reviewer's compatibility result for one release and device class, register a release by its checksums, or record and withdraw light profile revisions. It exposes no other catalog metadata writes, game files, downloads, submissions, shell, SQL or arbitrary URL tools. Catalog coverage is not a playability verdict; only a recorded compatibility result is.
 
 The generated [HTTP endpoint documentation](../swagger/v1/swagger.yaml) is served at `/api-docs`. MCP `tools/list` publishes the input/output JSON schemas and help for each tool; `server/discover` serves SDK discovery for the modern protocol. All discovery is authenticated. These schemas, rather than the launcher's public JSON shapes, describe the private authoring records.
 
@@ -46,14 +46,14 @@ Four tools carry an upload; file bytes go over HTTP, never through MCP. The [upl
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
-| `request_upload` | `type`: `screenshot` or `video` | `upload_id`, `upload_url`, `expires_at` (24 hours later) and the type's `limits` |
+| `request_upload` | `type`: `screenshot` or `video` | `upload_id`, `upload_url`, `expires_at` (24 hours later) and the type's `limits`, with `part_bytes` |
 | `confirm_upload` | `upload_id` | The upload: `state` `checking` while it is checked in the background, then `confirmed`, or `rejected` with `rejection_reason`, and its `files` |
 | `upload_screenshot` | `upload_id`, `release_id`, `kind` (`title` or `gameplay`) | `release_id` and the `screenshot` as `list_screenshots` shows it |
 | `upload_video` | `upload_id`, `release_id`, `kind` (`playthrough`), `source_sha1`, `capture` (`tool`, `version`, `captured_at`), optional `verification` | `release_id` and the `video` as `list_videos` shows it; it replaces the release's previous video of that kind |
 
-After `request_upload`, PUT each file to `upload_url` followed by its package-relative name, with the same Basic credentials, the file's `Content-Type` and `Content-Digest: sha-256=:BASE64:`. `GET /v1/uploads/{upload_id}.json` lists what has arrived. `release_id` is the release's stable id, never its title or a checksum. `upload_url` is built from the MCP request's own origin. `confirm_upload` answers at once; call it again until the state is `confirmed` or `rejected`. `upload_video`'s verification must name the authenticated admin as `verifier`. A confirmed video is already in the public media bucket under its upload id, unlinked; `upload_video` links it to the release, whose public JSON then returns it. A release has one video per kind: `upload_video` atomically replaces its record and drops its compatibility attachments (the results stay), then deletes the previous one's files and purges them from the CDN ([CDN purging](../README.md#cdn-purging)). A failed database replacement keeps the previous record and files. Failed deletion after replacement is retried in the background without undoing the new publication. [Screenshots](#screenshots) has what `upload_screenshot` does to a release's screenshots.
+After `request_upload`, PUT each file to `upload_url` followed by its package-relative name, with the same Basic credentials, the file's `Content-Type` and `Content-Digest: sha-256=:BASE64:`. A file over `limits.part_bytes` goes in parts with `Content-Range`, as [Large files in parts](../README.md#large-files-in-parts) describes. `GET /v1/uploads/{upload_id}.json` lists what has arrived. `release_id` is the release's stable id, never its title or a checksum. `upload_url` is built from the MCP request's own origin. `confirm_upload` answers at once; call it again until the state is `confirmed` or `rejected`. `upload_video`'s verification must name the authenticated admin as `verifier`. A confirmed video is already in the public media bucket under its upload id, unlinked; `upload_video` links it to the release, whose public JSON then returns it. A release has one video per kind: `upload_video` atomically replaces its record and drops its compatibility attachments (the results stay), then deletes the previous one's files and purges them from the CDN ([CDN purging](../README.md#cdn-purging)). A failed database replacement keeps the previous record and files. Failed deletion after replacement is retried in the background without undoing the new publication. [Screenshots](#screenshots) has what `upload_screenshot` does to a release's screenshots.
 
-Tool errors use `isError: true` and `structuredContent: {"error":{"code":"..."}}`: `invalid_input` (including an unknown video `kind`), `not_found` (upload or release), `upload_expired`, `upload_conflict` (the upload is in the wrong state or of the other type, or was already used), `upload_rejected` (the PNG exceeds the release system's limits), `screenshot_limit_reached` (the release already has 50 gameplay screenshots), `target_mismatch` (`source_sha1` is not the release's and no verification explains it), `uploads_disabled` (`request_upload` before storage is configured) and `storage_unavailable`. A failed `upload_screenshot` or `upload_video` leaves the upload confirmed, so retry with the same `upload_id` before it expires.
+Tool errors use `isError: true` and `structuredContent: {"error":{"code":"..."}}`: `invalid_input` (including an unknown video `kind`), `not_found` (upload or release), `upload_expired`, `upload_conflict` (the upload is in the wrong state or of the other type, or was already used), `upload_incomplete` (`confirm_upload` while a file still lacks parts), `upload_rejected` (the PNG exceeds the release system's limits), `screenshot_limit_reached` (the release already has 50 gameplay screenshots), `target_mismatch` (`source_sha1` is not the release's and no verification explains it), `uploads_disabled` (`request_upload` before storage is configured) and `storage_unavailable`. A failed `upload_screenshot` or `upload_video` leaves the upload confirmed, so retry with the same `upload_id` before it expires.
 
 ### Video packages
 
@@ -64,7 +64,7 @@ A video upload is an HLS package: `index.m3u8`, optionally a master playlist ove
 
 Fragmented MP4 is checked by its box headers only, never its media: the initializations and segments must cover every media file from its first byte to its last, in playlist order, without gaps or overlaps (an `mfra` index may follow the last range). An initialization starts with `ftyp` and holds `moov`, a segment starts with `moof` or `styp`, and 64-bit box sizes are refused.
 
-Split a long video by time into consecutive single-file parts. Each file must fit the `file_bytes` limit returned by `request_upload`, currently 8 MiB. The CDN ceiling is 480 MiB per media file; larger uploads depend on the separate resumable-parts change. Give each part its own `EXT-X-MAP` before its first segment.
+Split a long video by time into consecutive single-file parts. Each file must fit its content type's `file_bytes` limit returned by `request_upload`: 480 MiB for a `video/mp4` media file, the most the CDN caches, and 8 MiB for an MPEG-TS segment. A file over `limits.part_bytes` (32 MiB) is sent in several PUTs, as [Large files in parts](../README.md#large-files-in-parts) describes. Give each part its own `EXT-X-MAP` before its first segment.
 
 ## Screenshots
 
@@ -122,6 +122,33 @@ Success returns `{"data":{"release_id","result","current"}}`: the stored history
 Each medium's `label` is at most 80 characters.
 
 `register_release` takes a `reason`, an `idempotency_key`, `game_id` or `new_game` `{id, title}`, the `system`, optional `region` and `revision`, and `media` (`sha1` with optional `size`, `crc32`, `md5`, `format`, `label`, `key`, `role`). It returns the new release as `get_release` does. It runs `create_game` when it names a `new_game`, then `create_release`, in one transaction, so a failure leaves neither. It takes the game's existing records at their current revisions and raises them, as any release creation does. Retrying with the same `idempotency_key` and arguments returns the same release. Errors are `invalid_input` (including an unknown `game_id`), `conflict` (an existing checksum or game id, or a reused `idempotency_key` with different arguments) and `admin_unavailable` (`CATALOG_ADMIN_NAME` is not configured).
+
+## Light profiles
+
+Three tools record, read and withdraw [light profiles](../README.md#light-profiles): declarative documents that tell the launcher what to show on the light strip while one of the exact files they list runs.
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `record_light_profile` | `profile` (the document), `observed`, `reviewer` | `{profile_id, revision, current}` |
+| `get_light_profile` | `profile_id`, optional `revision` | `{profile_id, system, current, history, document}` |
+| `withdraw_light_profile` | `profile_id`, `revision`, `reason` | `{profile_id, revision, current}` |
+
+`current` is exactly the document launchers now receive in `release.lights` for that profile, or `null` when every revision is withdrawn; `revision` is the revision just recorded or withdrawn. `observed` is what the reviewer saw the lights do, at most 500 characters, and `reviewer` their display name, at most 100; `reason` says why a revision is withdrawn, at most 500. All three are nonblank without control characters, and only MCP returns them. `history` lists every revision newest first as `{revision, observed, reviewer, created_at, withdrawal}`, where `withdrawal` is `null` or `{withdrawn_at, reason}`. `document` is the document of the `revision` asked for, or `null` when none was.
+
+The service owns revision numbers. A new profile starts at `revision` 1, and each later document must carry the profile's next number, counting withdrawn revisions. Recording an existing revision again with an equal document, `observed` and `reviewer` returns it, and anything else for it is `revision_conflict`. Withdrawing a revision again with the same reason returns it; another reason is `revision_conflict`. Both writes are non-destructive and idempotent. A profile keeps the `id` and `system` of its first revision. The current revision is the newest one not withdrawn, so withdrawing it makes the one before current again.
+
+Every file must be a media file of a catalog release of the profile's system: an unknown checksum or a file in no release returns `not_found`, and a file only in releases of another system returns `target_mismatch`, as does a document whose `system` differs from its profile's. `not_found` also answers an unknown profile or revision, and `invalid_input` a document or text outside the rules. Recording or withdrawing touches every release that holds one of the profile's files, so their release and media ETags and Last-Modified change at once; CDN copies may stay up to their 300 seconds.
+
+The closed schema 1 is `record_light_profile`'s `profile` input schema in `tools/list`: every object refuses keys it does not list. These rules go beyond plain field limits or sit outside the schema:
+
+- The document is at most 8 KB (8,192 bytes) as JSON.
+- Whole numbers (`schema`, `revision`, `length`, `bit`, `settle`, `led`) are JSON integers, never `1.0`.
+- Every condition's `value`, and each layer's `value` and named `max`, name a value defined in `values`.
+- `colours` stops ascend strictly by `upto`, and a layer takes `colour` or `colours`, not both.
+- `title` and `tested.core_version` contain no control characters.
+- `offset` and `mask` are hexadecimal with a `0x` prefix.
+- `tested.core` is a lowercase core id, as in compatibility results (`bsnes`, `mesen`, `vice_x64sc`).
+- A layer requires the fields its `show` needs and refuses the ones it does not use: `bar`, `countdown` and `segments` need `value` and `max`, `colour` needs `value` and `map`, and `activity` needs `value`.
 
 ## Codex configured-header connection
 

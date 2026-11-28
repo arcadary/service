@@ -52,12 +52,12 @@ class VideoService
     "videos/#{public_id}/#{name}"
   end
 
-  def self.file_type?(content_type:, bytes:)
+  def self.file_type?(content_type:, head:, size:)
     case content_type
-    when "application/vnd.apple.mpegurl" then bytes.start_with?("#EXTM3U")
-    when "video/mp2t" then (bytes.bytesize % 188).zero? && bytes.getbyte(0) == 0x47
-    when "video/mp4" then [ "ftyp", *VideoHlsService::FRAGMENT_STARTS ].include?(bytes.byteslice(4, 4))
-    when "text/vtt" then bytes.start_with?("WEBVTT", "\xEF\xBB\xBFWEBVTT".b)
+    when "application/vnd.apple.mpegurl" then head.start_with?("#EXTM3U")
+    when "video/mp2t" then (size % 188).zero? && head.getbyte(0) == 0x47
+    when "video/mp4" then [ "ftyp", *VideoHlsService::FRAGMENT_STARTS ].include?(head.byteslice(4, 4))
+    when "text/vtt" then head.start_with?("WEBVTT", "\xEF\xBB\xBFWEBVTT".b)
     else false
     end
   end
