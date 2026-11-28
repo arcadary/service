@@ -1,10 +1,21 @@
 class UploadStorageService
-  def self.write(upload:, name:, bytes:)
+  def self.lock(upload:, name:)
     path = path(upload: upload, name: name)
     path.dirname.mkpath
-    File.atomic_write(path) { |file| file.write(bytes) }
+    path.open(File::RDWR | File::CREAT, binmode: true) do |file|
+      raise Upload::Conflict unless file.flock(File::LOCK_EX | File::LOCK_NB)
+
+      yield file
+    end
   rescue SystemCallError
     raise Upload::StorageUnavailable
+  end
+
+  def self.resume_at(file:, offset:)
+    raise Upload::StorageUnavailable if file.size < offset
+
+    file.truncate(offset)
+    file.seek(offset)
   end
 
   def self.read(upload:, name:, range: nil)

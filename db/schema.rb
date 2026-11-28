@@ -208,10 +208,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_191000) do
     t.integer "upload_id", null: false
     t.string "name", null: false
     t.bigint "byte_size", null: false
-    t.string "sha256", null: false
+    t.string "sha256"
     t.string "content_type", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "received_bytes", null: false
     t.index ["upload_id", "name"], name: "index_upload_files_on_upload_id_and_name", unique: true
   end
 
