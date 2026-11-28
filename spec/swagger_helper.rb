@@ -98,11 +98,15 @@ RSpec.configure do |config|
             description: 'Playability per device class, recorded by a named reviewer who owns and played the exact file. A Steam Machine result says nothing about Steam Deck. Recording a result refreshes this release\'s and its media\'s validators.',
             properties: { steam_machine: { "$ref" => "#/components/schemas/DeviceCompatibility" }, steam_deck: { "$ref" => "#/components/schemas/DeviceCompatibility" } }
           },
+          LightProfile: {
+            type: :object,
+            description: 'The current revision of a light profile that binds one of this release\'s files, exactly as a reviewer recorded it: a closed schema 1 document, data only, that the launcher interprets to drive the light strip. revision is the service\'s revision number. The format is the record_light_profile input schema; see https://github.com/arcadary/service/blob/main/docs/mcp.md#light-profiles.'
+          },
           Release: {
             type: :object, required: %w[release game media startup], additionalProperties: false,
             properties: {
               release: {
-                type: :object, required: %w[id sha1 system region revision screenshots compatibility videos], additionalProperties: false,
+                type: :object, required: %w[id sha1 system region revision screenshots compatibility videos lights], additionalProperties: false,
                 properties: {
                   id: { type: :string }, sha1: { type: :string, pattern: "^[0-9a-f]{40}$" },
                   system: { type: :string, enum: %w[nes snes gb gbc megadrive pcengine atari2600 c64] },
@@ -110,7 +114,9 @@ RSpec.configure do |config|
                   controller_profile: { "$ref" => "#/components/schemas/ControllerProfile" },
                   screenshots: { type: :array, maxItems: Screenshot::GAMEPLAY_LIMIT + 1, items: { "$ref" => "#/components/schemas/Screenshot" } },
                   compatibility: { "$ref" => "#/components/schemas/Compatibility" },
-                  videos: { type: :array, items: { "$ref" => "#/components/schemas/Video" } }
+                  videos: { type: :array, items: { "$ref" => "#/components/schemas/Video" } },
+                  lights: { type: :array, items: { "$ref" => "#/components/schemas/LightProfile" },
+                    description: 'Every light profile that binds one of this release\'s files, ordered by profile id, empty when none.' }
                 }
               },
               game: {

@@ -31,7 +31,7 @@ class McpCompatibilityToolsService
         sha1: { type: "string", minLength: 40, maxLength: 40, pattern: "^[0-9a-fA-F]{40}$", description: "The exact file played; must be a medium of the release." },
         device: { type: "string", enum: CompatibilityResult::DEVICES },
         status: { type: "string", enum: CompatibilityResult::STATUSES },
-        core: { type: "string", pattern: "^[a-z0-9][a-z0-9_.-]{0,63}$", description: "Core identifier, for example mesen." },
+        core: McpToolService::CORE.merge(description: "Core identifier, for example mesen."),
         core_version: text.(CompatibilityResult::SHORT_LENGTH).merge(description: "The core's version or build as the launcher reports it."),
         startup_revision: { type: "string", pattern: "^[0-9a-f]{64}$", description: "The release's current startup.revision, the launch configuration tested." },
         tested_at: { type: "string", format: "date-time", maxLength: 64, description: "When it was played, ISO 8601 with a time zone, not in the future." },
