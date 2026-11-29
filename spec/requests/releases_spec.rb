@@ -11,7 +11,7 @@ RSpec.describe "Release", type: :request do
   let(:expected_payload) do
     {
       "release" => { "id" => release.public_id, "sha1" => release.sha1, "system" => "c64", "region" => nil, "revision" => nil, "screenshots" => [], "compatibility" => { "steam_machine" => { "status" => "unknown" }, "steam_deck" => { "status" => "unknown" } }, "videos" => [], "lights" => [] },
-      "game" => { "id" => "lookup-game", "title" => "A game", "screenshot" => nil },
+      "game" => { "id" => "lookup-game", "title" => "A game", "screenshot" => nil, "playthroughs" => [] },
       "media" => [ { "key" => "main", "position" => 1, "label" => nil, "role" => "game", "sha1" => release.sha1, "size" => nil, "format" => nil } ],
       "startup" => { "schema" => 1, "boot" => "main", "drives" => { "8" => "main" }, "revision" => "20ac504497948774502ee889d50c8b20f4dcb493ee0a66f064e818b91cb8c9ff" }
     }
@@ -88,6 +88,28 @@ RSpec.describe "Release", type: :request do
           before { allow(Rails.application.config.x).to receive(:media_base_url).and_return("https://media.arcadary.org") }
 
           run_test! { expect(response.parsed_body).to eq(JSON.parse(file_fixture("releases/chrono_trigger_multi_video.json").read)) }
+        end
+
+        context "with clips recorded from another release of the game on the same system" do
+          let!(:europe) { create(:release, game: game, system: "c64", region: "Europe", revision: "Rev 1") }
+
+          before do
+            create(:video, release: release, title: "This release's own clip")
+            entry = create(:video, release: europe, title: "Europe entry")
+            create(:video_connection, source_video: entry, target_video: create(:video, release: europe, title: "Europe continuation"), label: "Continue")
+            create(:release, game: game, system: "c64")
+            create(:video, release: create(:release, game: game, system: "gb"))
+            create(:video, release: create(:release, system: "c64"))
+          end
+
+          run_test! do
+            body = response.parsed_body
+            get "/v1/releases/#{europe.sha1}.json"
+            expect(body.dig("release", "videos").map { |video| video.fetch("title") }).to eq([ "This release's own clip" ])
+            expect(body.dig("game", "playthroughs")).to eq([ { "release_id" => europe.public_id, "region" => "Europe", "revision" => "Rev 1",
+              "media" => response.parsed_body.fetch("media"), "videos" => response.parsed_body.dig("release", "videos") } ])
+            expect(response.parsed_body.dig("release", "videos").map { |video| video.fetch("title") }).to eq([ "Europe entry", "Europe continuation" ])
+          end
         end
 
         context "with an authored original controller profile" do
@@ -184,6 +206,48 @@ RSpec.describe "Release", type: :request do
     expect(response).to have_http_status(:not_modified)
     expect(response.body).to be_empty
     expect(response.headers["Set-Cookie"]).to be_nil
+  end
+
+  it "orders other releases' playthroughs by release id and lists them for each disk's release on the media route" do
+    later, earlier = %w[ffffffff-0000-4000-8000-000000000000 00000000-0000-4000-8000-000000000000].map do |public_id|
+      create(:release, game: game, system: "c64", public_id: public_id).tap { |source| create(:video, release: source) }
+    end
+    get url
+    expect(response.parsed_body.dig("game", "playthroughs").map { |source| source.fetch("release_id") }).to eq([ earlier.public_id, later.public_id ])
+    shared = create(:release_medium, release: create(:release, game: game, system: "c64"), media_file: release.media_files.sole).release
+    create(:video, release: release)
+    get "/v1/media/#{release.sha1}.json"
+    expect(response.parsed_body.fetch("releases").map { |body| [ body.dig("release", "id"), body.dig("game", "playthroughs").size ] })
+      .to contain_exactly([ release.public_id, 2 ], [ shared.public_id, 3 ])
+  end
+
+  it "answers 200 again once another release of the game on this system gains, changes or loses its clips" do
+    europe = create(:release, game: game, system: "c64")
+    get url
+    etag = response.headers.fetch("ETag")
+    entry = create(:video, release: europe, title: "Entry")
+    get url, headers: { "If-None-Match" => etag }
+    expect(response).to have_http_status(:ok)
+    etag = response.headers.fetch("ETag")
+    entry.update!(title: "Renamed entry")
+    get url, headers: { "If-None-Match" => etag }
+    expect(response.parsed_body.dig("game", "playthroughs").sole.fetch("videos").map { |video| video.fetch("title") }).to eq([ "Renamed entry" ])
+    travel 1.second
+    entry.destroy!
+    get url, headers: { "If-Modified-Since" => response.headers.fetch("Last-Modified") }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.dig("game", "playthroughs")).to eq([])
+  end
+
+  it "answers 200 again once a release with clips moves to another system" do
+    europe = create(:release, game: game, system: "c64")
+    create(:video, release: europe)
+    get url
+    travel 1.second
+    europe.update!(system: "gb")
+    get url, headers: { "If-Modified-Since" => response.headers.fetch("Last-Modified") }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.dig("game", "playthroughs")).to eq([])
   end
 
   it "answers 200 again once the game is renamed" do

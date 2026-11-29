@@ -26,8 +26,23 @@ class ReleaseService
       screenshot = ScreenshotService.selected_for(game_id: game_id)
       siblings.each { |release| release.game.selected_screenshot = screenshot }
     end
-    releases
+    attach_playthrough_releases(releases: releases)
   end
+
+  def self.validators(releases:)
+    releases | releases.flat_map(&:playthrough_releases)
+  end
+
+  def self.attach_playthrough_releases(releases:)
+    others = Release.where(game_id: releases.map(&:game_id), system: releases.map(&:system)).where.not(id: releases)
+      .where(Video.where(Video.arel_table[:release_id].eq(Release.arel_table[:id])).arel.exists)
+      .includes(videos: VideoDecorator::PRELOAD, release_media: :media_file).to_a
+    groups = (releases.select { |release| release.videos.any? } + others).sort_by(&:public_id).group_by { |release| [ release.game_id, release.system ] }
+    releases.each do |release|
+      release.playthrough_releases = groups.fetch([ release.game_id, release.system ], []) - [ release ]
+    end
+  end
+  private_class_method :attach_playthrough_releases
 
   def self.resource_for(sha1:)
     checksum = normalize(sha1)

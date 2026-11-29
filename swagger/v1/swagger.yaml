@@ -16,6 +16,8 @@ info:
 
     Release videos hold the release's playthrough clips, at most 8, in order, empty when there is none: the first is the entry, which a launcher plays first. Each exposes exactly id, kind, title, url, duration and chapters, plus next when it offers choices. id is the video's stable UUID and stays when the video is re-encoded; url is the public media host plus /videos/{encoding}/index.m3u8, an HLS playlist anyone can play without signing in, new for every encoding; duration and each chapter's start and end are seconds. next lists, in order, the choices to offer when the clip ends, each {video_id, label}: video_id names another video of the same release and kind, and label is absent when unset, so the target's title stands in. Choices never lead back to a clip already played. The release's chapters share one budget of 256 cues. Who captured or verified a video stays internal. Adding, re-encoding, moving, connecting or removing a video invalidates release and media validators.
 
+    game.playthroughs shows a game's playthroughs to every release of it on the same system. It lists, ordered by release_id, each other release of the game on this release's system that has playthrough clips, with its release_id, region, revision, media in the shape of the top-level media, and videos in the shape of release.videos, entry first; empty when there is none. The asked release's own clips stay in release.videos only, so a launcher can tell clips recorded from this release from clips recorded from another, and media lets it recognise that other release when its files are installed. A change to a listed release invalidates the validators of every release that lists it.
+
     Image credits keyed by game.id: ucity — µCity graphics by AntonioND/SkyLyrac (Antonio Niño Díaz), [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/), [upstream v1.3 notice](https://github.com/AntonioND/ucity/blob/v1.3/readme.rst#license). tobu-tobu-girl — Tobu Tobu Girl assets by Tangram Games, [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/), [upstream notice](https://github.com/SimonLarsen/tobutobugirl/blob/048a22c2d7ebbe25811322e8692803fa86bb643a/README.md#license). Arcadary re-encodes captures as pixel-only PNGs, removing metadata. Launchers can attribute using game.id and the image's public licence value together with these credits.
 
     Image and video URLs identify releases; the service and CDN see callers' IP addresses. Reads are anonymous, not private. Uploads and authentication responses are never shared-cacheable. Takedown requests: takedown@arcadary.org. Removing an image or video purges it from the CDN ([CDN purging](https://github.com/arcadary/service/blob/main/README.md#cdn-purging)). Before public launch the deployment owner must verify delivery-layer access-log suppression, and that the alias accepts mail and forwards to a monitored inbox.
@@ -401,6 +403,7 @@ paths:
                       id: chrono-trigger
                       title: Chrono Trigger
                       screenshot:
+                      playthroughs: []
                     media:
                     - key: medium-1
                       position: 1
@@ -897,6 +900,44 @@ components:
                   title.
           description: The choices offered when this video ends, in order; absent
             when there are none.
+    Medium:
+      type: object
+      required:
+      - key
+      - position
+      - label
+      - role
+      - sha1
+      - size
+      - format
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          pattern: "^[a-z0-9-]{1,32}$"
+        position:
+          type: integer
+          minimum: 1
+        label:
+          type: string
+          nullable: true
+          maxLength: 80
+        role:
+          type: string
+          enum:
+          - game
+          - save
+        sha1:
+          type: string
+          pattern: "^[0-9a-f]{40}$"
+        size:
+          type: integer
+          minimum: 0
+          nullable: true
+        format:
+          type: string
+          pattern: "^[a-z0-9]+$"
+          nullable: true
     Upload:
       type: object
       additionalProperties: false
@@ -1226,6 +1267,7 @@ components:
           - id
           - title
           - screenshot
+          - playthroughs
           additionalProperties: false
           properties:
             id:
@@ -1260,47 +1302,45 @@ components:
                 licence:
                   type: string
               nullable: true
+            playthroughs:
+              type: array
+              description: Each other release of this game on this release's system
+                that has playthrough clips, ordered by release_id; empty when there
+                is none.
+              items:
+                type: object
+                required:
+                - release_id
+                - region
+                - revision
+                - media
+                - videos
+                additionalProperties: false
+                properties:
+                  release_id:
+                    type: string
+                  region:
+                    type: string
+                    nullable: true
+                  revision:
+                    type: string
+                    nullable: true
+                  media:
+                    type: array
+                    minItems: 1
+                    items:
+                      "$ref": "#/components/schemas/Medium"
+                  videos:
+                    type: array
+                    minItems: 1
+                    maxItems: 8
+                    items:
+                      "$ref": "#/components/schemas/Video"
         media:
           type: array
           minItems: 1
           items:
-            type: object
-            required:
-            - key
-            - position
-            - label
-            - role
-            - sha1
-            - size
-            - format
-            additionalProperties: false
-            properties:
-              key:
-                type: string
-                pattern: "^[a-z0-9-]{1,32}$"
-              position:
-                type: integer
-                minimum: 1
-              label:
-                type: string
-                nullable: true
-                maxLength: 80
-              role:
-                type: string
-                enum:
-                - game
-                - save
-              sha1:
-                type: string
-                pattern: "^[0-9a-f]{40}$"
-              size:
-                type: integer
-                minimum: 0
-                nullable: true
-              format:
-                type: string
-                pattern: "^[a-z0-9]+$"
-                nullable: true
+            "$ref": "#/components/schemas/Medium"
         startup:
           type: object
           required:

@@ -70,7 +70,8 @@
   "game": {
     "id": "chrono-trigger",
     "title": "Chrono Trigger",
-    "screenshot": null
+    "screenshot": null,
+    "playthroughs": []
   },
   "media": [
     {

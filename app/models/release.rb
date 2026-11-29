@@ -8,6 +8,8 @@ class Release < ApplicationRecord
 
   SYSTEMS = %w[nes snes gb gbc megadrive pcengine atari2600 c64].freeze
 
+  attr_accessor :playthrough_releases
+
   belongs_to :game, touch: true
   has_many :release_media, -> { order(:position) }, dependent: :destroy, inverse_of: :release
   has_many :media_files, through: :release_media
@@ -29,6 +31,11 @@ class Release < ApplicationRecord
   validate :startup_and_media
   validate :controller_profile_matches_release
   after_touch -> { ReleaseService.synchronize_checksum(release_id: id) }
+  after_update -> { touch_other_releases(system: system_before_last_save) }, if: -> { saved_change_to_system? && videos.exists? }
+
+  def touch_other_releases(system: self.system)
+    Release.where(game_id: game_id, system: system).where.not(id: id).touch_all
+  end
 
   private
     def controller_profile_matches_release

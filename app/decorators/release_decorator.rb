@@ -1,5 +1,5 @@
 class ReleaseDecorator
-  VERSION = 9
+  VERSION = 10
 
   def self.decorate(release, sha1: release.sha1)
     new(release, sha1: sha1)
@@ -21,10 +21,23 @@ class ReleaseDecorator
       release: @release.slice(:system, :region, :revision).merge("id" => @release.public_id, "sha1" => @sha1,
         "screenshots" => @release.screenshots.map { |screenshot| ScreenshotDecorator.decorate(screenshot).as_json })
         .merge(@release.controller_profile ? { "controller_profile" => ReleaseControllerProfileDecorator.decorate(@release.controller_profile).as_json } : {})
-        .merge("compatibility" => @compatibility, "videos" => @release.videos.map { |video| VideoDecorator.decorate(video).as_json }, "lights" => @lights),
-      game: GameDecorator.decorate(@release.game).as_json,
-      media: @release.release_media.map { |medium| ReleaseMediumDecorator.decorate(medium).as_json },
+        .merge("compatibility" => @compatibility, "videos" => videos(release: @release), "lights" => @lights),
+      game: GameDecorator.decorate(@release.game).as_json.merge(playthroughs: @release.playthrough_releases.map { |source| playthrough(release: source) }),
+      media: media(release: @release),
       startup: @startup
     }
   end
+
+  private
+    def playthrough(release:)
+      { "release_id" => release.public_id }.merge(release.slice(:region, :revision), "media" => media(release: release), "videos" => videos(release: release))
+    end
+
+    def videos(release:)
+      release.videos.map { |video| VideoDecorator.decorate(video).as_json }
+    end
+
+    def media(release:)
+      release.release_media.map { |medium| ReleaseMediumDecorator.decorate(medium).as_json }
+    end
 end

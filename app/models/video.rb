@@ -30,4 +30,5 @@ class Video < ApplicationRecord
   validates :position, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, uniqueness: { scope: [ :release_id, :kind ] }
   validates :title, presence: true, length: { maximum: TEXT_LENGTH }, format: { with: CompatibilityService::PRINTABLE }
   attr_readonly :public_id, :release_id, :kind
+  after_destroy -> { release.touch_other_releases }, unless: -> { Video.exists?(release_id: release_id) }
 end

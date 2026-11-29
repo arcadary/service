@@ -5,7 +5,7 @@ module V1
     rescue_from Release::AmbiguousRelease, with: :ambiguous_release
 
     before_action :set_release
-    before_action -> { answer_not_modified(record: @release, version: [ ReleaseDecorator.version, @sha1 ]) }
+    before_action -> { answer_not_modified(records: ReleaseService.validators(releases: [ @release ]), version: [ ReleaseDecorator.version, @sha1 ]) }
 
     def show
       render json: ReleaseDecorator.decorate(@release, sha1: @sha1)
