@@ -68,10 +68,21 @@ RSpec.describe "Local media upload helper", type: :request do
     end
   end
 
-  it "sends the packaged HLS files and converts chapter starts to WebVTT" do
+  it "sends HLS, WebVTT and an Ogg file cut at each chapter start" do
     files = hls_fmp4_files(parts: [ { name: "segment00000.m4s", init: "init.mp4" } ])
-    allow(MediaUpload).to receive(:system) do |*_, chdir:, **|
-      files.each { |name, bytes| File.binwrite(File.join(chdir, name), bytes) }
+    allow(MediaUpload).to receive(:require_chapter_encoders)
+    cuts = []
+    allow(MediaUpload).to receive(:system) do |environment, _ffmpeg, *args, chdir:, **|
+      expect(environment).to include("ARCADARY_CATALOG_AUTHORIZATION" => nil)
+      if args.last == "index.m3u8"
+        files.each { |name, bytes| File.binwrite(File.join(chdir, name), bytes) }
+      else
+        expect(args).to include("libtheora", "libvorbis")
+        offset = args.fetch(args.index("-ss") + 1)
+        length = args[args.index("-t") + 1] if args.include?("-t")
+        cuts << [ args.last, offset, length ]
+        File.binwrite(File.join(chdir, args.last), "OggSsynthetic chapter")
+      end
       true
     end
     fake_http { |request| dispatch(request) }
@@ -84,7 +95,9 @@ RSpec.describe "Local media upload helper", type: :request do
       id, state = MediaUpload.run([ "video", recording, "--chapters", chapters ])
       expect(state).to eq("confirmed")
       upload = Upload.find_by!(public_id: id)
-      expect(upload.files.map(&:name)).to contain_exactly(*files.keys, "chapters.vtt")
+      expect(cuts).to eq([ [ "chapter-001.ogv", "00:00:00.000", "00:00:01.250" ], [ "chapter-002.ogv", "00:00:01.250", nil ] ])
+      expect(upload.files.map(&:name)).to contain_exactly(*files.keys, "chapters.vtt", "chapter-001.ogv", "chapter-002.ogv")
+      expect(upload.files.where(content_type: "video/ogg").pluck(:name)).to eq(%w[chapter-001.ogv chapter-002.ogv])
       expect(UploadStorageService.read(upload: upload, name: "chapters.vtt")).to eq(<<~VTT)
         WEBVTT
 
@@ -95,5 +108,14 @@ RSpec.describe "Local media upload helper", type: :request do
         Next room
       VTT
     end
+  end
+
+  it "names the missing encoder before encoding the recording" do
+    allow(IO).to receive(:popen).and_return(" A....D libvorbis libvorbis\n")
+    allow(Process).to receive(:last_status).and_return(instance_double(Process::Status, success?: true))
+    expect(MediaUpload).not_to receive(:system)
+
+    expect { MediaUpload.package(path: "recording.mp4", chapters: "chapters.txt", folder: ".") }
+      .to raise_error(MediaUpload::Error, "ffmpeg is missing required encoders: libtheora.")
   end
 end

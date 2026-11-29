@@ -26,7 +26,7 @@ class McpUploadToolsService
   READ = { read_only_hint: true, idempotent_hint: true }.freeze
   TOOLS = {
     "request_upload" => {
-      description: "Start a 24-hour upload for a PNG screenshot or an HLS package. PUT each file to upload_url followed by its package-relative name. " \
+      description: "Start a 24-hour upload for a PNG screenshot or a video package with HLS and Ogg chapter files. PUT each file to upload_url followed by its package-relative name. " \
         "Use Content-Digest for each request and Content-Range for files sent in parts.",
       input: { type: { type: "string", enum: Upload::LIMITS.keys }, uploader: TEXT },
       output: SCHEMA.object(**UPLOAD.fetch(:properties).slice(:upload_id, :type, :expires_at, :uploader),
@@ -71,7 +71,7 @@ class McpUploadToolsService
       output: VIDEO, annotations: EDIT.merge(idempotent_hint: true)
     },
     "remove_video" => {
-      description: "Remove a video and queue deletion and cache purging of its HLS files.",
+      description: "Remove a video and queue deletion and cache purging of its HLS and Ogg chapter files.",
       input: { video_id: TEXT, editor: EDITOR }, output: VIDEO, annotations: EDIT
     }
   }.freeze

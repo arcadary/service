@@ -96,11 +96,27 @@ class VideoService
 
   def self.validate(upload:)
     reader = ->(path:, range: nil) { UploadStorageService.read(upload: upload, name: path, range: range) }
-    VideoHlsService.validate(files: upload.files.to_a, reader: reader)
+    chapter_files, hls_files = upload.files.partition { |file| file.content_type == "video/ogg" || file.name.end_with?(".ogv") }
+    media = VideoHlsService.validate(files: hls_files, reader: reader)
+    validate_chapter_files(files: chapter_files, count: media.fetch("chapters").length, reader: reader)
+    media
   rescue Video::InvalidHls
     raise Upload::Rejected, "invalid_hls"
   end
   private_class_method :validate
+
+  def self.validate_chapter_files(files:, count:, reader:)
+    names = (1..count).map { |number| VideoChaptersService.filename(number: number) }
+    header = 0...OGG_HEADER.bytesize
+    raise Upload::Rejected, "invalid_chapter_files" unless files.map(&:name).sort == names
+
+    files.each do |file|
+      unless file.content_type == "video/ogg" && file.byte_size >= header.size && reader.call(path: file.name, range: header) == OGG_HEADER
+        raise Upload::Rejected, "invalid_chapter_files"
+      end
+    end
+  end
+  private_class_method :validate_chapter_files
 
   def self.expire(upload:)
     purge(public_id: upload.public_id) unless upload.state == "used"

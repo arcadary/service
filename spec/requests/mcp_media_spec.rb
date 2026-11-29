@@ -31,21 +31,67 @@ RSpec.describe "Catalog media over MCP", type: :request do
   end
 
   it "publishes and re-encodes a video, keeping its ID and removing its old files" do
+    allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
     file = create(:catalog_file)
-    files = hls_variant_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
+    files = video_package_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
     first = confirmed_upload(kind: "video", files: files)
     second = confirmed_upload(kind: "video", files: files)
     inputs = { kind: "playthrough", sha1: file.sha1, uploader: "Uploader" }
     video = mcp_tool(name: "upload_video", **inputs, upload_id: first.public_id, title: "First ending")
-    expect(video).to include("title" => "First ending", "chapters" => [ { "start" => 0, "title" => "First chapter" } ])
+    expect(video).to include("title" => "First ending")
     replacement = mcp_tool(name: "upload_video", **inputs, upload_id: second.public_id, video_id: video.fetch("id"))
     expect(replacement).to include("id" => video.fetch("id"), "position" => 0, "title" => "First ending")
     expect(replacement.fetch("url")).not_to eq(video.fetch("url"))
-    VideoFileCleanupJob.perform_now(first.public_id)
-    expect(StorageConfigurationService.media_service.exist?(VideoService.key(public_id: first.public_id, name: "index.m3u8"))).to be(false)
+    expect_video_package_purged(first)
     get "/v1/games/#{file.release.game.public_id}.json"
-    expect(response.parsed_body.fetch("videos").sole).to include("id" => video.fetch("id"), "url" => replacement.fetch("url"))
-    expect(response.parsed_body.fetch("videos").sole.keys).not_to include("uploader", "sha1")
+    published = response.parsed_body.fetch("videos").sole
+    directory = replacement.fetch("url").delete_suffix("index.m3u8")
+    expect(published).to include("id" => video.fetch("id"), "url" => replacement.fetch("url"), "chapters" => [
+      { "start" => 0, "title" => "First chapter", "url" => "#{directory}chapter-001.ogv" },
+      { "start" => 1.25, "title" => "Second chapter", "url" => "#{directory}chapter-002.ogv" }
+    ])
+    expect(published.keys).not_to include("uploader", "sha1")
+
+    mcp_tool(name: "remove_video", video_id: replacement.fetch("id"), editor: "Editor")
+    expect_video_package_purged(second)
+  end
+
+  {
+    "missing" => [ "chapter-001.ogv" ],
+    "extra" => %w[chapter-001.ogv chapter-002.ogv chapter-003.ogv],
+    "misnumbered" => %w[chapter-001.ogv chapter-003.ogv]
+  }.each do |problem, chapters|
+    it "refuses to publish a previously confirmed package with #{problem} chapter files" do
+      file = create(:catalog_file)
+      upload = UploadService.create(kind: "video", uploader: "Uploader")
+      files = video_package_files.except("chapter-001.ogv", "chapter-002.ogv")
+      chapters.each { |name| files[name] = "OggSsynthetic chapter" }
+      files.each { |name, bytes| receive_file(upload: upload, name: name, bytes: bytes, content_type: hls_content_type(name)) }
+      upload.update!(state: "confirmed")
+
+      expect(mcp_tool(name: "upload_video", upload_id: upload.public_id, sha1: file.sha1,
+        kind: "playthrough", uploader: "Uploader", title: "Run")).to eq("code" => "upload_rejected")
+      expect(upload.reload.state).to eq("confirmed")
+      expect(file.release.game.videos).to be_empty
+    end
+  end
+
+  it "rejects a missing chapter file during confirmation before copying the package to public storage" do
+    files = video_package_files.except("chapter-002.ogv").to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
+    upload = confirmed_upload(kind: "video", files: files)
+
+    expect(upload).to have_attributes(state: "rejected", rejection_reason: "invalid_chapter_files")
+    expect(StorageConfigurationService.media_service.exist?("videos/#{upload.public_id}/index.m3u8")).to be(false)
+  end
+
+  def expect_video_package_purged(upload)
+    storage = StorageConfigurationService.media_service
+    prefix = "videos/#{upload.public_id}/"
+    keys = %w[index.m3u8 chapter-001.ogv chapter-002.ogv].map { |name| prefix + name }
+    expect(keys.select { |key| storage.exist?(key) }).to eq(keys)
+    expect { VideoFileCleanupJob.perform_now(upload.public_id) }.to have_enqueued_job(CdnPurgeJob)
+      .with(files: [], prefixes: [ StorageConfigurationService.media_url(key: prefix).delete_prefix("https://") ])
+    expect(keys.select { |key| storage.exist?(key) }).to be_empty
   end
 
   it "updates and orders screenshots by kind, purging the game page" do

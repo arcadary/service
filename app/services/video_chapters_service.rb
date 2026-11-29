@@ -2,6 +2,10 @@ class VideoChaptersService
   TIMESTAMP = "[0-9]{2}:[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}"
   TIMING = /\A(#{TIMESTAMP}) --> (#{TIMESTAMP})\z/
 
+  def self.filename(number:)
+    format("chapter-%03d.ogv", number)
+  end
+
   def self.parse(bytes:, duration:)
     text = bytes.dup.force_encoding(Encoding::UTF_8)
     invalid! unless text.valid_encoding?

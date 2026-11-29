@@ -250,7 +250,11 @@ class GameEditorService
         raise InvalidDraft, "Enter a video position." if attributes.key?(:position) && attributes[:position].nil?
 
         if input[:chapters] && input[:chapters].strip != VideoChaptersService.editor_text(chapters: video.chapters)
-          attributes[:chapters] = VideoChaptersService.parse_editor(text: input[:chapters], duration: video.duration)
+          chapters = VideoChaptersService.parse_editor(text: input[:chapters], duration: video.duration)
+          unless chapters.pluck("start") == video.chapters.pluck("start")
+            raise InvalidDraft, "Replace the video package to change chapter starts or add or remove chapters."
+          end
+          attributes[:chapters] = chapters
         end
         next if attributes.empty?
 

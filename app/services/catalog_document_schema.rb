@@ -19,7 +19,7 @@ module CatalogDocumentSchema
   PICTURE = object(system: TEXT, kind: { type: "string", enum: Picture::KINDS }, position: INTEGER,
     width: INTEGER, height: INTEGER, licence: TEXT, url: TEXT).freeze
   VIDEO = object(id: TEXT, system: TEXT, kind: { type: "string", enum: Video::KINDS }, title: TEXT, position: INTEGER,
-    duration: INTEGER, url: TEXT, chapters: array(object(start: { type: "number" }, title: TEXT))).freeze
+    duration: INTEGER, url: TEXT, chapters: array(object(start: { type: "number" }, title: TEXT, url: TEXT))).freeze
   VERIFICATION = object(status: { type: "string", enum: Release::VERIFICATION_STATUSES }, reason: NULL_TEXT,
     core_version: NULL_TEXT, tested_at: NULL_TEXT.merge(format: "date-time")).freeze
   RELEASE = object(system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
