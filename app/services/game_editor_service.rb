@@ -1,0 +1,305 @@
+class GameEditorService
+  class InvalidDraft < StandardError; end
+  class StaleDraft < StandardError; end
+  class FileConflict < StandardError; end
+
+  FACTS = %i[title developer genre players about impact significance].freeze
+  RELEASE_FIELDS = %i[dat_name region revision label year publisher].freeze
+  TEXT_LIMIT = 300
+  LINE_LIMIT = 3
+  Change = Data.define(:label, :before, :after)
+  Review = Data.define(:changes, :urls, :token)
+  Published = Data.define(:game_id, :purge_receipt)
+
+  def self.version(game:)
+    game.persisted? ? game.updated_at.utc.iso8601(6) : "new"
+  end
+
+  def self.review(game:, draft:, version:)
+    editor = new(game: game, draft: draft, version: version)
+    Game.transaction(requires_new: true) do
+      editor.apply
+      raise ActiveRecord::Rollback
+    end
+    editor.build_review
+  end
+
+  def self.publish(game:, token:)
+    id, version, draft, expected = verifier.verify(token, purpose: "catalog-review")
+    raise StaleDraft unless id == game.public_id
+
+    editor = new(game: game, draft: draft.deep_symbolize_keys, version: version)
+    files = CdnService.collect_files do
+      Game.transaction(requires_new: true) do
+        editor.apply
+        raise StaleDraft unless editor.fingerprint == expected
+      end
+    end
+    receipt = CatalogPublishPurgeService.start(game_id: editor.game_id, files: (editor.urls + files).uniq, pictures: editor.removed_pictures)
+    Published.new(game_id: editor.game_id, purge_receipt: receipt)
+  rescue ActiveSupport::MessageVerifier::InvalidSignature
+    raise StaleDraft
+  end
+
+  def self.verifier
+    Rails.application.message_verifier(:admin_catalog)
+  end
+
+  def initialize(game:, draft:, version:)
+    @game = game
+    @draft = draft
+    @version = version
+    @changes = []
+    @game_ids = []
+    @checksums = []
+    @removed_pictures = []
+  end
+
+  attr_reader :removed_pictures
+
+  def apply
+    @game.reload if @game.persisted?
+    raise StaleDraft unless self.class.version(game: @game) == @version
+
+    edit_facts
+    edit_releases
+    edit_pictures
+    edit_videos
+    raise InvalidDraft, "Change at least one field before reviewing." if @changes.empty?
+
+    @game_ids << game_id
+  end
+
+  def game_id
+    @edited_game.public_id
+  end
+
+  def urls
+    @game_ids.uniq.map { |id| CatalogService.game_url(public_id: id) } +
+      @checksums.uniq.map { |sha1| CatalogService.file_url(sha1: sha1) } +
+      removed_pictures.map { |key| StorageConfigurationService.media_url(key: key) }
+  end
+
+  def fingerprint
+    Digest::SHA256.hexdigest([ @changes.map(&:to_h), urls ].to_json)
+  end
+
+  def build_review
+    token = self.class.verifier.generate([ @game.public_id, @version, @draft.deep_stringify_keys, fingerprint ],
+      purpose: "catalog-review", expires_in: 1.hour)
+    Review.new(changes: @changes, urls: urls, token: token)
+  end
+
+  private
+    def edit_facts
+      attributes = normalized(@draft.fetch(:facts, {}), record: @game, fields: FACTS)
+      validate_text(attributes: attributes)
+      if @game.new_record?
+        attributes[:public_id] = @draft[:public_id].to_s.strip
+        @edited_game = CatalogEditService.create_game(attributes: attributes)
+        record_changes(before: @game, after: @edited_game, fields: [ :public_id, *attributes.keys.excluding(:public_id) ])
+      else
+        @edited_game = attributes.empty? ? @game : CatalogEditService.game(id: @game.public_id, attributes: attributes)
+        record_changes(before: @game, after: @edited_game, fields: attributes.keys)
+      end
+    end
+
+    def validate_text(attributes:)
+      about = attributes.fetch(:about, @game.about).to_s
+      why = %i[impact significance].filter_map { |field| attributes.fetch(field, @game.public_send(field)) }.join(" ")
+      check_text(label: "About", text: about) if attributes.key?(:about)
+      check_text(label: "Why it matters", text: why) if attributes.key?(:impact) || attributes.key?(:significance)
+    end
+
+    def check_text(label:, text:)
+      return if text.length <= TEXT_LIMIT && text.lines.size <= LINE_LIMIT
+
+      raise InvalidDraft, "#{label} must be at most #{TEXT_LIMIT} characters and #{LINE_LIMIT} lines."
+    end
+
+    def edit_releases
+      @draft.fetch(:releases, {}).each do |id, input|
+        release = @edited_game.releases.find_by(id: id.to_s)
+        raise Release::NotFound unless release
+
+        edit_release(release: release, input: input)
+      end
+      input = @draft.fetch(:new_release, {})
+      return if input.except(:add_file).values.all?(&:blank?) && input.dig(:add_file, :sha1).blank?
+
+      attributes = normalized(input, record: Release.new, fields: RELEASE_FIELDS)
+      release = CatalogEditService.create_release(game_id: game_id, attributes: attributes.merge(system: "nes"))
+      record_changes(before: Release.new, after: release, fields: [ :system, *attributes.keys ], label: "New release")
+      add_file(release: release, input: input[:add_file]) if input.dig(:add_file, :sha1).present?
+    end
+
+    def edit_release(release:, input:)
+      attributes = normalized(input, record: release, fields: RELEASE_FIELDS.excluding(:dat_name))
+      label = release.dat_name
+      if attributes.any?
+        changed = CatalogEditService.release(id: release.id, attributes: attributes)
+        record_changes(before: release, after: changed, fields: attributes.keys, label: label)
+        @checksums.concat(release.files.map(&:sha1)) if (attributes.keys.map(&:to_s) & Release::LOOKUP_FIELDS).any?
+      end
+
+      add_file(release: release, input: input[:add_file]) if input.dig(:add_file, :sha1).present?
+      input.fetch(:verification, {}).each { |layer, values| verify(release: release, layer: layer, values: values) }
+      input.fetch(:moves, {}).each do |id, move|
+        next if move[:destination].blank?
+
+        file = release.files.find_by(id: id.to_s)
+        raise CatalogFile::NotFound unless file
+
+        move_file(file: file, to: move[:destination])
+      end
+    end
+
+    def add_file(release:, input:)
+      sha1 = input.fetch(:sha1).strip.downcase
+      existing = CatalogFile.find_by(sha1: sha1)
+      if existing
+        owner = "#{existing.release.game.title} · #{existing.release.dat_name}"
+        if existing.release_id != release.id && input[:move_conflict] == "1"
+          move_file(file: existing, to: release.id)
+        else
+          raise FileConflict, "This SHA-1 belongs to #{owner} (release #{existing.release_id})."
+        end
+      else
+        file = CatalogEditService.add_file(release_id: release.id, sha1: sha1, status: input[:status],
+          note: input[:note].to_s.strip, size: integer(value: input[:size], label: "File size"))
+        @changes << Change.new(label: "Add SHA-1 to #{release.dat_name}", before: nil,
+          after: [ file.sha1, file.status, file.note, ("#{file.size} bytes" if file.size) ].compact.join(" · "))
+        @checksums << sha1
+      end
+    end
+
+    def move_file(file:, to:)
+      target = CatalogService.release(id: integer(value: to, label: "Destination release"))
+      return if target.id == file.release_id
+
+      source = file.release
+      CatalogEditService.move_file(sha1: file.sha1, release_id: target.id)
+      @game_ids.concat([ source.game.public_id, target.game.public_id ])
+      @checksums << file.sha1
+      @changes << Change.new(label: "Move #{file.sha1}", before: "#{source.game.title} · #{source.dat_name}",
+        after: "#{target.game.title} · #{target.dat_name}")
+    end
+
+    def verify(release:, layer:, values:)
+      prefix = Release::VERIFICATION_LAYERS.fetch(layer) { raise InvalidDraft, "Choose a verification layer." }
+      current = %i[status reason core_version tested_at].to_h do |field|
+        [ field, release.public_send("#{prefix}_#{field}") ]
+      end
+      current[:tested_at] = current[:tested_at]&.utc&.iso8601(6)
+      attributes = values.slice(:status, :reason, :core_version, :tested_at).transform_values { |value| value.strip.presence }
+      raise InvalidDraft, "Choose a valid verification result." unless Release::VERIFICATION_STATUSES.include?(attributes[:status])
+
+      attributes[:tested_at] = timestamp(value: attributes[:tested_at])
+      return if attributes.all? { |field, value| current[field] == value }
+      return if attributes[:status] == "unknown" && current.fetch(:status) == "unknown"
+
+      if attributes[:status] != "unknown" && (@draft[:reviewer].blank? || values[:played_sha1].blank? || values[:first_hand] != "1")
+        raise InvalidDraft, "Name the reviewer and confirm first-hand play of the exact SHA-1 for #{release.dat_name}."
+      end
+
+      changed = CatalogEditService.verify(release_id: release.id, layer: layer, sha1: values[:played_sha1].presence, **attributes)
+      fields = %w[status reason core_version tested_at].map { |field| "#{prefix}_#{field}" }
+      record_changes(before: release, after: changed, fields: fields, label: release.dat_name)
+    end
+
+    def edit_pictures
+      pictures = @edited_game.pictures.to_a
+      input = @draft.fetch(:pictures, {})
+      selected = @draft[:cover_picture_id]
+      if selected && selected.to_s != @edited_game.cover_picture_id.to_s
+        before = @edited_game
+        @edited_game = CatalogEditService.game(id: game_id, attributes: { cover_picture_id: integer(value: selected, label: "Cover picture") })
+        record_changes(before: before, after: @edited_game, fields: [ :cover_picture_id ])
+      end
+
+      removed = pictures.select { |picture| input.dig(picture.id.to_s.to_sym, :remove) == "1" }
+      removed.each do |picture|
+        @removed_pictures << ScreenshotService.remove(picture_id: picture.id, cleanup: false).storage_key
+        @changes << Change.new(label: "Picture ##{picture.id}", before: "#{picture.kind.humanize} screenshot · #{picture.licence}", after: "Removed")
+      end
+      if removed.any? { |picture| picture.id == @edited_game.cover_picture_id }
+        @changes << Change.new(label: "Cover picture", before: @edited_game.cover_picture_id, after: "First title screenshot")
+      end
+
+      (pictures - removed).group_by { |picture| [ picture.system, picture.kind ] }.each_value do |group|
+        order = group.to_h do |picture|
+          position = input.dig(picture.id.to_s.to_sym, :position)
+          [ picture, integer(value: position, label: "Picture position") || picture.position ]
+        end
+        next if order.all? { |picture, position| picture.position == position }
+
+        records = group.sort_by { |picture| order.fetch(picture) }
+        positions = group.to_h { |picture| [ picture.id, picture.position ] }
+        MediaOrderingService.arrange(records: records)
+        records.each { |picture| compare(label: "Picture ##{picture.id} position", before: positions.fetch(picture.id), after: picture.position) }
+      end
+    end
+
+    def edit_videos
+      videos = @edited_game.videos.index_by(&:id)
+      updates = @draft.fetch(:videos, {})
+      return if updates.empty?
+
+      updates.each do |id, input|
+        video = videos.fetch(id.to_s.to_i) { raise Video::NotFound }
+        attributes = normalized(input, record: video, fields: %i[title position])
+        raise InvalidDraft, "Enter a video title." if attributes.key?(:title) && attributes[:title].nil?
+        raise InvalidDraft, "Enter a video position." if attributes.key?(:position) && attributes[:position].nil?
+
+        if input[:chapters] && input[:chapters].strip != VideoChaptersService.editor_text(chapters: video.chapters)
+          attributes[:chapters] = VideoChaptersService.parse_editor(text: input[:chapters], duration: video.duration)
+        end
+        next if attributes.empty?
+
+        changed = VideoService.update(video_id: video.public_id, **attributes)
+        record_changes(before: video, after: changed, fields: attributes.keys.excluding(:position), label: video.title)
+      end
+      Video.where(id: videos.keys).order(:id).each do |video|
+        record_changes(before: videos.fetch(video.id), after: video, fields: [ :position ], label: video.title)
+      end
+    end
+
+    def normalized(input, record:, fields:)
+      input.slice(*fields).each_with_object({}) do |(field, value), attributes|
+        next if record.public_send(field).to_s == value
+
+        text = value.strip.presence
+        text = integer(value: text, label: field.to_s.humanize) if %i[players year position].include?(field)
+        attributes[field] = text unless record.public_send(field) == text
+      end
+    end
+
+    def integer(value:, label:)
+      return if value.blank?
+
+      Integer(value.to_s, 10)
+    rescue ArgumentError
+      raise InvalidDraft, "#{label} must be a whole number."
+    end
+
+    def timestamp(value:)
+      return if value.blank?
+
+      raise ArgumentError unless /(?:Z|[+-][0-9]{2}:[0-9]{2})\z/.match?(value)
+
+      Time.iso8601(value).utc.iso8601(6)
+    rescue ArgumentError
+      raise InvalidDraft, "Test time must include the date, time and time zone."
+    end
+
+    def record_changes(before:, after:, fields:, label: nil)
+      fields.each do |field|
+        name = [ label, field.to_s.humanize ].compact.join(" · ")
+        compare(label: name, before: before.public_send(field), after: after.public_send(field))
+      end
+    end
+
+    def compare(label:, before:, after:)
+      @changes << Change.new(label: label, before: before, after: after) unless before == after
+    end
+end

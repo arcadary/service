@@ -1,0 +1,26 @@
+<details class="rounded-lg border border-border p-3" <%= "open" if draft.values.any? { |values| values[:played_sha1].present? || values[:first_hand] == "1" } %>>
+  <summary class="cursor-pointer font-medium">Verification layers</summary>
+  <div class="mt-3 grid gap-3 2xl:grid-cols-3">
+    <% Release::VERIFICATION_LAYERS.each do |layer, prefix| %>
+      <% group = "#{key}[#{layer}]" %>
+      <% input = draft.fetch(layer, {}) %>
+      <% status = release.public_send("#{prefix}_status") %>
+      <fieldset class="space-y-2 rounded-lg border border-border px-3 pb-3">
+        <legend class="px-1 font-medium"><%= {"emulator" => "Emulator", "machine" => "Steam Machine", "deck" => "Steam Deck"}.fetch(prefix) %></legend>
+        <%= render StatusBadgeComponent.new(status: status) %>
+        <%= render "editor_field", key: group, name: :status, label: "Result", value: input.fetch(:status, status),
+          type: :select, choices: GameBrowserService::STATUS_LABELS.invert %>
+        <%= render "editor_field", key: group, name: :reason, label: "Public reason", value: input.fetch(:reason, release.public_send("#{prefix}_reason")),
+          hint: "Required for Needs attention." %>
+        <%= render "editor_field", key: group, name: :core_version, label: "Core version", value: input.fetch(:core_version, release.public_send("#{prefix}_core_version")) %>
+        <%= render "editor_field", key: group, name: :tested_at, label: "Tested at", value: input.fetch(:tested_at, release.public_send("#{prefix}_tested_at")&.utc&.iso8601(6)),
+          hint: "Include the time zone, for example 2026-11-29T21:30:00+01:00." %>
+        <%= render "editor_field", key: group, name: :played_sha1, label: "Exact file played", value: input[:played_sha1],
+          type: :select, choices: [["Choose a SHA-1", ""]] + release.files.map { |file| [file.sha1, file.sha1] } %>
+        <label class="flex items-start gap-2 text-sm"><%= check_box_tag "#{group}[first_hand]", "1", input[:first_hand] == "1", class: "mt-1" %>
+          I own this exact file and played it on this layer.
+        </label>
+      </fieldset>
+    <% end %>
+  </div>
+</details>

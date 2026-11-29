@@ -27,6 +27,26 @@ class VideoChaptersService
     cues
   end
 
+  def self.editor_text(chapters:)
+    chapters.map { |chapter| "#{chapter.fetch("start")} | #{chapter.fetch("title")}" }.join("\n")
+  end
+
+  def self.parse_editor(text:, duration:)
+    lines = text.lines.map(&:strip).reject(&:empty?)
+    invalid! if lines.empty? || lines.size > Video::CHAPTER_CUES
+
+    previous = -1
+    lines.map do |line|
+      timestamp, title = line.split("|", 2).map(&:strip)
+      invalid! unless timestamp&.match?(/\A[0-9]+(?:\.[0-9]{1,3})?\z/) && title.present? && !title.match?(/[<>&\p{Cc}]/)
+      start = BigDecimal(timestamp)
+      invalid! unless start > previous && start < duration
+
+      previous = start
+      { "start" => start.to_f, "title" => title }
+    end
+  end
+
   def self.seconds(timestamp:)
     hours, minutes, seconds = timestamp.split(":")
     hours.to_i * 3600 + minutes.to_i * 60 + BigDecimal(seconds)

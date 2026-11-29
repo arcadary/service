@@ -18,4 +18,16 @@ module AdminHelper
       end
     end
   end
+
+  def draft_fact(field)
+    @draft.fetch(:facts, {}).fetch(field, @game.public_send(field))
+  end
+
+  def editor_diff_value(value)
+    case value
+    when nil then "—"
+    when Array then VideoChaptersService.editor_text(chapters: value)
+    else value.to_s
+    end
+  end
 end

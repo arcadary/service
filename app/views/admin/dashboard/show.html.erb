@@ -51,7 +51,7 @@
           <tbody>
             <% @dashboard.recent_games.each do |game| %>
               <tr>
-                <td><%= link_to game.title, admin_games_path(query: game.public_id), class: "text-link" %></td>
+                <td><%= link_to game.title, admin_game_path(game.public_id), class: "text-link" %></td>
                 <td class="text-right text-muted"><%= time_ago_in_words(game.updated_at) %> ago</td>
               </tr>
             <% end %>

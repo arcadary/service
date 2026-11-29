@@ -1,0 +1,17 @@
+<% field = "#{key}[#{name}]" %>
+<% id = sanitize_to_id(field) %>
+<% hint = local_assigns[:hint] %>
+<% options = { id: id, class: "input" }.merge(local_assigns.fetch(:options, {})) %>
+<% options[:aria] = { describedby: "#{id}_hint" } if hint %>
+<%= render FieldComponent.new(label: label, id: id, hint: hint) do %>
+  <% case local_assigns[:type] %>
+  <% when :number %>
+    <%= number_field_tag field, value, **options %>
+  <% when :textarea %>
+    <%= text_area_tag field, value, **options %>
+  <% when :select %>
+    <%= select_tag field, options_for_select(choices, value), **options %>
+  <% else %>
+    <%= text_field_tag field, value, **options %>
+  <% end %>
+<% end %>

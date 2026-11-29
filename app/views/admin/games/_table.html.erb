@@ -23,7 +23,7 @@
           <% end %>
         </td>
         <td>
-          <p class="font-medium"><%= game.title %></p>
+          <%= link_to game.title, admin_game_path(game.public_id), class: "block font-medium text-link" %>
           <p class="font-mono text-xs text-muted"><%= game.public_id %></p>
         </td>
         <td><%= game.year || "—" %></td>

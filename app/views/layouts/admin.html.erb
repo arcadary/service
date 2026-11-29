@@ -19,7 +19,7 @@
         <nav aria-label="Catalog">
           <p class="nav-label">Catalog</p>
           <%= link_to "Dashboard", admin_root_path, class: "nav-link", aria: { current: ("page" if controller_name == "dashboard") } %>
-          <%= link_to "Games", admin_games_path, class: "nav-link", aria: { current: ("page" if controller_name == "games") } %>
+          <%= link_to "Games", admin_games_path, class: "nav-link", aria: { current: ("page" if %w[games game_edits].include?(controller_name)) } %>
           <span class="nav-link">Uploads</span>
         </nav>
         <nav aria-label="Public">
@@ -33,6 +33,9 @@
         <header class="topbar">
           <nav aria-label="Breadcrumb" class="flex gap-2 text-muted">
             <span>Catalog</span><span aria-hidden="true">/</span>
+            <% if controller_name == "game_edits" %>
+              <%= link_to "Games", admin_games_path, class: "text-link" %><span aria-hidden="true">/</span>
+            <% end %>
             <span class="font-medium text-ink"><%= content_for(:title) %></span>
           </nav>
           <%= render "admin/shared/search" %>

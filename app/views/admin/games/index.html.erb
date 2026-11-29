@@ -4,6 +4,7 @@
     <h1>Games</h1>
     <p class="text-muted">Browse and curate the NES catalog.</p>
   </div>
+  <%= render ButtonComponent.new(href: admin_new_game_path) do %>Add game<% end %>
 </header>
 
 <%= form_with url: admin_games_path, method: :get, class: "flex flex-wrap items-end gap-3" do %>

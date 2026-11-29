@@ -1,0 +1,69 @@
+<div class="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+  <%= render CardComponent.new(title: "Facts & texts") do %>
+    <div class="flex flex-col gap-4">
+      <% if @game.new_record? %>
+        <%= render FieldComponent.new(label: "Public ID", id: "public-id", hint: "Lowercase letters and numbers separated by hyphens, for example super-mario-bros.") do %>
+          <%= text_field_tag "draft[public_id]", @draft[:public_id], id: "public-id", class: "input", required: true, aria: { describedby: "public-id_hint" } %>
+        <% end %>
+      <% end %>
+      <%= render FieldComponent.new(label: "Title", id: "fact-title") do %>
+        <%= text_field_tag "draft[facts][title]", draft_fact(:title), id: "fact-title", class: "input", required: true, data: { game_editor_target: "title" } %>
+      <% end %>
+      <div class="grid gap-3 sm:grid-cols-3">
+        <% { developer: "Developer", genre: "Genre", players: "Players" }.each do |field, label| %>
+          <%= render FieldComponent.new(label: label, id: "fact-#{field}") do %>
+            <% if field == :players %>
+              <%= number_field_tag "draft[facts][#{field}]", draft_fact(field), id: "fact-#{field}", class: "input", min: 1 %>
+            <% else %>
+              <%= text_field_tag "draft[facts][#{field}]", draft_fact(field), id: "fact-#{field}", class: "input" %>
+            <% end %>
+          <% end %>
+        <% end %>
+      </div>
+      <%= render FieldComponent.new(label: "About", id: "fact-about", hint: "Describe the game in up to 300 characters and three lines.") do %>
+        <%= text_area_tag "draft[facts][about]", draft_fact(:about), id: "fact-about", class: "input", rows: 4,
+          aria: { describedby: "fact-about_hint about-count" }, data: { game_editor_target: "about" } %>
+        <p id="about-count" class="text-xs text-muted" data-game-editor-target="aboutCount"></p>
+      <% end %>
+      <fieldset class="flex flex-col gap-3 border-t border-border pt-3">
+        <legend class="pr-2 font-semibold">Why it matters</legend>
+        <%= render FieldComponent.new(label: "Impact", id: "fact-impact", hint: "Open with the game's historical impact. This sentence appears in bold.") do %>
+          <%= text_area_tag "draft[facts][impact]", draft_fact(:impact), id: "fact-impact", class: "input", rows: 2,
+            aria: { describedby: "fact-impact_hint why-count" }, data: { game_editor_target: "impact" } %>
+        <% end %>
+        <%= render FieldComponent.new(label: "Significance", id: "fact-significance") do %>
+          <%= text_area_tag "draft[facts][significance]", draft_fact(:significance), id: "fact-significance", class: "input", rows: 3,
+            aria: { describedby: "why-count" }, data: { game_editor_target: "significance" } %>
+        <% end %>
+        <p id="why-count" class="text-xs text-muted" data-game-editor-target="whyCount"></p>
+      </fieldset>
+    </div>
+  <% end %>
+
+  <%= render CardComponent.new(title: "Launcher preview", description: "TV layout") do %>
+    <div class="rounded-lg bg-primary p-4 text-zinc-100">
+      <div class="mb-4 flex items-center gap-3 border-b border-zinc-700 pb-3">
+        <% if summary.cover_url %>
+          <%= image_tag summary.cover_url, class: "aspect-4/3 w-22 rounded object-contain", alt: "" %>
+        <% else %>
+          <div class="aspect-4/3 w-22 shrink-0 rounded border border-dashed border-zinc-500 bg-zinc-800"></div>
+        <% end %>
+        <div class="min-w-0">
+          <p class="break-words text-lg font-semibold" data-game-editor-target="previewTitle"><%= draft_fact(:title) %></p>
+          <p class="text-xs text-zinc-400"><%= [ "NES", summary.year ].compact.join(" · ") %></p>
+        </div>
+      </div>
+      <div class="space-y-4 text-xs">
+        <div>
+          <h3 class="mb-1 text-sm">About</h3>
+          <p class="line-clamp-3 break-words whitespace-pre-line" data-game-editor-target="previewAbout"><%= draft_fact(:about) %></p>
+        </div>
+        <div class="border-l-2 border-zinc-400 pl-3">
+          <h3 class="mb-1 text-sm">Why it matters</h3>
+          <p class="line-clamp-3 break-words whitespace-pre-line" data-game-editor-target="previewWhy"><strong data-game-editor-target="previewImpact"><%= draft_fact(:impact) %></strong> <span data-game-editor-target="previewSignificance"><%= draft_fact(:significance) %></span></p>
+        </div>
+      </div>
+    </div>
+    <p class="mt-2 text-xs text-muted">The launcher shows up to three lines per section.</p>
+  <% end %>
+</div>

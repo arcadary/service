@@ -1,0 +1,64 @@
+<div class="space-y-4">
+  <div>
+    <h2>Releases</h2>
+    <p class="text-muted">The game's year is the earliest release year. Register file SHA-1s without the 16-byte iNES header.</p>
+  </div>
+
+  <datalist id="game-release-ids">
+    <% @game.releases.each do |release| %><option value="<%= release.id %>"><%= release.dat_name %></option><% end %>
+  </datalist>
+
+  <% @game.releases.each do |release| %>
+    <% key = "draft[releases][#{release.id}]" %>
+    <% draft = @draft.dig(:releases, release.id.to_s.to_sym) || {} %>
+    <%= render CardComponent.new(title: release.dat_name, description: "#{release.system.upcase} · Release ##{release.id}") do %>
+      <div class="space-y-4">
+        <%= render "release_fields", key: key, draft: draft, release: release %>
+        <div>
+          <h3>Files</h3>
+          <% if release.files.empty? %>
+            <p class="text-muted">No SHA-1s registered for this release.</p>
+          <% else %>
+            <%= render TableComponent.new(label: "Registered SHA-1s") do %>
+              <thead><tr><th scope="col">SHA-1</th><th scope="col">Copy</th><th scope="col">Source</th><th scope="col">Equivalence note</th><th scope="col">Move</th></tr></thead>
+              <tbody>
+                <% release.files.each do |file| %>
+                  <tr>
+                    <td>
+                      <code class="text-xs"><%= file.sha1 %></code>
+                      <% if file.size %><p class="text-xs text-muted"><%= number_to_human_size(file.size) %></p><% end %>
+                    </td>
+                    <td><%= render StatusBadgeComponent.new(status: file.status) %></td>
+                    <td><%= file.source.upcase %></td>
+                    <td class="max-w-48 text-xs text-muted"><%= file.note %></td>
+                    <td>
+                      <details <%= "open" if draft.dig(:moves, file.id.to_s.to_sym, :destination).present? %>>
+                        <summary class="cursor-pointer text-sm">Move SHA-1</summary>
+                        <%= render "editor_field", key: "#{key}[moves][#{file.id}]", name: :destination, label: "Destination release ID",
+                          value: draft.dig(:moves, file.id.to_s.to_sym, :destination), options: { list: "game-release-ids" } %>
+                      </details>
+                    </td>
+                  </tr>
+                <% end %>
+              </tbody>
+            <% end %>
+          <% end %>
+        </div>
+        <%= render "add_file", key: "#{key}[add_file]", draft: draft.fetch(:add_file, {}) %>
+        <%= render "verification", key: "#{key}[verification]", release: release, draft: draft.fetch(:verification, {}) %>
+      </div>
+    <% end %>
+  <% end %>
+
+  <details class="card p-4" <%= "open" if @game.releases.empty? || @draft[:new_release].present? && @draft[:new_release].values.any?(&:present?) %>>
+    <summary class="cursor-pointer font-semibold">Add release</summary>
+    <div class="mt-3 space-y-3">
+      <%= render "release_fields", key: "draft[new_release]", draft: @draft.fetch(:new_release, {}), release: Release.new %>
+      <%= render "add_file", key: "draft[new_release][add_file]", draft: @draft.dig(:new_release, :add_file) || {} %>
+    </div>
+  </details>
+  <% if @game.releases.any? %>
+    <%= render "editor_field", key: "draft", name: :reviewer, label: "Reviewer name", value: @draft[:reviewer],
+      hint: "Required when recording a new play test. The reviewer name stays private." %>
+  <% end %>
+</div>

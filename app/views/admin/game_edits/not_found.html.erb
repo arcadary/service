@@ -1,0 +1,4 @@
+<% content_for :title, "Game not found" %>
+<%= render EmptyStateComponent.new(title: "Game not found", message: "Check the game ID or return to the catalog.") do %>
+  <%= render ButtonComponent.new(href: admin_games_path, variant: "outline") do %>Back to games<% end %>
+<% end %>

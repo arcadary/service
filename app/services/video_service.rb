@@ -23,12 +23,12 @@ class VideoService
     video
   end
 
-  def self.update(video_id:, title: nil, position: nil)
+  def self.update(video_id:, title: nil, position: nil, chapters: nil)
     video = find(video_id: video_id)
-    raise Video::InvalidInput if title.nil? && position.nil?
+    raise Video::InvalidInput if title.nil? && position.nil? && chapters.nil?
 
     Video.transaction do
-      video.update!(title: title) if title
+      video.update!({ title: title, chapters: chapters }.compact) if title || chapters
       place(records: video.game.videos.where(system: video.system, kind: video.kind).to_a, record: video, position: position) if position
     end
     video.reload
@@ -38,7 +38,7 @@ class VideoService
     video = find(video_id: video_id)
     Video.transaction do
       video.destroy!
-      arrange(records: video.game.videos.where(system: video.system, kind: video.kind).to_a)
+      MediaOrderingService.arrange(records: video.game.videos.where(system: video.system, kind: video.kind).to_a)
     end
     VideoFileCleanupJob.perform_later(video.upload.public_id)
     video
@@ -59,16 +59,9 @@ class VideoService
 
   def self.place(records:, record:, position:)
     others = records - [ record ]
-    raise Video::InvalidInput if position > others.size
+    raise Video::InvalidInput unless position.between?(0, others.size)
 
-    arrange(records: others.insert(position, record))
-  end
-
-  def self.arrange(records:)
-    offset = records.map(&:position).max.to_i + 1
-    moved = records.each_with_index.reject { |record, index| record.position == index }
-    moved.each { |record, index| record.update!(position: offset + index) }
-    moved.each { |record, index| record.update!(position: index) }
+    MediaOrderingService.arrange(records: others.insert(position, record))
   end
 
   def self.key(public_id:, name:)

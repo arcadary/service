@@ -30,20 +30,20 @@ class ScreenshotService
   end
   private_class_method :place
 
-  def self.remove(picture_id:)
+  def self.remove(picture_id:, cleanup: true)
     picture = Picture.find_by(id: picture_id)
     raise Picture::NotFound unless picture
 
     picture.destroy!
-    PictureCleanupJob.perform_later(picture.storage_key)
+    PictureCleanupJob.perform_later(picture.storage_key) if cleanup
     picture
   end
 
-  def self.purge(key:)
+  def self.purge(key:, purge_cdn: true)
     return if Picture.exists?(storage_key: key)
 
     StorageConfigurationService.media_service.delete(key)
-    CdnService.purge_later(files: [ StorageConfigurationService.media_url(key: key) ])
+    CdnService.purge_later(files: [ StorageConfigurationService.media_url(key: key) ]) if purge_cdn
   rescue Aws::Errors::ServiceError, Seahorse::Client::NetworkingError, SystemCallError
     raise Picture::StorageUnavailable
   end

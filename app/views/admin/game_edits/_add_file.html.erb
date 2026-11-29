@@ -1,0 +1,16 @@
+<details class="rounded-lg border border-border p-3" <%= "open" if draft[:sha1].present? %>>
+  <summary class="cursor-pointer font-medium">Add SHA-1</summary>
+  <div class="mt-3 grid gap-3 lg:grid-cols-2">
+    <%= render "editor_field", key: key, name: :sha1, label: "Headerless SHA-1", value: draft[:sha1],
+      options: { maxlength: 40, autocomplete: "off", spellcheck: false } %>
+    <%= render "editor_field", key: key, name: :status, label: "Known-copy status", value: draft.fetch(:status, "unverified"),
+      type: :select, choices: [["Unverified", "unverified"], ["Known good copy", "verified"]] %>
+    <%= render "editor_field", key: key, name: :note, label: "Equivalence note", value: draft[:note],
+      hint: "Explain why this file belongs to the release." %>
+    <%= render "editor_field", key: key, name: :size, label: "Size in bytes (optional)", value: draft[:size], type: :number, options: { min: 1 } %>
+  </div>
+  <label class="mt-3 flex items-center gap-2 text-sm">
+    <%= check_box_tag "#{key}[move_conflict]", "1", draft[:move_conflict] == "1" %>
+    Move this SHA-1 here if it already belongs to another release
+  </label>
+</details>

@@ -1,6 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
+  static values = { auto: Boolean }
+
+  connect() {
+    if (this.autoValue) this.element.querySelector("dialog").showModal()
+  }
+
   open(event) {
     document.getElementById(event.currentTarget.dataset.overlayId)?.showModal()
   }

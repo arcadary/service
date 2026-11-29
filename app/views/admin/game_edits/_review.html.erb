@@ -1,0 +1,33 @@
+<div data-controller="overlay" data-overlay-auto-value="true">
+  <%= render DialogComponent.new(id: "catalog-review", title: "Review changes") do %>
+    <p class="mb-3 text-muted"><%= pluralize(@review.changes.size, "change") %> to publish.</p>
+    <dl class="divide-y divide-border overflow-hidden rounded-lg border border-border text-sm">
+      <% @review.changes.each do |change| %>
+        <div class="p-2">
+          <dt class="font-medium"><%= change.label %></dt>
+          <dd class="mt-1 grid grid-cols-2 gap-2">
+            <div class="min-w-0 rounded bg-accent p-2">
+              <p class="text-xs font-medium text-muted">Before</p>
+              <p class="break-words whitespace-pre-wrap"><%= editor_diff_value(change.before) %></p>
+            </div>
+            <div class="min-w-0 rounded border-l-2 border-primary p-2">
+              <p class="text-xs font-medium text-muted">After</p>
+              <p class="break-words whitespace-pre-wrap"><%= editor_diff_value(change.after) %></p>
+            </div>
+          </dd>
+        </div>
+      <% end %>
+    </dl>
+    <div class="my-4 space-y-1 text-sm">
+      <p class="font-medium">Publishing refreshes the game ETag and clears these cached URLs</p>
+      <ul class="list-disc space-y-1 pl-5 font-mono text-xs text-muted">
+        <% @review.urls.each do |url| %><li class="break-all"><%= URI.parse(url).path %></li><% end %>
+      </ul>
+    </div>
+    <%= form_with url: @game.persisted? ? admin_publish_game_path(@game.public_id) : admin_publish_new_game_path, class: "flex justify-end gap-2", data: { turbo: false } do %>
+      <%= hidden_field_tag :review_token, @review.token %>
+      <%= render ButtonComponent.new(variant: "outline", data: { action: "overlay#close" }) do %>Keep editing<% end %>
+      <%= render ButtonComponent.new(type: "submit") do %>Publish<% end %>
+    <% end %>
+  <% end %>
+</div>
