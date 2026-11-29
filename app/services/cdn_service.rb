@@ -7,21 +7,7 @@ class CdnService
   class PurgeRefused < StandardError; end
 
   def self.purge_later(files: [], prefixes: [])
-    batch = ActiveSupport::IsolatedExecutionState[:catalog_cdn_batch]
-    if batch && prefixes.empty?
-      batch.concat(files)
-    elsif Rails.application.config.x.cdn_purge
-      CdnPurgeJob.perform_later(files: files, prefixes: prefixes)
-    end
-  end
-
-  def self.collect_files
-    previous = ActiveSupport::IsolatedExecutionState[:catalog_cdn_batch]
-    files = ActiveSupport::IsolatedExecutionState[:catalog_cdn_batch] = []
-    yield
-    files.uniq
-  ensure
-    ActiveSupport::IsolatedExecutionState[:catalog_cdn_batch] = previous
+    CdnPurgeJob.perform_later(files: files, prefixes: prefixes) if Rails.application.config.x.cdn_purge
   end
 
   def self.secrets

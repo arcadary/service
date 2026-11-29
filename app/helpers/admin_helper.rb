@@ -1,7 +1,7 @@
 module AdminHelper
   def admin_verification_options
     GameBrowserService::DEVICES.map do |device, label|
-      [ label, GameBrowserService::STATUS_LABELS.map { |status, text| [ text, "#{device}:#{status}" ] } ]
+      [ label, Release::STATUS_LABELS.map { |status, text| [ text, "#{device}:#{status}" ] } ]
     end
   end
 

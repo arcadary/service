@@ -37,7 +37,7 @@ module Admin
         @tab = params[:state].to_s.presence_in(AdminUploadsService::TABS) || "waiting"
         @query = params[:query].to_s.strip.first(200)
         @game_query = params[:game].to_s.strip.first(200)
-        @page = AdminUploadsService.list(tab: @tab, query: @query, page: params[:page].to_s.to_i)
+        @listing = AdminUploadsService.list(tab: @tab, query: @query, page: params[:page].to_s.to_i)
       end
 
       def set_sheet

@@ -13,7 +13,7 @@
     </tr>
   </thead>
   <tbody>
-    <% @page.uploads.each do |upload| %>
+    <% @listing.page.records.each do |upload| %>
       <% attachable = upload.state == "confirmed" && !upload.expired? %>
       <tr>
         <td>

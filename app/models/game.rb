@@ -17,6 +17,14 @@ class Game < ApplicationRecord
 
   after_commit :purge_document
 
+  def cover
+    cover_picture || pictures.find { |picture| picture.kind == "title" }
+  end
+
+  def year
+    releases.filter_map(&:year).min
+  end
+
   private
     def stable_public_id
       errors.add(:public_id, :immutable) if will_save_change_to_public_id?

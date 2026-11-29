@@ -1,18 +1,14 @@
 class AdminGameSummaryDecorator
   attr_reader :game
 
-  delegate :title, :public_id, :updated_at, to: :game
+  delegate :title, :public_id, :updated_at, :year, to: :game
 
   def initialize(game)
     @game = game
   end
 
-  def year
-    game.releases.filter_map(&:year).min
-  end
-
   def cover_url
-    picture = game.cover_picture || game.pictures.find { |candidate| candidate.kind == "title" }
+    picture = game.cover
     StorageConfigurationService.media_url(key: picture.storage_key) if picture
   end
 

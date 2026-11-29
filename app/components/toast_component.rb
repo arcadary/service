@@ -1,6 +1,5 @@
 class ToastComponent < ViewComponent::Base
-  def initialize(title:, error: false)
+  def initialize(title:)
     @title = title
-    @error = error
   end
 end

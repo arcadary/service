@@ -52,11 +52,11 @@ class ScreenshotService
     picture
   end
 
-  def self.purge(key:, purge_cdn: true)
+  def self.purge(key:)
     return if Picture.exists?(storage_key: key)
 
     StorageConfigurationService.media_service.delete(key)
-    CdnService.purge_later(files: [ StorageConfigurationService.media_url(key: key) ]) if purge_cdn
+    CdnService.purge_later(files: [ StorageConfigurationService.media_url(key: key) ])
   rescue Aws::Errors::ServiceError, Seahorse::Client::NetworkingError, SystemCallError
     raise Picture::StorageUnavailable
   end

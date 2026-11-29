@@ -33,7 +33,7 @@
     <h2>Games could not be loaded</h2>
     <%= link_to "Retry", admin_games_path(@filters.compact_blank), class: "text-link" %>
   </div>
-<% elsif @page.games.empty? %>
+<% elsif @page.records.empty? %>
   <% if @filters.values_at(:query, :system, :verification, :missing).any?(&:present?) %>
     <%= render EmptyStateComponent.new(title: "No games match these filters", message: "Try a different search or clear the filters.") do %>
       <%= render ButtonComponent.new(href: admin_games_path, variant: "outline") do %>Clear filters<% end %>
@@ -42,7 +42,7 @@
     <%= render EmptyStateComponent.new(title: "The catalog is empty", message: "Add a game to start curating the NES catalog.") %>
   <% end %>
 <% else %>
-  <%= render "table", games: @page.games.map { |game| AdminGameSummaryDecorator.new(game) } %>
+  <%= render "table", games: @page.records.map { |game| AdminGameSummaryDecorator.new(game) } %>
   <%= render PaginationComponent.new(
     summary: "#{@page.first}–#{@page.last} of #{number_with_delimiter(@page.total)}",
     previous_path: (admin_games_path(@filters.compact_blank.merge(page: @page.previous)) if @page.previous),

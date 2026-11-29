@@ -50,14 +50,10 @@ class CatalogEditService
     end
     raise InvalidInput if status != "unknown" && (core_version.blank? || timestamp.nil?)
 
-    release = if status == "unknown" && sha1.blank?
-      CatalogService.release(id: release_id)
-    else
-      file = CatalogService.file(sha1: sha1)
-      raise InvalidInput unless file.release_id == release_id
+    raise InvalidInput if status != "unknown" && sha1.blank?
 
-      file.release
-    end
+    release = CatalogService.release(id: release_id)
+    raise InvalidInput if sha1.present? && CatalogService.file(sha1: sha1).release_id != release.id
 
     prefix = Release::VERIFICATION_LAYERS.fetch(layer.to_sym) { raise InvalidInput }
     attributes = { status: status, reason: reason, core_version: core_version, tested_at: timestamp }

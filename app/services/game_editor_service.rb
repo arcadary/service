@@ -29,13 +29,11 @@ class GameEditorService
     raise StaleDraft unless id == game.public_id
 
     editor = new(game: game, draft: draft.deep_symbolize_keys, version: version)
-    files = CdnService.collect_files do
-      Game.transaction(requires_new: true) do
-        editor.apply
-        raise StaleDraft unless editor.fingerprint == expected
-      end
+    Game.transaction(requires_new: true) do
+      editor.apply
+      raise StaleDraft unless editor.fingerprint == expected
     end
-    receipt = CatalogPublishPurgeService.start(game_id: editor.game_id, files: (editor.urls + files).uniq, pictures: editor.removed_pictures)
+    receipt = CatalogPublishPurgeService.start(game_id: editor.game_id, files: editor.urls, pictures: editor.removed_pictures)
     Published.new(game_id: editor.game_id, purge_receipt: receipt)
   rescue ActiveSupport::MessageVerifier::InvalidSignature
     raise StaleDraft

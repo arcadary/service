@@ -23,7 +23,7 @@ class CatalogPublishPurgeService
   end
 
   def self.perform(receipt:, batch:)
-    batch.fetch(:pictures).each { |key| ScreenshotService.purge(key: key, purge_cdn: false) }
+    batch.fetch(:pictures).each { |key| ScreenshotService.purge(key: key) }
     if Rails.application.config.x.cdn_purge
       batch.fetch(:files).each_slice(30) { |files| CdnService.purge(files: files) }
     end

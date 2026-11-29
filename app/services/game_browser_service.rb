@@ -1,14 +1,13 @@
 class GameBrowserService
   class Unavailable < StandardError; end
 
-  PER_PAGE = 25
   MISSING = {
     "about" => "About", "significance" => "Why it matters", "cover" => "Cover",
     "video" => "Video", "verification" => "Verification"
   }.freeze
-  DEVICES = { "machine" => "Steam Machine", "deck" => "Steam Deck" }.freeze
+  DEVICES = Release::LAYER_LABELS.slice("machine", "deck").freeze
+  DEVICE_COLUMNS = DEVICES.keys.index_with { |device| :"#{device}_status" }.freeze
   SYSTEMS = { "nes" => "NES" }.freeze
-  STATUS_LABELS = { "works" => "Works", "attention" => "Needs attention", "does_not_work" => "Does not work", "unknown" => "Unknown" }.freeze
   SORTS = {
     "title" => "games.title COLLATE NOCASE",
     "year" => "(SELECT MIN(releases.year) FROM releases WHERE releases.game_id = games.id)",
@@ -19,38 +18,16 @@ class GameBrowserService
     "updated" => "games.updated_at"
   }.freeze
 
-  Page = Data.define(:games, :total, :number) do
-    def previous
-      number - 1 if number > 1
-    end
-
-    def next
-      number + 1 if number * PER_PAGE < total
-    end
-
-    def first
-      (number - 1) * PER_PAGE + 1
-    end
-
-    def last
-      [ number * PER_PAGE, total ].min
-    end
-  end
-
   def self.find(query:, system:, verification:, missing:, sort:, direction:, page:)
     games = Game.all
-    games = games.where(search(query: query)) if query.present?
+    games = games.merge(search(query: query)) if query.present?
     games = games.where(id: Release.where(system: system).select(:game_id)) if SYSTEMS.key?(system)
     device, status = verification.split(":", 2)
-    games = by_verification(games, device: device, status: status) if DEVICES.key?(device) && STATUS_LABELS.key?(status)
+    games = by_verification(games, device: device, status: status) if DEVICES.key?(device) && Release::STATUS_LABELS.key?(status)
     games = with_missing(games, field: missing)
-    total = games.count
-    number = page.clamp(1, [ total.fdiv(PER_PAGE).ceil, 1 ].max)
     order = SORTS.fetch(sort, SORTS.fetch("title"))
     direction = direction == "desc" ? "DESC" : "ASC"
-    rows = games.order(Arel.sql("#{order} #{direction}"), :id).offset((number - 1) * PER_PAGE).limit(PER_PAGE)
-      .includes(:cover_picture, :pictures, :videos, releases: :files).to_a
-    Page.new(games: rows, total: total, number: number)
+    PageService.paginate(relation: games.order(Arel.sql("#{order} #{direction}"), :id).includes(:cover_picture, :pictures, releases: :files), page: page)
   rescue ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout
     raise Unavailable
   end
@@ -74,21 +51,18 @@ class GameBrowserService
   end
 
   def self.by_verification(games, device:, status:)
-    column = { "machine" => :machine_status, "deck" => :deck_status }.fetch(device)
-    matching = games.where(id: Release.where(column => status).select(:game_id))
+    matching = games.where(id: Release.where(DEVICE_COLUMNS.fetch(device) => status).select(:game_id))
     return matching unless status == "unknown"
 
     matching.or(games.where.not(id: Release.select(:game_id)))
   end
 
   def self.search(query:)
-    game = Game.arel_table
-    term = "%#{Game.sanitize_sql_like(query)}%"
-    matching = game[:title].matches(term, "\\").or(game[:developer].matches(term, "\\")).or(game[:public_id].matches(term, "\\"))
+    matching = Game.matching(query, :title, :developer, :public_id)
     return matching unless CatalogFile::SHA1.match?(query.downcase)
 
     files = CatalogFile.where(sha1: query.downcase).select(:release_id)
-    matching.or(game[:id].in(Release.where(id: files).select(:game_id).arel))
+    matching.or(Game.where(id: Release.where(id: files).select(:game_id)))
   end
   private_class_method :search
 end

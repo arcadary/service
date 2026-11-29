@@ -4,6 +4,8 @@ class Release < ApplicationRecord
   VERIFICATION_LAYERS = { emulator: "emulator", steam_machine: "machine", steam_deck: "deck" }.freeze
   VERIFICATION_STATUSES = %w[works attention does_not_work unknown].freeze
   LOOKUP_FIELDS = %w[game_id system region revision].freeze
+  STATUS_LABELS = { "works" => "Works", "attention" => "Needs attention", "does_not_work" => "Does not work", "unknown" => "Unknown" }.freeze
+  LAYER_LABELS = { "emulator" => "Emulator", "machine" => "Steam Machine", "deck" => "Steam Deck" }.freeze
 
   belongs_to :game, touch: true
   has_many :files, -> { order(:id) }, class_name: "CatalogFile", inverse_of: :release
