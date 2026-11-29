@@ -1,0 +1,43 @@
+<%= render TableComponent.new(label: "Games") do %>
+  <thead>
+    <tr>
+      <th scope="col"><span class="sr-only">Cover</span></th>
+      <%= admin_sort_heading(label: "Title", column: "title") %>
+      <%= admin_sort_heading(label: "Year", column: "year") %>
+      <%= admin_sort_heading(label: "Releases", column: "releases") %>
+      <%= admin_sort_heading(label: "SHA-1s", column: "files") %>
+      <%= admin_sort_heading(label: "Steam Machine", column: "machine") %>
+      <%= admin_sort_heading(label: "Steam Deck", column: "deck") %>
+      <th scope="col">Texts</th>
+      <%= admin_sort_heading(label: "Updated", column: "updated") %>
+    </tr>
+  </thead>
+  <tbody>
+    <% games.each do |game| %>
+      <tr>
+        <td>
+          <% if game.cover_url %>
+            <%= image_tag game.cover_url, alt: "", class: "aspect-4/3 w-14 min-w-14 rounded object-contain", loading: "lazy" %>
+          <% else %>
+            <span class="block aspect-4/3 w-14 min-w-14 rounded border border-dashed border-zinc-300 bg-panel" aria-label="No cover"></span>
+          <% end %>
+        </td>
+        <td>
+          <p class="font-medium"><%= game.title %></p>
+          <p class="font-mono text-xs text-muted"><%= game.public_id %></p>
+        </td>
+        <td><%= game.year || "—" %></td>
+        <td><%= game.release_count %></td>
+        <td><%= game.file_count %></td>
+        <% GameBrowserService::DEVICES.each_key do |device| %>
+          <td><%= render StatusBadgeComponent.new(status: game.status(device: device)) %></td>
+        <% end %>
+        <td class="whitespace-nowrap">
+          <%= render BadgeComponent.new(variant: game.about? ? "secondary" : "dashed") do %><%= game.about? ? "About" : "No About" %><% end %>
+          <%= render BadgeComponent.new(variant: game.significance? ? "secondary" : "dashed") do %><%= game.significance? ? "Why" : "No Why" %><% end %>
+        </td>
+        <td class="whitespace-nowrap text-xs text-muted"><%= game.updated_at.to_date.to_fs(:long) %></td>
+      </tr>
+    <% end %>
+  </tbody>
+<% end %>

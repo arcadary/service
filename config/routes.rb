@@ -1,6 +1,7 @@
 Rails.application.routes.draw do
   namespace :admin do
     root to: "dashboard#show"
+    resources :games, only: :index
   end
 
   mount ->(env) { McpTransportService.call(env: env) }, at: "/mcp"
