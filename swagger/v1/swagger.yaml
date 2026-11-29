@@ -399,10 +399,13 @@ paths:
                             required:
                             - start
                             - title
+                            - url
                             properties:
                               start:
                                 type: number
                               title:
+                                type: string
+                              url:
                                 type: string
         '304':
           description: conditional request matched
@@ -825,6 +828,10 @@ paths:
               type: string
               format: binary
           text/vtt:
+            schema:
+              type: string
+              format: binary
+          video/ogg:
             schema:
               type: string
               format: binary

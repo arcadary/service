@@ -139,20 +139,24 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(StorageConfigurationService.media_service.exist?(title.storage_key)).to be(false)
   end
 
-  it "validates video chapter times and publishes the edited chapter list" do
-    files = hls_variant_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
+  it "publishes chapter title edits while keeping the cuts aligned with their playback files" do
+    files = video_package_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
     upload = confirmed_upload(kind: "video", files: files)
     video = VideoService.create(upload_id: upload.public_id, sha1: file.sha1, kind: "playthrough", uploader: upload.uploader, title: "Run")
 
-    review(videos: { video.id.to_s => { chapters: "300 | Outside the video" } })
+    review(videos: { video.id.to_s => { chapters: "0 | Opening\n1.5 | Finish" } })
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).to include("Replace the video package to change chapter starts")
+
+    review(videos: { video.id.to_s => { chapters: "0 | Opening" } })
     expect(response).to have_http_status(:unprocessable_content)
 
-    review(videos: { video.id.to_s => { title: "Full run", chapters: "0 | Opening\n1.5 | Finish" } })
+    review(videos: { video.id.to_s => { title: "Full run", chapters: "0 | Opening\n1.25 | Finish" } })
     expect(response).to have_http_status(:ok)
     post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
     expect(response).to have_http_status(:see_other)
     expect(video.reload).to have_attributes(title: "Full run", chapters: [
-      { "start" => 0.0, "title" => "Opening" }, { "start" => 1.5, "title" => "Finish" }
+      { "start" => 0.0, "title" => "Opening" }, { "start" => 1.25, "title" => "Finish" }
     ])
   end
 

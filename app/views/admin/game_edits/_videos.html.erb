@@ -23,7 +23,7 @@
         <p class="text-xs text-muted">Recorded from <code><%= video.file.sha1 %></code></p>
         <%= render "editor_field", key: key, name: :chapters, label: "Chapters",
           value: input.fetch(:chapters) { VideoChaptersService.editor_text(chapters: video.chapters) },
-          type: :textarea, options: { rows: 5, class: "input font-mono" }, hint: "One chapter per line, for example 90.5 | The first boss." %>
+          type: :textarea, options: { rows: 5, class: "input font-mono" }, hint: "Edit titles after |. Replace the video package to change chapter starts or count." %>
       </div>
     <% end %>
   <% end %>

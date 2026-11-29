@@ -58,7 +58,7 @@ RSpec.describe "Admin uploads", type: :request do
 
   it "uses only a checked video and positions it on the recorded file's game" do
     file = create(:catalog_file)
-    files = hls_variant_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
+    files = video_package_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
     first = confirmed_upload(kind: "video", files: files)
     VideoService.create(upload_id: first.public_id, sha1: file.sha1, kind: "playthrough", uploader: first.uploader, title: "Existing")
     video_upload = confirmed_upload(kind: "video", files: files)
@@ -77,6 +77,18 @@ RSpec.describe "Admin uploads", type: :request do
 
     post path, params: { sha1: file.sha1, title: "Duplicate" }, headers: headers
     expect(response).to have_http_status(:conflict)
+  end
+
+  it "refuses to attach a confirmed video whose chapter file no longer has an Ogg header" do
+    file = create(:catalog_file)
+    files = video_package_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
+    upload = confirmed_upload(kind: "video", files: files)
+    UploadStorageService.path(upload: upload, name: "chapter-002.ogv").binwrite("not Ogg")
+
+    post admin_attach_upload_path(upload.public_id), params: { sha1: file.sha1, title: "Run" }, headers: headers
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(upload.reload.state).to eq("confirmed")
+    expect(file.release.game.videos).to be_empty
   end
 
   def create_upload(state:, name:, expires_at: 1.hour.from_now, reason: nil)

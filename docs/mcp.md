@@ -78,11 +78,21 @@ media and queue storage deletion and CDN invalidation. These edits take
 
 ### Video packages
 
-Send an HLS VOD package with `index.m3u8`, its referenced playlists and
-MPEG-TS or fragmented MP4 files, and optional `chapters.vtt`. Paths are
-relative to the package. Chapters are checked against the timeline and
-published as start times in seconds and titles. A screenshot upload accepts
-one PNG that decodes successfully inside the NES size limit.
+Send `index.m3u8` with its referenced HLS VOD playlists and MPEG-TS or
+fragmented MP4 files. Paths are relative to the package. If you include
+`chapters.vtt`, send one `video/ogg` playback file per cue next to
+`index.m3u8`, numbered `chapter-001.ogv`, `chapter-002.ogv` and so on in
+cue order, with no gaps or extras. Each file can be up to 480 MiB, within
+the 2 GiB upload limit. The service checks the cues against the HLS timeline
+and checks each chapter file for the `OggS` header.
+
+Videos expose the HLS playlist as `url` and chapters as `{start, title, url}`.
+Each chapter `start` is in seconds, and its `url` points to the Ogg file.
+Replace the package to change chapter starts or count. Replacement and
+removal delete and purge the old HLS and Ogg files together.
+
+A screenshot upload accepts one PNG that decodes successfully inside the NES
+size limit.
 
 ### Upload local media
 
@@ -98,9 +108,12 @@ fnox exec -- bin/media-upload video recording.mp4 --chapters chapters.txt
 
 Capture screenshots at native 256×240 without scaling or filters. The helper
 sends the PNG bytes as captured. For video, the helper uses installed `ffmpeg`
-to encode an HLS VOD package locally. Write the UTF-8 chapters file with one
+with `libtheora` and `libvorbis` to encode the HLS VOD and Ogg chapter files
+locally from a recording with an audio track. The Ogg files keep the source
+resolution and frame rate. Write the UTF-8 chapters file with one
 `seconds | title` per line, such as `0 | Start` and `45.250 | Stage 2`. Start
-times must increase and fall inside the video.
+times must increase and fall inside the video. Each file runs from its chapter
+start to the next start or the end of the recording.
 
 The helper creates a lease, sends each file with its part digests, checks the
 received offset after a transfer interruption, and polls for confirmation.

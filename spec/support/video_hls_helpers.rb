@@ -20,8 +20,14 @@ module VideoHlsHelpers
       "chapters.vtt" => "\uFEFFWEBVTT\n\n00:00:00.000 --> 00:00:02.500\nFirst chapter\n" }
   end
 
+  def video_package_files
+    hls_variant_files.merge("chapters.vtt" => "WEBVTT\n\n00:00:00.000 --> 00:00:01.250\nFirst chapter\n\n00:00:01.250 --> 00:00:02.500\nSecond chapter\n",
+      "chapter-001.ogv" => "OggSsynthetic first chapter", "chapter-002.ogv" => "OggSsynthetic second chapter")
+  end
+
   def hls_content_type(name)
-    { ".m3u8" => "application/vnd.apple.mpegurl", ".ts" => "video/mp2t", ".mp4" => "video/mp4", ".m4s" => "video/mp4", ".vtt" => "text/vtt" }.fetch(File.extname(name))
+    { ".m3u8" => "application/vnd.apple.mpegurl", ".ts" => "video/mp2t", ".mp4" => "video/mp4", ".m4s" => "video/mp4",
+      ".vtt" => "text/vtt", ".ogv" => "video/ogg" }.fetch(File.extname(name))
   end
 
   def mp4_box(type, payload = "")
