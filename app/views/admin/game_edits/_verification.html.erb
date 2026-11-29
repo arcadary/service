@@ -1,26 +1,50 @@
-<details class="rounded-lg border border-border p-3" <%= "open" if draft.values.any? { |values| values[:played_sha1].present? || values[:first_hand] == "1" } %>>
-  <summary class="cursor-pointer font-medium">Verification layers</summary>
-  <div class="mt-3 grid gap-3 2xl:grid-cols-3">
-    <% Release::VERIFICATION_LAYERS.each do |layer, prefix| %>
-      <% group = "#{key}[#{layer}]" %>
-      <% input = draft.fetch(layer, {}) %>
-      <% status = release.public_send("#{prefix}_status") %>
-      <fieldset class="space-y-2 rounded-lg border border-border px-3 pb-3">
-        <legend class="px-1 font-medium"><%= {"emulator" => "Emulator", "machine" => "Steam Machine", "deck" => "Steam Deck"}.fetch(prefix) %></legend>
-        <%= render StatusBadgeComponent.new(status: status) %>
-        <%= render "editor_field", key: group, name: :status, label: "Result", value: input.fetch(:status, status),
-          type: :select, choices: GameBrowserService::STATUS_LABELS.invert %>
-        <%= render "editor_field", key: group, name: :reason, label: "Public reason", value: input.fetch(:reason, release.public_send("#{prefix}_reason")),
-          hint: "Required for Needs attention." %>
-        <%= render "editor_field", key: group, name: :core_version, label: "Core version", value: input.fetch(:core_version, release.public_send("#{prefix}_core_version")) %>
-        <%= render "editor_field", key: group, name: :tested_at, label: "Tested at", value: input.fetch(:tested_at, release.public_send("#{prefix}_tested_at")&.utc&.iso8601(6)),
-          hint: "Include the time zone, for example 2026-11-29T21:30:00+01:00." %>
-        <%= render "editor_field", key: group, name: :played_sha1, label: "Exact file played", value: input[:played_sha1],
-          type: :select, choices: [["Choose a SHA-1", ""]] + release.files.map { |file| [file.sha1, file.sha1] } %>
-        <label class="flex items-start gap-2 text-sm"><%= check_box_tag "#{group}[first_hand]", "1", input[:first_hand] == "1", class: "mt-1" %>
-          I own this exact file and played it on this layer.
-        </label>
-      </fieldset>
-    <% end %>
-  </div>
-</details>
+<div>
+  <h3>Verification</h3>
+  <%= render TableComponent.new(label: "Verification layers") do %>
+    <thead>
+      <tr>
+        <th scope="col">Layer</th><th scope="col">Result</th><th scope="col">Public reason (for Needs attention)</th>
+        <th scope="col">Core version</th><th scope="col">Tested at</th><th scope="col">Exact file played</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% Release::VERIFICATION_LAYERS.each do |layer, prefix| %>
+        <% group = "#{key}[#{layer}]" %>
+        <% input = draft.fetch(layer, {}) %>
+        <% status = release.public_send("#{prefix}_status") %>
+        <% name = Release::LAYER_LABELS.fetch(prefix) %>
+        <tr class="align-top">
+          <th scope="row" class="space-y-1 font-medium">
+            <div><%= name %></div>
+            <%= render StatusBadgeComponent.new(status: status) %>
+          </th>
+          <td>
+            <%= select_tag "#{group}[status]", options_for_select(Release::STATUS_LABELS.invert, input.fetch(:status, status)),
+              class: "input", aria: { label: "#{name} result" } %>
+          </td>
+          <td>
+            <%= text_field_tag "#{group}[reason]", input.fetch(:reason, release.public_send("#{prefix}_reason")),
+              class: "input", aria: { label: "#{name} public reason" } %>
+          </td>
+          <td>
+            <%= text_field_tag "#{group}[core_version]", input.fetch(:core_version, release.public_send("#{prefix}_core_version")),
+              class: "input", aria: { label: "#{name} core version" } %>
+          </td>
+          <td>
+            <%= text_field_tag "#{group}[tested_at]", input.fetch(:tested_at, release.public_send("#{prefix}_tested_at")&.utc&.iso8601),
+              class: "input", placeholder: "2026-11-29T21:30:00+01:00", aria: { label: "#{name} tested at, with time zone" } %>
+          </td>
+          <td class="space-y-2">
+            <%= select_tag "#{group}[played_sha1]", options_for_select([ [ "Choose a SHA-1", "" ] ] + release.files.map { |file| [ file.sha1.first(12), file.sha1 ] }, input[:played_sha1]),
+              class: "input font-mono", aria: { label: "#{name} exact file played" } %>
+            <label class="flex items-start gap-2 text-xs">
+              <%= check_box_tag "#{group}[first_hand]", "1", input[:first_hand] == "1", class: "mt-0.5", aria: { label: "#{name}: I own this exact file and played it" } %>
+              I own this file and played it
+            </label>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  <% end %>
+  <p class="mt-1 text-xs text-muted">A played result needs the core version, the test time with its time zone, the exact file and the reviewer name.</p>
+</div>
