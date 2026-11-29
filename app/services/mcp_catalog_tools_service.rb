@@ -104,6 +104,11 @@ class McpCatalogToolsService
       McpToolService.object_schema(properties: record_properties(type: "game").merge(
         canonical: McpToolService.object_schema(properties: { title: { type: "string" }, title_aliases: page_schema(items: { type: "string" }) }),
         source: McpToolService.object_schema(properties: { source_title: { type: [ "string", "null" ] } }),
+        identity: McpToolService.object_schema(properties: {
+          state: { type: "string", enum: %w[active retired] }, retired_into_game_id: { type: [ "string", "null" ] },
+          canonical_game_id: { type: "string" }, screenshot_licence: { type: "string" }, catalog_curated: { type: "boolean" },
+          importer_keys: page_schema(items: { type: "string" })
+        }),
         releases: page_schema(items: release_summary_schema)))
     when "get_release"
       McpToolService.object_schema(properties: record_properties(type: "release").merge(
