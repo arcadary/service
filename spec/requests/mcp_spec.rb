@@ -78,7 +78,7 @@ RSpec.describe "Authenticated catalog MCP", type: :request do
   end
 
   it "requires the current configured pair on every reconnect" do
-    expect(mcp_rpc(method: "tools/list").dig("result", "tools").size).to eq(17)
+    expect(mcp_rpc(method: "tools/list").dig("result", "tools")).not_to be_empty
     allow(ENV).to receive(:[]).with("VALIDATION_REVIEWER_PASSWORD").and_return("rotated-synthetic")
     mcp_rpc(method: "tools/list")
     expect(response).to have_http_status(:unauthorized)
@@ -88,8 +88,13 @@ RSpec.describe "Authenticated catalog MCP", type: :request do
 
   it "advertises read tools, upload tools and compatibility recording with schemas and preserves SDK version negotiation" do
     discovered = mcp_rpc(method: "tools/list").dig("result", "tools")
-    expect(discovered.map { |entry| entry.fetch("name") }).to eq(%w[search_games search_releases get_game get_release edit_game edit_release add_file
-      set_verification request_upload confirm_upload upload_screenshot upload_video list_screenshots remove_screenshot list_videos update_video remove_video])
+    expect(discovered.map { |entry| entry.fetch("name") }).to eq(%w[search_games search_releases get_game get_release create_game edit_game create_release
+      edit_release add_file move_file remove_file remove_release set_verification request_upload confirm_upload upload_screenshot upload_video
+      list_screenshots update_screenshot remove_screenshot list_videos update_video remove_video])
+    removals = discovered.select { |entry| %w[remove_file remove_release].include?(entry.fetch("name")) }
+    expect(removals.map { |entry| entry.dig("annotations", "destructiveHint") }).to eq([ true, true ])
+    writes = discovered.reject { |entry| entry.dig("annotations", "readOnlyHint") || %w[request_upload confirm_upload upload_screenshot upload_video].include?(entry.fetch("name")) }
+    expect(writes.map { |entry| [ entry.fetch("name"), entry.dig("inputSchema", "required") ] }).to all(satisfy { |_, required| required.include?("editor") })
     expect(discovered.first.fetch("inputSchema")).to include("additionalProperties" => false)
     negotiated = mcp_rpc(method: "initialize", params: { protocolVersion: "2099-01-01", capabilities: {}, clientInfo: { name: "synthetic-spec", version: "1" } })
     expect(negotiated.dig("result", "protocolVersion")).to eq("2025-11-25")
@@ -137,7 +142,7 @@ RSpec.describe "Authenticated catalog MCP", type: :request do
     expect(response).to have_http_status(:forbidden)
     mcp_rpc(method: "tools/list", headers: { "Host" => "api.arcadary.org", "Origin" => "https://api.arcadary.org" })
     expect(response).to have_http_status(:ok)
-    expect(mcp_rpc(method: "tools/list").dig("result", "tools").size).to eq(17)
+    expect(mcp_rpc(method: "tools/list").dig("result", "tools")).not_to be_empty
   end
 
   it "keeps unsupported methods, missing subpaths and application failures private" do

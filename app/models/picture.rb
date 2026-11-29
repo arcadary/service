@@ -1,5 +1,6 @@
 class Picture < ApplicationRecord
   class NotFound < StandardError; end
+  class InvalidInput < StandardError; end
   class InvalidImage < StandardError; end
   class StorageUnavailable < StandardError; end
 

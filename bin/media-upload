@@ -1,0 +1,248 @@
+#!/usr/bin/env ruby
+require "base64"
+require "bigdecimal"
+require "digest"
+require "json"
+require "net/http"
+require "time"
+require "tmpdir"
+
+class MediaUpload
+  class Error < StandardError; end
+  class Interrupted < Error; end
+  class HttpError < Error
+    attr_reader :status
+
+    def initialize(status)
+      @status = status
+      super("The service returned HTTP #{status}.")
+    end
+  end
+
+  ORIGIN = "https://api.arcadary.org"
+  POLL_INTERVAL = 1
+  TRANSIENT_HTTP_STATUSES = [ 408, 409, 429, 500, 502, 503, 504 ].freeze
+  TYPES = {
+    ".m3u8" => "application/vnd.apple.mpegurl", ".mp4" => "video/mp4", ".m4s" => "video/mp4", ".vtt" => "text/vtt"
+  }.freeze
+  PackageFile = Data.define(:path, :name, :type) do
+    def size
+      File.size(path)
+    end
+  end
+
+  def self.run(args)
+    case args
+    in [ "screenshot", path ]
+      unless File.file?(path) && File.binread(path, 24) == "\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".b + [ 256, 240 ].pack("NN")
+        raise Error, "Use a native 256×240 NES PNG."
+      end
+
+      new.upload(type: "screenshot", files: [ PackageFile.new(path: path, name: "screenshot.png", type: "image/png") ])
+    in [ "video", path, "--chapters", chapters ]
+      raise Error, "Choose a local recording and chapters file." unless File.file?(path) && File.file?(chapters)
+
+      client = new
+      Dir.mktmpdir("arcadary-media-") do |folder|
+        client.upload(type: "video", files: package(path: path, chapters: chapters, folder: folder))
+      end
+    else
+      raise Error, "Usage: bin/media-upload screenshot <png> | video <recording> --chapters <file>"
+    end
+  end
+
+  def self.package(path:, chapters:, folder:)
+    ffmpeg = File.executable?("/opt/homebrew/bin/ffmpeg") ? "/opt/homebrew/bin/ffmpeg" : "ffmpeg"
+    encoded = system({ "ARCADARY_CATALOG_AUTHORIZATION" => nil }, ffmpeg, "-nostdin", "-loglevel", "error",
+      "-protocol_whitelist", "file", "-i", File.absolute_path(path), "-map", "0:v:0", "-map", "0:a:0?",
+      "-map_metadata", "-1", "-map_chapters", "-1", "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
+      "-force_key_frames", "expr:gte(t,n_forced*6)", "-c:a", "aac", "-f", "hls", "-hls_time", "6", "-hls_playlist_type", "vod",
+      "-hls_segment_type", "fmp4", "-hls_segment_filename", "segment%05d.m4s", "index.m3u8", chdir: folder, out: File::NULL, err: File::NULL)
+    raise Error, "ffmpeg is required." if encoded.nil?
+    raise Error, "ffmpeg could not encode the recording." unless encoded
+
+    durations = File.readlines(File.join(folder, "index.m3u8")).filter_map { |line| line[/\A#EXTINF:([\d.]+),/, 1] }
+    duration = (durations.sum { |value| BigDecimal(value) } * 1000).floor
+    File.write(File.join(folder, "chapters.vtt"), webvtt(text: File.read(chapters, encoding: "UTF-8"), duration: duration))
+    Dir.children(folder).sort.map do |name|
+      PackageFile.new(path: File.join(folder, name), name: name, type: TYPES.fetch(File.extname(name)))
+    end
+  end
+
+  def self.webvtt(text:, duration:)
+    raise Error, "Use UTF-8 for the chapters file." unless text.valid_encoding?
+
+    lines = text.lines.map(&:strip).reject(&:empty?)
+    raise Error, "Supply between 1 and 256 chapters." unless lines.size.between?(1, 256)
+
+    previous = -1
+    chapters = lines.map do |line|
+      seconds, title = line.split("|", 2).map(&:strip)
+      unless seconds&.match?(/\A[0-9]+(?:\.[0-9]{1,3})?\z/) && title && !title.empty? && !title.match?(/[<>&\p{Cc}]|-->/)
+        raise Error, "Write each chapter as seconds | title."
+      end
+
+      start = (BigDecimal(seconds) * 1000).to_i
+      raise Error, "Chapter starts must increase and fit the HLS timeline." unless start > previous && start < duration
+
+      previous = start
+      [ start, title ]
+    end
+    cues = chapters.each_with_index.map do |(start, title), index|
+      finish = chapters[index + 1]&.first || duration
+      "#{timestamp(start)} --> #{timestamp(finish)}\n#{title}\n"
+    end
+    "WEBVTT\n\n#{cues.join("\n")}"
+  end
+
+  def self.timestamp(milliseconds)
+    seconds, millis = milliseconds.divmod(1000)
+    minutes, seconds = seconds.divmod(60)
+    hours, minutes = minutes.divmod(60)
+    raise Error, "The recording exceeds the WebVTT time range." if hours > 99
+
+    format("%02d:%02d:%02d.%03d", hours, minutes, seconds, millis)
+  end
+
+  def initialize
+    @origin = URI.parse(ENV.fetch("ARCADARY_CATALOG_BASE_URL", ORIGIN))
+    unless @origin.is_a?(URI::HTTP) && @origin.host && @origin.userinfo.nil? && [ "", "/" ].include?(@origin.path) &&
+        @origin.query.nil? && @origin.fragment.nil? && (@origin.scheme == "https" || %w[localhost 127.0.0.1 ::1].include?(@origin.hostname))
+      raise Error, "Use an HTTPS service origin or a loopback HTTP origin in ARCADARY_CATALOG_BASE_URL."
+    end
+
+    @authorization = ENV.fetch("ARCADARY_CATALOG_AUTHORIZATION", "")
+    @uploader = ENV.fetch("ARCADARY_CATALOG_UPLOADER", "").strip
+    raise Error, "Set ARCADARY_CATALOG_AUTHORIZATION to the Basic authorization header." unless @authorization.match?(/\ABasic [A-Za-z0-9+\/=]+\z/i)
+    raise Error, "Set ARCADARY_CATALOG_UPLOADER to the uploader's name." if @uploader.empty?
+
+    @http = Net::HTTP.new(@origin.hostname, @origin.port, nil)
+    @http.use_ssl = @origin.scheme == "https"
+    @http.open_timeout = 10
+    @http.read_timeout = @http.write_timeout = 60
+    @http.max_retries = 0
+  rescue URI::InvalidURIError
+    raise Error, "ARCADARY_CATALOG_BASE_URL must be a service origin."
+  end
+
+  def upload(type:, files:)
+    @http.start do
+      grant = tool(name: "request_upload", type: type, uploader: @uploader)
+      id = grant.fetch("upload_id")
+      files_path = URI.parse(grant.fetch("upload_url")).path
+
+      limits = grant.fetch("limits")
+      part_size = limits.fetch("part_bytes")
+      if part_size < 16 || files.size > limits.fetch("files") || files.sum(&:size) > limits.fetch("upload_bytes") ||
+          files.any? { |file| !file.size.between?(1, limits.fetch("file_bytes").fetch(file.type)) }
+        raise Error, "The package exceeds the service's upload limits."
+      end
+
+      files.each { |file| transfer(file: file, files_path: files_path, status_path: "/v1/uploads/#{id}.json", part_size: part_size) }
+      [ id, confirm(id: id, expires_at: Time.iso8601(grant.fetch("expires_at"))) ]
+    end
+  end
+
+  private
+
+  def transfer(file:, files_path:, status_path:, part_size:)
+    size = file.size
+    offset = retries = 0
+    File.open(file.path, "rb") do |io|
+      while offset < size
+        io.seek(offset)
+        part = io.read([ part_size, size - offset ].min)
+        request = Net::HTTP::Put.new(files_path + file.name)
+        request["Content-Type"] = file.type
+        request["Content-Digest"] = "sha-256=:#{Base64.strict_encode64(Digest::SHA256.digest(part))}:"
+        request["Content-Range"] = "bytes #{offset}-#{offset + part.bytesize - 1}/#{size}" if size > part_size
+        request.body = part
+
+        begin
+          progress = send_request(request)
+          raise Error, "The service returned an unexpected upload offset." unless progress.fetch("received") == offset + part.bytesize
+
+          retries = 0
+        rescue Interrupted, HttpError => error
+          raise unless retries < 3 && retryable?(error)
+
+          retries += 1
+          sleep(POLL_INTERVAL)
+          progress = send_request(Net::HTTP::Get.new(status_path)).fetch("files").find { |entry| entry.fetch("name") == file.name }
+        end
+        next_offset = progress ? progress.fetch("received") : 0
+        if !next_offset.between?(offset, size) || (progress && progress.fetch("size") != size)
+          raise Error, "The service returned unexpected file progress."
+        end
+
+        offset = next_offset
+      end
+      unless progress.fetch("complete") && progress.fetch("sha256") == Digest::SHA256.file(file.path).hexdigest
+        raise Error, "The uploaded file failed its final digest check."
+      end
+    end
+  end
+
+  def confirm(id:, expires_at:)
+    retries = 0
+    while Time.now < expires_at
+      begin
+        state = tool(name: "confirm_upload", upload_id: id, uploader: @uploader).fetch("state")
+        return state if %w[confirmed rejected].include?(state)
+        raise Error, "The upload entered an unexpected state." unless %w[checking open].include?(state)
+
+        retries = 0
+      rescue Interrupted, HttpError => error
+        raise unless retries < 3 && retryable?(error)
+
+        retries += 1
+      end
+      sleep(POLL_INTERVAL)
+    end
+    raise Error, "The upload expired during confirmation."
+  end
+
+  def retryable?(error)
+    error.is_a?(Interrupted) || TRANSIENT_HTTP_STATUSES.include?(error.status)
+  end
+
+  def tool(name:, **arguments)
+    request = Net::HTTP::Post.new("/mcp")
+    request["Content-Type"] = "application/json"
+    request["MCP-Protocol-Version"] = "2025-11-25"
+    request.body = JSON.generate(jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: name, arguments: arguments })
+    result = send_request(request).fetch("result")
+    raise Error, "#{name} failed." if result.fetch("isError", false)
+
+    result.fetch("structuredContent").fetch("data")
+  end
+
+  def send_request(request)
+    request["Accept"] = request.path == "/mcp" ? "application/json, text/event-stream" : "application/json"
+    request["Authorization"] = @authorization
+    response = @http.request(request)
+    status = response.code.to_i
+    if status == 400 && JSON.parse(response.body)["error"] == "interrupted_transfer"
+      raise Interrupted, "The file transfer was interrupted."
+    end
+    raise HttpError.new(status) unless status.between?(200, 299)
+
+    JSON.parse(response.body)
+  rescue IOError, SystemCallError, Timeout::Error, SocketError
+    raise Interrupted, "The connection to the service was interrupted."
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  begin
+    id, state = MediaUpload.run(ARGV)
+    puts id
+    abort "The service rejected the upload." if state == "rejected"
+  rescue MediaUpload::Error => error
+    abort error.message
+  rescue SystemCallError, IOError, SocketError, Timeout::Error, OpenSSL::SSL::SSLError
+    abort "Could not read local media or connect to the service."
+  rescue JSON::ParserError, KeyError, TypeError, ArgumentError
+    abort "The service returned an invalid upload response."
+  end
+end

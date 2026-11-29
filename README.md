@@ -30,6 +30,11 @@ game's proposed changes and publish them together. Use the Uploads page to
 attach checked screenshots and videos from MCP. The game editor shows a cache
 purge failure and can retry the purge after publication.
 
+The [catalog MCP](docs/mcp.md#catalog) can create games and NES releases,
+edit release metadata, and add, move or remove checksums. It can also remove
+an unused release. See the [manual curation workflow](docs/mcp.md#curate-one-nes-release-at-a-time)
+for the DAT fields to confirm before creating a release.
+
 Code is MIT. Catalog metadata is CC BY-SA 4.0. Recorded screenshot licences
 apply per image. The catalog licence grants no video rights. See
 [LICENSE](LICENSE) and [LICENSE-DATA](LICENSE-DATA).
@@ -69,6 +74,10 @@ file name appended. Send Basic credentials, the file's `Content-Type` and
 ranges with `Content-Range: bytes FIRST-LAST/TOTAL`. Offsets are zero-based
 and inclusive. Query `GET /v1/uploads/{upload_id}.json` for each file's
 `received` offset before resuming. Then confirm and publish through MCP.
+
+Use [`bin/media-upload`](docs/mcp.md#upload-local-media) to stage a native NES
+PNG or package and stage a local playthrough recording. Use
+`update_screenshot` to change a published screenshot's kind, order or licence.
 
 ## Privacy and logging
 

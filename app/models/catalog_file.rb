@@ -3,6 +3,8 @@ class CatalogFile < ApplicationRecord
 
   class NotFound < StandardError; end
   class InvalidSha1 < StandardError; end
+  class HasVideos < StandardError; end
+  class LastFile < StandardError; end
 
   SHA1 = /\A[0-9a-f]{40}\z/
   STATUSES = %w[verified unverified].freeze

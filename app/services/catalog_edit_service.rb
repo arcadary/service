@@ -2,22 +2,54 @@ class CatalogEditService
   class InvalidInput < StandardError; end
 
   def self.create_game(attributes:)
-    Game.create!(attributes)
+    Game.create!(attributes.reverse_merge(public_id: attributes.fetch(:title, "").parameterize))
   end
 
-  def self.create_release(game_id:, attributes:)
-    CatalogService.game(public_id: game_id).releases.create!(attributes)
-  end
-
-  def self.move_file(sha1:, release_id:)
-    file = CatalogService.file(sha1: sha1)
-    target = CatalogService.release(id: release_id)
-    if file.videos.exists? && (file.release.game_id != target.game_id || file.release.system != target.system)
-      raise Video::TargetMismatch
+  def self.create_release(game_id:, attributes:, first_file: nil)
+    Release.transaction do
+      release = CatalogService.game(public_id: game_id).releases.create!(attributes)
+      if first_file
+        file = first_file.reverse_merge(note: "Initial file for #{release.dat_name}")
+        add_file(release_id: release.id, **file)
+      end
+      release
     end
+  end
 
-    file.update!(release: target)
-    file
+  def self.move_file(sha1:, release_id:, note: nil)
+    CatalogFile.transaction do
+      file = CatalogService.file(sha1: sha1)
+      target = CatalogService.release(id: release_id)
+      raise InvalidInput if file.release_id == target.id
+      if file.videos.exists? && (file.release.game_id != target.game_id || file.release.system != target.system)
+        raise Video::TargetMismatch
+      end
+
+      file.update!(release: target, note: note || file.note)
+      file
+    end
+  end
+
+  def self.remove_file(sha1:)
+    CatalogFile.transaction do
+      file = CatalogService.file(sha1: sha1)
+      raise CatalogFile::HasVideos if file.videos.exists?
+      raise CatalogFile::LastFile unless file.release.files.where.not(id: file.id).exists?
+
+      file.destroy!
+    end
+  end
+
+  def self.remove_release(release_id:)
+    Release.transaction do
+      release = CatalogService.release(id: release_id)
+      if release.files.exists? || release.pictures.exists? ||
+          Release::VERIFICATION_LAYERS.values.any? { |layer| release.public_send("#{layer}_status") != "unknown" }
+        raise Release::InUse
+      end
+
+      release.destroy!
+    end
   end
 
   def self.game(id:, attributes:)

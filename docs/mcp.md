@@ -13,9 +13,14 @@ authenticated upload URLs for binary content. A tool returns either
 | --- | --- |
 | `search_games`, `search_releases` | Filter by title or identifier/name with optional `query`. Continue with `next_after_id` as `after_id`. Up to 50 items per call. |
 | `get_game`, `get_release` | Supply exactly one of `id` or `sha1`. Game IDs are stable slugs. Release IDs are integers returned by catalog tools. |
+| `create_game` | Supply `title` and optional developer, genre, players, about, impact and significance. The title supplies the stable `public_id` by default. If the slug is taken, supply a unique lowercase slug. |
 | `edit_game` | Edit title, developer, genre, players, About, impact, significance or `cover_picture_id`. Null clears an optional field. A null cover falls back to the first title screenshot. |
-| `edit_release` | Edit label, year or publisher. |
+| `create_release` | Supply `game_id`, `system: nes`, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year and publisher are optional. The release and its first file are saved together. |
+| `edit_release` | Supply the release `id` and changes to `dat_name`, region, revision, label, year or publisher. Null clears optional fields. The DAT entry name must be unique on the system. |
 | `add_file` | Add a lowercase SHA-1 with `status` and a required equivalence `note`. The file's source is `admin`. |
+| `move_file` | Supply `sha1`, the destination `release_id` and a `note` explaining why it belongs there. The destination must differ from the current release. A file with a recorded video can only move within the same game and system. |
+| `remove_file` | Supply `sha1`. Keep the last file of each release and any file with a recorded video. |
+| `remove_release` | Supply `release_id`. The release must have no files or pictures and all three verification results must be `unknown`. Moving the last file can empty a release. |
 | `set_verification` | Supply the release ID and exact file SHA-1. Overwrite the current result for `emulator`, `steam_machine` or `steam_deck`. |
 
 Catalog edits take `editor`. Verification states are `works`, `attention`,
@@ -25,6 +30,24 @@ an ISO 8601 `tested_at` with time zone. Attention also needs a short public
 applies to equivalent files registered on the release. File status remains
 specific to the SHA-1.
 Editor names are accepted as text. Uploads retain their uploader.
+
+A duplicate or invalid game ID, duplicate DAT entry name or SHA-1, or move to
+the current release returns `invalid_input`. A concurrent unique-key collision
+returns `conflict`. A move that crosses a recorded video's game or system
+returns `target_mismatch`. Removal guards return `last_file`,
+`file_has_videos` or `release_in_use`.
+
+### Curate one NES release at a time
+
+1. Search for the game and release first, including a lookup by SHA-1 if known.
+2. Use the local No-Intro NES DAT in the Arcadary reference-material checkout
+   (`catalog/no-intro/Nintendo - Nintendo Entertainment System.dat`) as a
+   reference. Propose the exact entry name for `dat_name`, the region and the
+   revision, including any absent values. Wait for Ben to confirm all three
+   for this release before creating any records for it.
+3. Create the game if needed, then create the release with its first SHA-1.
+   For NES, hash the ROM without the 16-byte iNES header. Send the checksum
+   only. Record each additional equivalent checksum separately with its reason.
 
 ## Uploads and media
 
@@ -45,8 +68,11 @@ Editor names are accepted as text. Uploads retain their uploader.
    appears on the game page as soon as the tool succeeds.
 
 List media by `game_id` with `list_screenshots` or `list_videos`. Use
-`update_video` to change the title or zero-based position within the game,
-system and kind. Use `remove_screenshot` or `remove_video` to withdraw
+`update_screenshot` with `picture_id` to change kind, position or licence,
+and `update_video` to change title or position. Positions are zero-based
+within the game, system and kind. A screenshot changing kind goes last in
+the new kind by default. An out-of-range screenshot position returns
+`invalid_input`. Use `remove_screenshot` or `remove_video` to withdraw
 media and queue storage deletion and CDN invalidation. These edits take
 `editor`. Recording file identity and uploader are only in admin responses.
 
@@ -57,3 +83,27 @@ MPEG-TS or fragmented MP4 files, and optional `chapters.vtt`. Paths are
 relative to the package. Chapters are checked against the timeline and
 published as start times in seconds and titles. A screenshot upload accepts
 one PNG that decodes successfully inside the NES size limit.
+
+### Upload local media
+
+Set `ARCADARY_CATALOG_UPLOADER` to the uploader's name and supply the Basic
+header through `ARCADARY_CATALOG_AUTHORIZATION`. Use `ARCADARY_CATALOG_BASE_URL`
+to override the default origin `https://api.arcadary.org`, for example
+`http://localhost:3000` with local credentials.
+
+```sh
+fnox exec -- bin/media-upload screenshot title.png
+fnox exec -- bin/media-upload video recording.mp4 --chapters chapters.txt
+```
+
+Capture screenshots at native 256×240 without scaling or filters. The helper
+sends the PNG bytes as captured. For video, the helper uses installed `ffmpeg`
+to encode an HLS VOD package locally. Write the UTF-8 chapters file with one
+`seconds | title` per line, such as `0 | Start` and `45.250 | Stage 2`. Start
+times must increase and fall inside the video.
+
+The helper creates a lease, sends each file with its part digests, checks the
+received offset after a transfer interruption, and polls for confirmation.
+It prints the upload ID on stdout and exits unsuccessfully if the service
+rejects it. To publish a confirmed upload, pass its ID and the same uploader
+name to `upload_screenshot` or `upload_video`.
