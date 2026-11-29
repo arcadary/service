@@ -1,0 +1,65 @@
+<% title = @game.title.presence || "New game" %>
+<% content_for :title, title %>
+<% summary = AdminGameSummaryDecorator.new(@game) %>
+
+<header class="page-head">
+  <div>
+    <div class="flex items-center gap-2">
+      <h1><%= title %></h1>
+      <%= render BadgeComponent.new(variant: "outline") do %>NES<% end %>
+    </div>
+    <% if @game.persisted? %>
+      <p class="mt-1 font-mono text-xs text-muted"><%= @game.public_id %></p>
+    <% end %>
+  </div>
+  <%= render ButtonComponent.new(href: admin_games_path, variant: "outline") do %>Back to games<% end %>
+</header>
+
+<% if @error %><div class="alert" role="alert"><%= @error %></div><% end %>
+
+<%= form_with url: @game.persisted? ? admin_review_game_path(@game.public_id) : admin_review_new_game_path,
+              class: "flex flex-col gap-4", data: { turbo: false, controller: "game-editor", action: "input->game-editor#refresh change->game-editor#refresh" },
+              html: { novalidate: true } do %>
+  <%= hidden_field_tag :version, GameEditorService.version(game: @game), id: nil %>
+  <%= hidden_field_tag :tab, @active_tab, id: nil, data: { game_editor_target: "activeTab" } %>
+  <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-panel px-4 py-3">
+    <p class="text-sm text-muted">
+      <% if @game.persisted? %>
+        Last updated <%= time_ago_in_words(@game.updated_at) %> ago. Publishing refreshes the public game page.
+      <% else %>
+        Choose a permanent game ID. Add releases here or later.
+      <% end %>
+    </p>
+    <%= render ButtonComponent.new(type: "submit") do %>Review changes<% end %>
+  </div>
+
+  <div>
+    <%= render TabsComponent.new(label: "Game editor sections") do %>
+      <div role="tablist" aria-label="Game editor" class="contents" data-action="keydown->game-editor#moveTab">
+        <% { facts: "Facts & texts", pictures: "Pictures (#{@game.pictures.size})", releases: "Releases (#{@game.releases.size})", videos: "Videos (#{@game.videos.size})" }.each do |key, label| %>
+          <% active = @active_tab == key.to_s %>
+          <button type="button" class="tab" role="tab" id="tab-<%= key %>" aria-controls="panel-<%= key %>"
+                  aria-selected="<%= active %>" tabindex="<%= active ? 0 : -1 %>"
+                  data-game-editor-target="tab" data-action="game-editor#selectTab"><%= label %></button>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+
+  <div role="tabpanel" id="panel-facts" aria-labelledby="tab-facts" data-game-editor-target="panel" <%= "hidden" unless @active_tab == "facts" %>>
+    <%= render "facts", summary: summary %>
+  </div>
+  <div role="tabpanel" id="panel-pictures" aria-labelledby="tab-pictures" data-game-editor-target="panel" <%= "hidden" unless @active_tab == "pictures" %>>
+    <%= render "pictures" %>
+  </div>
+  <div role="tabpanel" id="panel-releases" aria-labelledby="tab-releases" data-game-editor-target="panel" <%= "hidden" unless @active_tab == "releases" %>>
+    <%= render "releases" %>
+  </div>
+  <div role="tabpanel" id="panel-videos" aria-labelledby="tab-videos" data-game-editor-target="panel" <%= "hidden" unless @active_tab == "videos" %>>
+    <%= render "videos" %>
+  </div>
+<% end %>
+
+<% if @review %><%= render "review" %><% end %>
+<% if flash[:notice] %><%= render ToastComponent.new(title: flash[:notice]) %><% end %>
+<% if @purge_receipt.present? %><%= render "purge" %><% end %>

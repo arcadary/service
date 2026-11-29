@@ -1,0 +1,49 @@
+<%= render TableComponent.new(label: "Uploads") do %>
+  <thead>
+    <tr>
+      <th scope="col"><span class="sr-only">Preview</span></th>
+      <th scope="col">Upload</th>
+      <th scope="col">Kind</th>
+      <th scope="col">State</th>
+      <th scope="col">Uploader</th>
+      <th scope="col">Size</th>
+      <th scope="col">Uploaded</th>
+      <th scope="col">Expires</th>
+      <th scope="col"><span class="sr-only">Action</span></th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @listing.page.records.each do |upload| %>
+      <% attachable = upload.state == "confirmed" && !upload.expired? %>
+      <tr>
+        <td>
+          <% if attachable && upload.kind == "screenshot" %>
+            <%= image_tag admin_upload_preview_path(upload.public_id), alt: "", class: "aspect-4/3 w-14 min-w-14 rounded bg-panel object-contain", loading: "lazy" %>
+          <% else %>
+            <span class="block aspect-4/3 w-14 min-w-14 rounded border border-dashed border-zinc-300 bg-panel"></span>
+          <% end %>
+        </td>
+        <td class="font-mono text-xs"><%= upload.public_id %></td>
+        <td><%= render BadgeComponent.new(variant: "outline") do %><%= upload.kind.humanize %><% end %></td>
+        <td>
+          <% if @tab == "waiting" %>
+            <%= render BadgeComponent.new(variant: attachable ? "secondary" : "dashed") do %><%= upload.state.humanize %><% end %>
+          <% else %>
+            <%= render StatusBadgeComponent.new(status: @tab) %>
+            <% if @tab == "rejected" && upload.rejection_reason.present? %><p class="text-xs text-danger"><%= upload.rejection_reason.humanize %></p><% end %>
+          <% end %>
+        </td>
+        <td class="break-all"><%= upload.uploader %></td>
+        <td class="whitespace-nowrap text-muted"><%= number_to_human_size(upload.files.sum(&:byte_size)) %></td>
+        <td class="whitespace-nowrap text-muted"><%= time_ago_in_words(upload.created_at) %> ago</td>
+        <td class="whitespace-nowrap text-muted"><%= distance_of_time_in_words_to_now(upload.expires_at) if @tab == "waiting" %></td>
+        <td class="text-right">
+          <% if attachable %>
+            <%= render ButtonComponent.new(href: admin_attach_upload_path(upload.public_id, game: @game_query.presence, query: @query.presence),
+              variant: "outline", small: true) do %>Attach…<% end %>
+          <% end %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+<% end %>

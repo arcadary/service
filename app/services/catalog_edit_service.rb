@@ -1,6 +1,25 @@
 class CatalogEditService
   class InvalidInput < StandardError; end
 
+  def self.create_game(attributes:)
+    Game.create!(attributes)
+  end
+
+  def self.create_release(game_id:, attributes:)
+    CatalogService.game(public_id: game_id).releases.create!(attributes)
+  end
+
+  def self.move_file(sha1:, release_id:)
+    file = CatalogService.file(sha1: sha1)
+    target = CatalogService.release(id: release_id)
+    if file.videos.exists? && (file.release.game_id != target.game_id || file.release.system != target.system)
+      raise Video::TargetMismatch
+    end
+
+    file.update!(release: target)
+    file
+  end
+
   def self.game(id:, attributes:)
     raise InvalidInput if attributes.empty?
 
@@ -31,14 +50,17 @@ class CatalogEditService
     end
     raise InvalidInput if status != "unknown" && (core_version.blank? || timestamp.nil?)
 
-    file = CatalogService.file(sha1: sha1)
-    raise InvalidInput unless file.release_id == release_id
+    raise InvalidInput if status != "unknown" && sha1.blank?
+
+    release = CatalogService.release(id: release_id)
+    raise InvalidInput if sha1.present? && CatalogService.file(sha1: sha1).release_id != release.id
 
     prefix = Release::VERIFICATION_LAYERS.fetch(layer.to_sym) { raise InvalidInput }
     attributes = { status: status, reason: reason, core_version: core_version, tested_at: timestamp }
     if status == "unknown"
       attributes.merge!(reason: nil, core_version: nil, tested_at: nil)
     end
-    file.release.tap { |release| release.update!(attributes.transform_keys { |field| "#{prefix}_#{field}" }) }
+    release.update!(attributes.transform_keys { |field| "#{prefix}_#{field}" })
+    release
   end
 end

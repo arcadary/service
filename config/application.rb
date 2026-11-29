@@ -25,12 +25,12 @@ module ArcadaryService
     # Common ones are `templates`, `generators`, or `middleware`, for example.
     config.autoload_lib(ignore: %w[assets tasks middleware])
 
-    config.x.private_service_paths = [ %r{\A/mcp(?:/|\z)}, %r{\A/v1/uploads(?:[/.]|\z)} ]
+    config.x.private_service_paths = [ %r{\A/mcp(?:/|\z)}, %r{\A/v1/uploads(?:[/.]|\z)}, %r{\A/admin(?:[/.]|\z)} ]
     config.middleware.insert_before 0, PrivateServiceAuthentication,
       paths: -> { Rails.application.config.x.private_service_paths }
 
     config.middleware.insert_before Rails::Rack::Logger, Rails::Rack::SilenceRequest,
-      path: %r{\A/+v1/+(files|games)/+}
+      path: %r{\A(?:/+v1/+(?:files|games)/+|/+\z)}
 
     config.x.uploads_root = Rails.root.join("uploads")
     config.x.cdn_purge = false

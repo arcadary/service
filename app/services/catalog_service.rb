@@ -2,7 +2,7 @@ class CatalogService
   ORIGIN = "https://api.arcadary.org"
 
   def self.game(public_id:)
-    game = Game.includes(:cover_picture, :pictures, :videos, releases: :files).find_by(public_id: public_id)
+    game = Game.includes(:cover_picture, :pictures, { videos: :file }, releases: :files).find_by(public_id: public_id)
     raise Game::NotFound unless game
 
     game

@@ -1,0 +1,10 @@
+<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+  <% if release.new_record? %>
+    <%= render "editor_field", key: key, name: :dat_name, label: "Catalog entry name", value: draft[:dat_name],
+      hint: "A distinct name for this NES release, including its region and revision when known." %>
+  <% end %>
+  <% { region: "Region", revision: "Revision", label: "Label", year: "Year", publisher: "Publisher" }.each do |field, title| %>
+    <%= render "editor_field", key: key, name: field, label: title, value: draft.fetch(field, release.public_send(field)),
+      type: field == :year ? :number : :text %>
+  <% end %>
+</div>

@@ -2,7 +2,7 @@
 
 The NES catalog and media service for [Arcadary](https://github.com/arcadary/arcadary).
 It runs Rails 8.1 on SQLite and serves the launcher anonymously at `api.arcadary.org`.
-The admin edits the catalog and publishes media through [MCP](docs/mcp.md).
+The admin curates the catalog at `/admin` and can also edit it through [MCP](docs/mcp.md).
 
 ## Setup
 
@@ -15,13 +15,20 @@ mise run dev
 mise run ci
 ```
 
-Development and tests use separate NES v1 SQLite files. The catalog starts empty. The No-Intro NES DAT is reference material in
-[arcadary/reference-material](https://github.com/arcadary/reference-material)
-and is not imported or seeded. Catalog records are created by the operator in
-the service database. A game needs a stable slug and title. Add its NES release
-with a distinct `dat_name` and add the lowercase SHA-1 of the ROM without the
-16-byte iNES header. Use `source: admin` and a note for a manually identified
-file. The admin can then curate facts, verification and media over MCP.
+Development and tests use separate NES v1 SQLite files. Run `mise exec -- bin/rails db:seed` to populate the development catalog with sample titles and invented checksums. Production starts empty. The No-Intro NES DAT in [arcadary/reference-material](https://github.com/arcadary/reference-material) is a reference for manual curation.
+
+## Catalog administration
+
+Open `/admin` and enter the shared Basic credentials set by
+`VALIDATION_REVIEWER_USERNAME` and `VALIDATION_REVIEWER_PASSWORD`. For local
+development, set each to a disposable value before starting the server.
+
+Create a game with a permanent slug and title. Add its NES release with a distinct
+catalog entry name. Register an equivalent file by the SHA-1 of the ROM without
+its 16-byte iNES header, and record why it belongs to the release. Review the
+game's proposed changes and publish them together. Use the Uploads page to
+attach checked screenshots and videos from MCP. The game editor shows a cache
+purge failure and can retry the purge after publication.
 
 Code is MIT. Catalog metadata is CC BY-SA 4.0. Recorded screenshot licences
 apply per image. The catalog licence grants no video rights. See
@@ -67,12 +74,12 @@ and inclusive. Query `GET /v1/uploads/{upload_id}.json` for each file's
 
 A checksum request reveals the file's checksum and caller's IP address to the
 service and CDN. Public reads are anonymous and caller-independent. The
-application silences public catalog requests and authenticated upload and MCP
-requests. There are no player accounts, file names, device identifiers, or game
+application silences homepage and public catalog requests and authenticated admin, upload
+and MCP requests. There are no player accounts, file names, device identifiers, or game
 file uploads. Basic credentials and provenance are private. The published media
 bucket is public.
 
-Route only public catalog reads into the CDN cache. Keep `/mcp` and
+Route only public catalog reads into the CDN cache. Keep `/admin`, `/mcp` and
 `/v1/uploads` out of shared caches, including subpaths and normalized URLs.
 Throttle and inspect only with delivery-layer request logging disabled.
 Report copyright concerns to `takedown@arcadary.org`.

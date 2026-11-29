@@ -1,0 +1,30 @@
+<div class="space-y-4">
+  <div class="page-head">
+    <div>
+      <h2>Playthrough videos</h2>
+      <p class="text-muted">Position 0 plays first. Chapter times are in seconds.</p>
+    </div>
+    <% if @game.persisted? %>
+      <%= render ButtonComponent.new(href: admin_uploads_path(game: @game.public_id), variant: "outline") do %>Attach from uploads<% end %>
+    <% end %>
+  </div>
+  <% if @game.videos.empty? %>
+    <%= render EmptyStateComponent.new(title: "No videos yet", message: "Attach a checked video to show a Playthrough tab in the launcher.") %>
+  <% end %>
+  <% @game.videos.each do |video| %>
+    <% key = "draft[videos][#{video.id}]" %>
+    <% input = @draft.dig(:videos, video.id.to_s.to_sym) || {} %>
+    <%= render CardComponent.new(title: video.title, description: "#{video.system.upcase} · #{distance_of_time_in_words(video.duration)} · #{pluralize(video.chapters.size, 'chapter')}") do %>
+      <div class="space-y-3">
+        <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
+          <%= render "editor_field", key: key, name: :title, label: "Title", value: input.fetch(:title, video.title) %>
+          <%= render "editor_field", key: key, name: :position, label: "Position", value: input.fetch(:position, video.position), type: :number, options: { min: 0 } %>
+        </div>
+        <p class="text-xs text-muted">Recorded from <code><%= video.file.sha1 %></code></p>
+        <%= render "editor_field", key: key, name: :chapters, label: "Chapters",
+          value: input.fetch(:chapters) { VideoChaptersService.editor_text(chapters: video.chapters) },
+          type: :textarea, options: { rows: 5, class: "input font-mono" }, hint: "One chapter per line, for example 90.5 | The first boss." %>
+      </div>
+    <% end %>
+  <% end %>
+</div>

@@ -1,0 +1,7 @@
+<nav aria-label="Pagination" class="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
+  <p><%= @summary %></p>
+  <div class="flex gap-2">
+    <%= render ButtonComponent.new(href: @previous_path, disabled: @previous_path.nil?, variant: "outline", small: true) do %>Previous<% end %>
+    <%= render ButtonComponent.new(href: @next_path, disabled: @next_path.nil?, variant: "outline", small: true) do %>Next<% end %>
+  </div>
+</nav>

@@ -1,0 +1,5 @@
+<div class="field">
+  <%= label_tag @id, @label %>
+  <%= content %>
+  <% if @hint %><p id="<%= @id %>_hint" class="text-xs text-muted"><%= @hint %></p><% end %>
+</div>

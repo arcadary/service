@@ -1,0 +1,85 @@
+require "rails_helper"
+require_relative "../support/screenshot_helpers"
+require_relative "../support/video_hls_helpers"
+
+RSpec.describe "Admin uploads", type: :request do
+  include ScreenshotHelpers
+  include VideoHlsHelpers
+
+  let(:headers) { { "Authorization" => admin_authorization } }
+
+  before { stub_admin_credentials }
+
+  it "filters waiting, attached, rejected and expired records" do
+    waiting = create_upload(state: "checking", name: "Checking uploader")
+    attached = create_upload(state: "used", name: "Attached uploader", expires_at: 1.day.ago)
+    rejected = create_upload(state: "rejected", name: "Rejected uploader", reason: "invalid_png")
+    expired = create_upload(state: "confirmed", name: "Expired uploader", expires_at: 1.day.ago)
+
+    { waiting: waiting, attached: attached, rejected: rejected, expired: expired }.each do |state, selected|
+      get admin_uploads_path, params: { state: state }, headers: headers
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(selected.public_id)
+      expect(response.body).not_to include(*([ waiting, attached, rejected, expired ] - [ selected ]).map(&:public_id))
+    end
+
+    get admin_uploads_path, params: { state: "rejected", query: "Rejected uploader" }, headers: headers
+    expect(response.body).to include("Invalid png", rejected.public_id)
+  end
+
+  it "previews a checked screenshot privately and attaches it with a licence and cover" do
+    release = create(:release)
+    upload = confirmed_screenshot
+    preview = admin_upload_preview_path(upload.public_id)
+    attach = admin_attach_upload_path(upload.public_id)
+
+    get preview
+    expect(response).to have_http_status(:unauthorized)
+    get preview, headers: headers
+    expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq("image/png")
+    expect(response.headers["Cache-Control"]).to eq("no-store")
+
+    get attach, params: { game: release.game.public_id }, headers: headers
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("Attach to a game", release.dat_name)
+
+    post attach, params: { release_id: release.id, kind: "title", cover: "1" }, headers: headers
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(upload.reload.state).to eq("confirmed")
+
+    post attach, params: { release_id: release.id, kind: "title", licence: "CC BY 4.0", cover: "1" }, headers: headers
+    expect(response).to redirect_to(admin_game_path(release.game.public_id, anchor: "pictures"))
+    expect(response.headers["Cache-Control"]).to eq("no-store")
+    picture = release.game.reload.cover_picture
+    expect(picture).to have_attributes(upload_id: upload.id, licence: "CC BY 4.0", kind: "title")
+    expect(upload.reload.state).to eq("used")
+  end
+
+  it "uses only a checked video and positions it on the recorded file's game" do
+    file = create(:catalog_file)
+    files = hls_variant_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
+    first = confirmed_upload(kind: "video", files: files)
+    VideoService.create(upload_id: first.public_id, sha1: file.sha1, kind: "playthrough", uploader: first.uploader, title: "Existing")
+    video_upload = confirmed_upload(kind: "video", files: files)
+    path = admin_attach_upload_path(video_upload.public_id)
+
+    get path, headers: headers
+    expect(response.body).to include("Recorded from SHA-1", file.sha1)
+
+    post path, params: { sha1: file.sha1, title: "First to play", position: "-1" }, headers: headers
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(video_upload.reload.state).to eq("confirmed")
+
+    post path, params: { sha1: file.sha1, title: "First to play", position: "0" }, headers: headers
+    expect(response).to redirect_to(admin_game_path(file.release.game.public_id, anchor: "videos"))
+    expect(file.release.game.videos.pluck(:title, :position)).to eq([ [ "First to play", 0 ], [ "Existing", 1 ] ])
+
+    post path, params: { sha1: file.sha1, title: "Duplicate" }, headers: headers
+    expect(response).to have_http_status(:conflict)
+  end
+
+  def create_upload(state:, name:, expires_at: 1.hour.from_now, reason: nil)
+    Upload.create!(kind: "screenshot", uploader: name, state: state, expires_at: expires_at, rejection_reason: reason)
+  end
+end

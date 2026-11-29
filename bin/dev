@@ -1,2 +1,3 @@
 #!/usr/bin/env ruby
+abort "Tailwind build failed" unless system("./bin/rails", "tailwindcss:build")
 exec "./bin/rails", "server", *ARGV

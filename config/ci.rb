@@ -2,6 +2,7 @@
 
 CI.run do
   step "Setup", "bin/setup --skip-server"
+  step "Assets: Tailwind", "bin/rails tailwindcss:build"
 
   step "Style: Ruby", "bin/rubocop"
 

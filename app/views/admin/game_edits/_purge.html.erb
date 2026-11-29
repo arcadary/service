@@ -1,0 +1,13 @@
+<% endpoint = admin_game_purge_path(@game.public_id, @purge_receipt) %>
+<div data-controller="purge-status" data-purge-status-url-value="<%= endpoint %>" data-purge-status-state-value="<%= @purge_state %>">
+  <div class="toast" role="alert" data-purge-status-target="failure" <%= "hidden" unless @purge_state == "failed" %>>
+    <div>
+      <p class="font-semibold text-danger">Cache purge failed</p>
+      <p class="text-muted">Your changes were saved. The launcher may still see an older copy.</p>
+      <%= form_with url: endpoint, class: "mt-2" do %>
+        <%= render ButtonComponent.new(type: "submit", variant: "outline", small: true) do %>Retry purge<% end %>
+      <% end %>
+    </div>
+    <%= render ButtonComponent.new(variant: "ghost", small: true, data: { action: "purge-status#dismiss" }, aria: { label: "Dismiss" }) do %>×<% end %>
+  </div>
+</div>

@@ -1,0 +1,176 @@
+require "rails_helper"
+require_relative "../support/screenshot_helpers"
+require_relative "../support/video_hls_helpers"
+
+RSpec.describe "Admin game publishing", type: :request do
+  include ActiveJob::TestHelper
+  include ScreenshotHelpers
+  include VideoHlsHelpers
+
+  let(:headers) { { "Authorization" => ActionController::HttpAuthentication::Basic.encode_credentials("test-admin", "test-password") } }
+  let!(:game) { create(:game, title: "Star Quest", about: "Find the stars.") }
+  let!(:release) { create(:release, game: game, dat_name: "Star Quest (USA)") }
+  let!(:file) { create(:catalog_file, release: release) }
+
+  before do
+    allow(ENV).to receive(:[]).and_call_original
+    allow(ENV).to receive(:[]).with("VALIDATION_REVIEWER_USERNAME").and_return("test-admin")
+    allow(ENV).to receive(:[]).with("VALIDATION_REVIEWER_PASSWORD").and_return("test-password")
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+  end
+
+  def token
+    Nokogiri::HTML(response.body).at_css('input[name="review_token"]')["value"]
+  end
+
+  def review(draft)
+    post admin_review_game_path(game.public_id), params: { version: GameEditorService.version(game: game.reload), draft: draft }, headers: headers
+  end
+
+  it "opens a private game editor and handles missing games" do
+    get admin_game_path(game.public_id), headers: headers
+    expect(response).to have_http_status(:ok)
+    expect(response.headers["Cache-Control"]).to eq("no-store")
+    expect(response.body).to include("Launcher preview", "Star Quest (USA)")
+
+    get admin_game_path("missing-game"), headers: headers
+    expect(response).to have_http_status(:not_found)
+    expect(response.body).to include("Game not found")
+  end
+
+  it "reviews and publishes facts, release metadata and a test together in one purge batch" do
+    allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
+    review(facts: { about: "Explore a new world." }, reviewer: "Named reviewer",
+      releases: { release.id.to_s => { region: "Europe", verification: {
+        steam_machine: { status: "works", core_version: "1.2", tested_at: "2026-11-29T20:30:00Z", played_sha1: file.sha1, first_hand: "1" }
+      } } })
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(game.about, "Explore a new world.", "/v1/files/#{file.sha1}.json")
+    expect(release.reload.region).to eq("USA")
+    expect(game.reload.about).to eq("Find the stars.")
+    reviewed = token
+
+    expect {
+      post admin_publish_game_path(game.public_id), params: { review_token: reviewed }, headers: headers
+    }.to have_enqueued_job(CatalogPublishPurgeJob).once
+    expect(response).to have_http_status(:see_other)
+    expect(game.reload.about).to eq("Explore a new world.")
+    expect(release.reload).to have_attributes(region: "Europe", machine_status: "works", deck_status: "unknown")
+    follow_redirect!(headers: headers)
+    expect(response.body).to include("Changes published")
+  end
+
+  it "leaves the catalog unchanged if a draft is invalid or changed since review" do
+    review(facts: { about: "a" * 301 }, releases: { release.id.to_s => { region: "Japan" } })
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(release.reload.region).to eq("USA")
+
+    review(facts: { title: "Stale title" })
+    reviewed = token
+    CatalogEditService.game(id: game.public_id, attributes: { title: "Concurrent title" })
+    post admin_publish_game_path(game.public_id), params: { review_token: reviewed }, headers: headers
+    expect(response).to have_http_status(:conflict)
+    expect(game.reload.title).to eq("Concurrent title")
+  end
+
+  it "shows the owner of a conflicting SHA-1 and only moves it after review" do
+    other = create(:release, dat_name: "A different release")
+    original_game_time = game.reload.updated_at
+    other_game_time = other.game.reload.updated_at
+    add = { sha1: file.sha1, status: "unverified", note: "Equivalent copy" }
+
+    post admin_review_game_path(other.game.public_id), params: {
+      version: GameEditorService.version(game: other.game), draft: { releases: { other.id.to_s => { add_file: add } } }
+    }, headers: headers
+    expect(response).to have_http_status(:conflict)
+    expect(response.body).to include("This SHA-1 belongs to Star Quest", release.dat_name)
+
+    post admin_review_game_path(other.game.public_id), params: {
+      version: GameEditorService.version(game: other.game.reload),
+      draft: { releases: { other.id.to_s => { add_file: add.merge(move_conflict: "1") } } }
+    }, headers: headers
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("/v1/games/#{game.public_id}.json", "/v1/games/#{other.game.public_id}.json")
+    expect(file.reload.release_id).to eq(release.id)
+
+    post admin_publish_game_path(other.game.public_id), params: { review_token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    expect(file.reload.release_id).to eq(other.id)
+    expect(game.reload.updated_at).to be > original_game_time
+    expect(other.game.reload.updated_at).to be > other_game_time
+  end
+
+  it "creates a game, release and equivalent file through the same review flow" do
+    get admin_new_game_path, headers: headers
+    expect(response).to have_http_status(:ok)
+
+    sha1 = Digest::SHA1.hexdigest("new sample")
+    post admin_review_new_game_path, params: { version: "new", draft: {
+      public_id: "orbit-quest", facts: { title: "Orbit Quest" },
+      new_release: { dat_name: "Orbit Quest (USA)", year: "1988", add_file: { sha1: sha1, status: "unverified", note: "Known equivalent." } }
+    } }, headers: headers
+    expect(response).to have_http_status(:ok)
+    expect(Game.exists?(public_id: "orbit-quest")).to be(false)
+
+    post admin_publish_new_game_path, params: { review_token: token }, headers: headers
+    expect(response).to redirect_to(admin_game_path("orbit-quest"))
+    expect(CatalogService.file(sha1: sha1).release).to have_attributes(year: 1988, dat_name: "Orbit Quest (USA)")
+  end
+
+  it "reorders pictures, changes the cover and deletes withdrawn media after publication" do
+    title = upload_screenshot(release: release, kind: "title")
+    first = upload_screenshot(release: release, bytes: red_png)
+    second = upload_screenshot(release: release, bytes: green_png)
+    CatalogEditService.game(id: game.public_id, attributes: { cover_picture_id: first.id })
+
+    review(cover_picture_id: second.id, pictures: {
+      title.id.to_s => { remove: "1", position: "0" }, first.id.to_s => { position: "1" }, second.id.to_s => { position: "0" }
+    })
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(title.storage_key)
+    expect(title.reload).to be_persisted
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    expect(game.reload.cover_picture_id).to eq(second.id)
+    expect([ second.reload.position, first.reload.position ]).to eq([ 0, 1 ])
+    expect(Picture.exists?(title.id)).to be(false)
+
+    perform_enqueued_jobs(only: CatalogPublishPurgeJob)
+    expect(StorageConfigurationService.media_service.exist?(title.storage_key)).to be(false)
+  end
+
+  it "validates video chapter times and publishes the edited chapter list" do
+    files = hls_variant_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
+    upload = confirmed_upload(kind: "video", files: files)
+    video = VideoService.create(upload_id: upload.public_id, sha1: file.sha1, kind: "playthrough", uploader: upload.uploader, title: "Run")
+
+    review(videos: { video.id.to_s => { chapters: "300 | Outside the video" } })
+    expect(response).to have_http_status(:unprocessable_content)
+
+    review(videos: { video.id.to_s => { title: "Full run", chapters: "0 | Opening\n1.5 | Finish" } })
+    expect(response).to have_http_status(:ok)
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    expect(video.reload).to have_attributes(title: "Full run", chapters: [
+      { "start" => 0.0, "title" => "Opening" }, { "start" => 1.5, "title" => "Finish" }
+    ])
+  end
+
+  it "lets the admin retry a failed batch without saving the game again" do
+    allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
+    allow(CdnService).to receive(:purge).and_raise(CdnService::PurgeRefused)
+    review(facts: { title: "New title" })
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    receipt = Rack::Utils.parse_query(URI(response.location).query).fetch("purge")
+    path = admin_game_purge_path(game.public_id, receipt)
+
+    expect { perform_enqueued_jobs(only: CatalogPublishPurgeJob) }.to raise_error(CdnService::PurgeRefused)
+    get path, headers: headers
+    expect(response.body).to eq("failed")
+    expect(response.headers["Cache-Control"]).to eq("no-store")
+
+    expect { post path, headers: headers }.to have_enqueued_job(CatalogPublishPurgeJob)
+    expect(response).to have_http_status(:see_other)
+    expect(game.reload.title).to eq("New title")
+  end
+end

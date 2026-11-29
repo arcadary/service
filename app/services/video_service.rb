@@ -1,5 +1,5 @@
 class VideoService
-  def self.create(upload_id:, sha1:, kind:, uploader:, title: nil, video_id: nil)
+  def self.create(upload_id:, sha1:, kind:, uploader:, title: nil, video_id: nil, position: nil)
     raise Video::InvalidInput unless Video::KINDS.include?(kind) && (video_id || title.present?)
 
     file = CatalogService.file(sha1: sha1)
@@ -16,6 +16,10 @@ class VideoService
         target.update!(file: file, upload: upload, title: title || target.title,
           storage_key: key(public_id: upload.public_id, name: "index.m3u8"), duration: media.fetch("duration").ceil,
           chapters: media.fetch("chapters").map { |chapter| chapter.slice("start", "title") })
+        if position && position != target.position
+          place(records: group.to_a, record: target, position: position)
+          target.reload
+        end
         target
       end
     end
@@ -23,12 +27,12 @@ class VideoService
     video
   end
 
-  def self.update(video_id:, title: nil, position: nil)
+  def self.update(video_id:, title: nil, position: nil, chapters: nil)
     video = find(video_id: video_id)
-    raise Video::InvalidInput if title.nil? && position.nil?
+    raise Video::InvalidInput if title.nil? && position.nil? && chapters.nil?
 
     Video.transaction do
-      video.update!(title: title) if title
+      video.update!({ title: title, chapters: chapters }.compact) if title || chapters
       place(records: video.game.videos.where(system: video.system, kind: video.kind).to_a, record: video, position: position) if position
     end
     video.reload
@@ -38,7 +42,7 @@ class VideoService
     video = find(video_id: video_id)
     Video.transaction do
       video.destroy!
-      arrange(records: video.game.videos.where(system: video.system, kind: video.kind).to_a)
+      MediaOrderingService.arrange(records: video.game.videos.where(system: video.system, kind: video.kind).to_a)
     end
     VideoFileCleanupJob.perform_later(video.upload.public_id)
     video
@@ -59,16 +63,9 @@ class VideoService
 
   def self.place(records:, record:, position:)
     others = records - [ record ]
-    raise Video::InvalidInput if position > others.size
+    raise Video::InvalidInput unless position.between?(0, others.size)
 
-    arrange(records: others.insert(position, record))
-  end
-
-  def self.arrange(records:)
-    offset = records.map(&:position).max.to_i + 1
-    moved = records.each_with_index.reject { |record, index| record.position == index }
-    moved.each { |record, index| record.update!(position: offset + index) }
-    moved.each { |record, index| record.update!(position: index) }
+    MediaOrderingService.arrange(records: others.insert(position, record))
   end
 
   def self.key(public_id:, name:)

@@ -1,0 +1,7 @@
+<div class="toast" role="status" data-controller="toast">
+  <div>
+    <p class="font-semibold"><%= @title %></p>
+    <%= content %>
+  </div>
+  <%= render ButtonComponent.new(variant: "ghost", small: true, data: { action: "toast#dismiss" }, aria: { label: "Dismiss" }) do %>×<% end %>
+</div>
