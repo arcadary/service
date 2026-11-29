@@ -43,7 +43,7 @@ class VideoService
     video = Video.includes(:release).find_by(public_id: video_id.to_s)
     raise Video::NotFound unless video
 
-    delete_files(public_id: video.public_id)
+    withdraw(public_id: video.public_id)
     video.destroy!
     video.release
   end
@@ -79,7 +79,7 @@ class VideoService
   def self.purge(public_id:)
     return if Video.exists?(public_id: public_id)
 
-    delete_files(public_id: public_id)
+    withdraw(public_id: public_id)
   end
 
   def self.discard(public_id:)
@@ -88,6 +88,12 @@ class VideoService
     VideoFileCleanupJob.perform_later(public_id)
   end
   private_class_method :discard
+
+  def self.withdraw(public_id:)
+    delete_files(public_id: public_id)
+    CdnService.purge_later(prefixes: [ StorageConfigurationService.media_url(key: key(public_id: public_id, name: "")).sub(%r{\A\w+://}, "") ])
+  end
+  private_class_method :withdraw
 
   def self.store(upload:, file:)
     path = UploadStorageService.path(upload: upload, name: file.name)

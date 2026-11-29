@@ -14,7 +14,7 @@ class VideoDecorator
   end
 
   def as_json(*)
-    { "kind" => @video.kind, "url" => "#{StorageConfigurationService.media_base_url}/#{VideoService.key(public_id: @video.public_id, name: VideoHlsService::PLAYLIST)}" }
+    { "kind" => @video.kind, "url" => StorageConfigurationService.media_url(key: VideoService.key(public_id: @video.public_id, name: VideoHlsService::PLAYLIST)) }
       .merge(@video.media.slice("duration", "chapters"))
   end
 

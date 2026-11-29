@@ -1,6 +1,9 @@
 require "swagger_helper"
+require_relative "../support/log_helpers"
 
 RSpec.describe "Release", type: :request do
+  include LogHelpers
+
   let(:game) { create(:game, public_id: "lookup-game") }
   let!(:release) { create(:release, game: game, sha1: "abcdef0123456789abcdef0123456789abcdef01", system: "c64") }
   let(:url) { "/v1/releases/#{release.sha1}.json" }
@@ -180,19 +183,13 @@ RSpec.describe "Release", type: :request do
   end
 
   it "logs nothing about a lookup" do
-    output = StringIO.new
-    capture = ActiveSupport::Logger.new(output)
-    capture.level = Logger::DEBUG
-    Rails.logger.broadcast_to(capture)
-    begin
+    log = captured_log do
       [ release.sha1, "0" * 40, "not-a-checksum" ].each do |sha1|
         get "/v1/lookup/#{sha1}.json", headers: { "REMOTE_ADDR" => "198.51.100.18" }
         get "/v1/releases/#{sha1}.json", headers: { "REMOTE_ADDR" => "198.51.100.18" }
         get "/v1/media/#{sha1}.json", headers: { "REMOTE_ADDR" => "198.51.100.18" }
       end
-      expect(output.string).to eq("")
-    ensure
-      Rails.logger.stop_broadcasting_to(capture)
     end
+    expect(log).to eq("")
   end
 end

@@ -25,6 +25,8 @@ Rails.application.configure do
     config.active_storage.service = :r2_media
   end
   config.x.media_base_url = "https://media.arcadary.org"
+  config.x.cdn_purge = true
+  config.after_initialize { CdnService.secrets } unless ENV["SECRET_KEY_BASE_DUMMY"]
 
   # Assume all access to the app is happening through a SSL-terminating reverse proxy.
   config.assume_ssl = true

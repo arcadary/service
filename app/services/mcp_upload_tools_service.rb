@@ -56,7 +56,7 @@ class McpUploadToolsService
     },
     "upload_video" => {
       description: "Link a confirmed video upload to the release as its video of the given kind (playthrough: a complete " \
-        "playthrough), replacing and deleting the previous one of that kind. The release's public JSON links it for anyone to " \
+        "playthrough), replacing the previous one of that kind, whose files are deleted and purged from the CDN. The release's public JSON links it for anyone to " \
         "watch. source_sha1 is the captured medium's SHA-1 and must belong to the release, unless verification attests how it " \
         "differs from a release medium.",
       input: { upload_id: UPLOAD_ID, release_id: McpToolService::RELEASE_ID, kind: { type: "string", enum: Video::KINDS },

@@ -1,7 +1,9 @@
 require "swagger_helper"
+require_relative "../support/log_helpers"
 require_relative "../support/screenshot_helpers"
 
 RSpec.describe "Uploads", type: :request do
+  include LogHelpers
   include ScreenshotHelpers
   include ActiveSupport::Testing::TimeHelpers
 
@@ -127,18 +129,13 @@ RSpec.describe "Uploads", type: :request do
 
   it "requires credentials before reading the body and keeps uploads out of the logs" do
     path = "/v1/uploads/#{upload_id}/files/screenshot.png"
-    output = StringIO.new
-    capture = ActiveSupport::Logger.new(output)
-    Rails.logger.broadcast_to(capture)
-    begin
+    log = captured_log do
       expect(UploadService).not_to receive(:receive)
       put path, params: png, headers: { "CONTENT_TYPE" => "image/png" }
       expect(response).to have_http_status(:unauthorized)
       expect(response.headers["Cache-Control"]).to eq("no-store")
-    ensure
-      Rails.logger.stop_broadcasting_to(capture)
     end
-    expect(output.string).not_to include(upload_id)
+    expect(log).not_to include(upload_id)
   end
 
   describe "a file in parts" do

@@ -15,7 +15,7 @@ class ScreenshotDecorator
 
   def as_json(*)
     @screenshot.slice(:kind, :width, :height, :licence).merge(
-      "url" => "#{StorageConfigurationService.media_base_url}/#{ScreenshotService.key(sha256: @screenshot.sha256)}"
+      "url" => StorageConfigurationService.media_url(key: ScreenshotService.key(sha256: @screenshot.sha256))
     )
   end
 

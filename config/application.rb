@@ -26,6 +26,7 @@ module ArcadaryService
 
     config.active_storage.draw_routes = false
     config.x.uploads_root = Rails.root.join("uploads")
+    config.x.cdn_purge = false
 
     # Configuration for the application, engines, and railties goes here.
     #
