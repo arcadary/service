@@ -13,6 +13,7 @@ class LightProfileService
       raise LightProfile::RevisionConflict unless number == light_profile.revisions.maximum(:number).to_i + 1
 
       media_files = bound_files(document: document)
+      within_release_limit!(media_files: media_files, document: document)
       light_profile.save!
       light_profile.revisions.create!(number: number, document: document, media_files: media_files, observed: observed, reviewer: reviewer)
     end
@@ -65,6 +66,16 @@ class LightProfileService
     media_files
   end
   private_class_method :bound_files
+
+  def self.within_release_limit!(media_files:, document:)
+    releases = media_files.flat_map(&:releases).uniq.select { |release| release.system == document.fetch("system") }
+    full = releases.any? do |release|
+      shown = current_for(release: release).map { |revision| revision.document.fetch("id") }
+      shown.exclude?(document.fetch("id")) && shown.size >= LightProfile::RELEASE_LIMIT
+    end
+    raise LightProfile::LimitReached if full
+  end
+  private_class_method :within_release_limit!
 
   def self.replay(revision:, document:, observed:, reviewer:)
     raise LightProfile::RevisionConflict unless revision.document == document && revision.observed == observed && revision.reviewer == reviewer

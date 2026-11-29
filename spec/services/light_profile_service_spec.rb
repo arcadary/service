@@ -46,6 +46,17 @@ RSpec.describe LightProfileService do
       expect { record(profile: zelda.merge("revision" => 2, "system" => "nes", "files" => [ nes.sha1 ])) }.to raise_error(LightProfile::TargetMismatch)
     end
 
+    it "shows at most four current profiles on a release, counting a new revision of one already shown as the same profile" do
+      %w[alttp-hearts alttp-magic alttp-rupees alttp-keys].each { |id| record(profile: zelda.merge("id" => id)) }
+      other = create(:release, system: "snes")
+
+      expect { record(profile: zelda.merge("id" => "alttp-bombs")) }.to raise_error(LightProfile::LimitReached)
+      expect { record(profile: zelda.merge("id" => "alttp-bombs", "files" => [ other.sha1, release.sha1 ])) }.to raise_error(LightProfile::LimitReached)
+      expect(record(profile: zelda.merge("id" => "alttp-keys", "revision" => 2))).to have_attributes(number: 2)
+      expect(record(profile: zelda.merge("id" => "alttp-bombs", "files" => [ other.sha1 ]))).to have_attributes(number: 1)
+      expect(described_class.current_for(release: release.reload).size).to eq(LightProfile::RELEASE_LIMIT)
+    end
+
     it "refuses an invalid document or text and writes nothing" do
       expect { record(profile: zelda.merge("script" => "flash()")) }.to raise_error(LightProfile::InvalidInput)
       expect { record(profile: zelda.merge("layers" => [ { "show" => "bar", "value" => "health", "max" => 160, "map" => { "7" => "#ff0000" } } ])) }
