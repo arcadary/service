@@ -207,4 +207,16 @@ RSpec.describe "Authenticated catalog MCP", type: :request do
     expect(profile.dig("prompts", "items").sole).to include("letter" => "A", "position" => "right")
     expect(JSON.parse(result.fetch("content").sole.fetch("text"))).to eq(result.fetch("structuredContent"))
   end
+
+  it "reads a game with its identity and releases" do
+    canonical = create(:game)
+    game = create(:game, retired_into_game: canonical, screenshot_licence: "CC BY 4.0")
+    identity = create(:game_identity, game: game)
+    release = create(:release, game: game)
+    data = mcp_tool(name: "get_game", id: game.public_id)
+    expect(data.fetch("identity")).to eq("state" => "retired", "retired_into_game_id" => canonical.public_id,
+      "canonical_game_id" => canonical.public_id, "screenshot_licence" => "CC BY 4.0", "catalog_curated" => false,
+      "importer_keys" => { "items" => [ identity.key ], "next_cursor" => nil })
+    expect(data.dig("releases", "items").sole).to include("id" => release.public_id)
+  end
 end
