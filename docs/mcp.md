@@ -50,21 +50,26 @@ returns `target_mismatch`. Removal guards return `last_file`,
 
 ## Uploads and media
 
-1. Call `request_upload` with `type` (`screenshot` or `video`) and
-   `uploader`. The returned upload ID expires after 24 hours.
+1. Call `request_upload` with `type` (`screenshot` or `video`). The service
+   records the Basic username as the uploader. The upload ID expires after
+   24 hours.
 2. PUT each file to `upload_url` plus its package-relative name. Use the
    same Basic credentials with Content-Type and Content-Digest. Follow the
    [resumable part protocol](../README.md#large-files-in-parts) for large files.
-3. Call `confirm_upload` with the upload ID and the same uploader. Poll
+3. Call `confirm_upload` with the upload ID using the same Basic username. Poll
    until `confirmed` or `rejected`, or read the upload URL's status with
    `GET /v1/uploads/{upload_id}.json`. Send missing parts if confirmation
    returns `upload_incomplete`. If checking returns to `open`, retry
    confirmation.
-4. Call `upload_screenshot` with the release ID, uploader, `kind`
-   (`title` or `gameplay`) and image `licence`. Call `upload_video`
-   with the exact recorded `sha1`, uploader, `kind: playthrough` and a
-   title. For a replacement, pass the existing `video_id`. The new media
+4. Using the same Basic username, call `upload_screenshot` with the upload ID,
+   release ID, `kind` (`title` or `gameplay`) and image `licence`. Call
+   `upload_video` with the upload ID, exact recorded `sha1`, `kind: playthrough`
+   and a title. For a replacement, pass the existing `video_id`. The new media
    appears on the game page as soon as the tool succeeds.
+
+Confirmation and attachment return `upload_conflict` if the login differs
+from the stored uploader. Stage the media again if a pending upload still has
+a manually entered uploader that differs from the login.
 
 List media by `game_id` with `list_screenshots` or `list_videos`. Use
 `update_screenshot` with `picture_id` to change kind, position or licence,
@@ -95,8 +100,7 @@ size limit.
 
 ### Upload local media
 
-Set `ARCADARY_CATALOG_UPLOADER` to the uploader's name and supply the Basic
-header through `ARCADARY_CATALOG_AUTHORIZATION`. Use `ARCADARY_CATALOG_BASE_URL`
+Supply the Basic header through `ARCADARY_CATALOG_AUTHORIZATION`. Use `ARCADARY_CATALOG_BASE_URL`
 to override the default origin `https://api.arcadary.org`, for example
 `http://localhost:3000` with local credentials.
 
@@ -117,5 +121,5 @@ start to the next start or the end of the recording.
 The helper creates a lease, sends each file with its part digests, checks the
 received offset after a transfer interruption, and polls for confirmation.
 It prints the upload ID on stdout and exits unsuccessfully if the service
-rejects it. To publish a confirmed upload, pass its ID and the same uploader
-name to `upload_screenshot` or `upload_video`.
+rejects it. To publish a confirmed upload, pass its ID to `upload_screenshot`
+or `upload_video` under the same Basic login.

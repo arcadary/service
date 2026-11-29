@@ -20,8 +20,7 @@ class PrivateServiceAuthentication
   private
     def authenticate(env)
       username, password = credentials(env["HTTP_AUTHORIZATION"])
-      PrivateServiceAuthenticationService.authenticate!(username: username, password: password)
-      env[ADMIN] = username
+      env[ADMIN] = PrivateServiceAuthenticationService.authenticate!(username: username, password: password)
       env["action_dispatch.show_detailed_exceptions"] = false
       status, headers, body = @app.call(env)
       [ status, headers.merge("cache-control" => "no-store"), body ]

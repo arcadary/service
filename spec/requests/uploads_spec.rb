@@ -244,15 +244,20 @@ RSpec.describe "Uploads", type: :request do
 
     it "tells the client the part size and refuses to confirm until every file is complete" do
       host! "localhost"
-      requested = mcp_tool(name: "request_upload", type: "screenshot", uploader: "Uploader")
+      expect {
+        expect(mcp_tool(name: "request_upload", type: "screenshot", uploader: "Forged uploader")).to eq("code" => "invalid_input")
+      }.not_to change(Upload, :count)
+      requested = mcp_tool(name: "request_upload", type: "screenshot")
       expect(requested.fetch("limits")).to include("part_bytes" => 32.megabytes)
       upload_id = requested.fetch("upload_id")
+      expect(requested.fetch("uploader")).to eq(admin_username)
+      expect(UploadService.find_by(upload_id: upload_id).uploader).to eq(admin_username)
       path = "/v1/uploads/#{upload_id}/files/title.png"
       [ 0..39, 40..(png.bytesize - 1) ].each_with_index do |range, index|
         put_upload_file(path, bytes: png[range], content_type: "image/png", headers: { "Content-Range" => "bytes #{range.begin}-#{range.end}/#{png.bytesize}" })
-        expect(mcp_tool(name: "confirm_upload", upload_id: upload_id, uploader: "Uploader")).to eq("code" => "upload_incomplete") if index.zero?
+        expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to eq("code" => "upload_incomplete") if index.zero?
       end
-      expect(mcp_tool(name: "confirm_upload", upload_id: upload_id, uploader: "Uploader").fetch("state")).to eq("checking")
+      expect(mcp_tool(name: "confirm_upload", upload_id: upload_id).fetch("state")).to eq("checking")
     end
   end
 end

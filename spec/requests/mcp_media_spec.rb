@@ -15,11 +15,11 @@ RSpec.describe "Catalog media over MCP", type: :request do
     release = create(:release)
     upload = confirmed_screenshot(bytes: png)
     title = mcp_tool(name: "upload_screenshot", upload_id: upload.public_id, release_id: release.id, kind: "title",
-      licence: "CC BY 4.0", uploader: "Uploader")
+      licence: "CC BY 4.0")
     other_release = create(:release, game: release.game)
     other = confirmed_screenshot(bytes: png(pixel: "\xff\0\0\xff".b))
     picture = mcp_tool(name: "upload_screenshot", upload_id: other.public_id, release_id: other_release.id, kind: "gameplay",
-      licence: "CC BY 4.0", uploader: "Uploader")
+      licence: "CC BY 4.0")
     game_id = release.game.public_id
     expect(mcp_tool(name: "edit_game", id: game_id, cover_picture_id: picture.fetch("id"))
       .dig("cover_picture", "url")).to eq(picture.fetch("url"))
@@ -27,6 +27,7 @@ RSpec.describe "Catalog media over MCP", type: :request do
     get "/v1/games/#{game_id}.json"
     expect(response.parsed_body.dig("cover_picture", "url")).to eq(title.fetch("url"))
     expect(response.parsed_body.fetch("pictures").sole.keys).not_to include("uploader", "release_id")
+    expect(response.body).not_to include(admin_username)
     expect(response.parsed_body.fetch("releases").size).to eq(2)
   end
 
@@ -36,7 +37,7 @@ RSpec.describe "Catalog media over MCP", type: :request do
     files = video_package_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
     first = confirmed_upload(kind: "video", files: files)
     second = confirmed_upload(kind: "video", files: files)
-    inputs = { kind: "playthrough", sha1: file.sha1, uploader: "Uploader" }
+    inputs = { kind: "playthrough", sha1: file.sha1 }
     video = mcp_tool(name: "upload_video", **inputs, upload_id: first.public_id, title: "First ending")
     expect(video).to include("title" => "First ending")
     replacement = mcp_tool(name: "upload_video", **inputs, upload_id: second.public_id, video_id: video.fetch("id"))
@@ -56,6 +57,17 @@ RSpec.describe "Catalog media over MCP", type: :request do
     expect_video_package_purged(second)
   end
 
+  it "refuses to confirm or attach an upload owned by a different login" do
+    release = create(:release)
+    upload = confirmed_screenshot(uploader: "other-admin")
+
+    expect(mcp_tool(name: "confirm_upload", upload_id: upload.public_id)).to eq("code" => "upload_conflict")
+    expect(mcp_tool(name: "upload_screenshot", upload_id: upload.public_id, release_id: release.id, kind: "title",
+      licence: "CC BY 4.0")).to eq("code" => "upload_conflict")
+    expect(upload.reload.state).to eq("confirmed")
+    expect(release.pictures).to be_empty
+  end
+
   {
     "missing" => [ "chapter-001.ogv" ],
     "extra" => %w[chapter-001.ogv chapter-002.ogv chapter-003.ogv],
@@ -63,14 +75,14 @@ RSpec.describe "Catalog media over MCP", type: :request do
   }.each do |problem, chapters|
     it "refuses to publish a previously confirmed package with #{problem} chapter files" do
       file = create(:catalog_file)
-      upload = UploadService.create(kind: "video", uploader: "Uploader")
+      upload = UploadService.create(kind: "video", uploader: admin_username)
       files = video_package_files.except("chapter-001.ogv", "chapter-002.ogv")
       chapters.each { |name| files[name] = "OggSsynthetic chapter" }
       files.each { |name, bytes| receive_file(upload: upload, name: name, bytes: bytes, content_type: hls_content_type(name)) }
       upload.update!(state: "confirmed")
 
       expect(mcp_tool(name: "upload_video", upload_id: upload.public_id, sha1: file.sha1,
-        kind: "playthrough", uploader: "Uploader", title: "Run")).to eq("code" => "upload_rejected")
+        kind: "playthrough", title: "Run")).to eq("code" => "upload_rejected")
       expect(upload.reload.state).to eq("confirmed")
       expect(file.release.game.videos).to be_empty
     end
@@ -99,7 +111,7 @@ RSpec.describe "Catalog media over MCP", type: :request do
     release = create(:release)
     title, other_title, gameplay = %w[title title gameplay].zip([ "\xff\0\0\xff", "\0\xff\0\xff", "\0\0\xff\xff" ]).map do |kind, pixel|
       upload = confirmed_screenshot(bytes: png(pixel: pixel.b))
-      mcp_tool(name: "upload_screenshot", upload_id: upload.public_id, release_id: release.id, kind: kind, licence: "CC BY 4.0", uploader: "Uploader")
+      mcp_tool(name: "upload_screenshot", upload_id: upload.public_id, release_id: release.id, kind: kind, licence: "CC BY 4.0")
     end
     input = { name: "update_screenshot", picture_id: title.fetch("id") }
     expect(mcp_tool(**input, kind: "gameplay", position: 2, licence: "CC BY-SA 4.0")).to eq("code" => "invalid_input")

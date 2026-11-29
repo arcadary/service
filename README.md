@@ -21,13 +21,17 @@ Development and tests use separate NES v1 SQLite files. Run `mise exec -- bin/ra
 
 Open `/admin` and enter the shared Basic credentials set by
 `VALIDATION_REVIEWER_USERNAME` and `VALIDATION_REVIEWER_PASSWORD`. For local
-development, set each to a disposable value before starting the server.
+development, set each to a disposable value before starting the server. The
+same Basic login authenticates catalog edits in the admin UI and MCP. The
+admin game editor asks for the individual reviewer's name when recording a
+first-hand play test.
 
 Create a game with a permanent slug and title. Add its NES release with a distinct
 catalog entry name. Register an equivalent file by the SHA-1 of the ROM without
 its 16-byte iNES header, and record why it belongs to the release. Review the
 game's proposed changes and publish them together. Use the Uploads page to
-attach checked screenshots and videos from MCP. The game editor shows a cache
+attach checked screenshots and videos from MCP under the login that started
+the upload. The game editor shows a cache
 purge failure and can retry the purge after publication.
 
 The [catalog MCP](docs/mcp.md#catalog) can create games and NES releases,
@@ -69,13 +73,15 @@ Regenerate it with `mise run openapi` when routes or responses change.
 
 ## Large files in parts
 
-Start an upload through MCP and use its `upload_url` with a package-relative
+Start an upload through MCP. The upload records your Basic username as its
+uploader. Use its `upload_url` with a package-relative
 file name appended. Send Basic credentials, the file's `Content-Type` and
 `Content-Digest: sha-256=:BASE64:` for the bytes in each request. Up to
 `limits.part_bytes` can go in one request. For a larger file, send sequential
 ranges with `Content-Range: bytes FIRST-LAST/TOTAL`. Offsets are zero-based
 and inclusive. Query `GET /v1/uploads/{upload_id}.json` for each file's
-`received` offset before resuming. Then confirm and publish through MCP.
+`received` offset before resuming. Confirm and publish through MCP under the
+same login.
 
 Use [`bin/media-upload`](docs/mcp.md#upload-local-media) to stage a native NES
 PNG or package a local playthrough recording as HLS VOD with one Ogg Theora
@@ -88,7 +94,8 @@ A checksum request reveals the file's checksum and caller's IP address to the
 service and CDN. Public reads are anonymous and caller-independent. The
 application silences homepage and public catalog requests and authenticated admin, upload
 and MCP requests. There are no player accounts, file names, device identifiers, or game
-file uploads. Basic credentials and provenance are private. The published media
+file uploads. Basic credentials and provenance are private. The upload
+username appears only in authenticated admin responses. The published media
 bucket is public.
 
 Route only public catalog reads into the CDN cache. Keep `/admin`, `/mcp` and

@@ -22,11 +22,12 @@ module ScreenshotHelpers
     png(pixel: "\0\xff\0\xff".b)
   end
 
-  def confirmed_screenshot(bytes: png)
-    confirmed_upload(kind: "screenshot", files: { "screenshot.png" => [ bytes, "image/png" ] })
+  def confirmed_screenshot(bytes: png, uploader: admin_username)
+    confirmed_upload(kind: "screenshot", files: { "screenshot.png" => [ bytes, "image/png" ] }, uploader: uploader)
   end
 
   def upload_screenshot(release:, kind: "gameplay", bytes: png)
-    ScreenshotService.create(upload_id: confirmed_screenshot(bytes: bytes).public_id, release_id: release.id, kind: kind, licence: "CC BY 4.0", uploader: "Uploader")
+    upload = confirmed_screenshot(bytes: bytes)
+    ScreenshotService.create(upload_id: upload.public_id, release_id: release.id, kind: kind, licence: "CC BY 4.0", uploader: upload.uploader)
   end
 end

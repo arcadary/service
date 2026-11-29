@@ -79,6 +79,17 @@ RSpec.describe "Admin uploads", type: :request do
     expect(response).to have_http_status(:conflict)
   end
 
+  it "refuses to attach a checked upload owned by a different login" do
+    release = create(:release)
+    upload = confirmed_screenshot(uploader: "other-admin")
+
+    post admin_attach_upload_path(upload.public_id),
+      params: { release_id: release.id, kind: "title", licence: "CC BY 4.0", uploader: upload.uploader }, headers: headers
+    expect(response).to have_http_status(:conflict)
+    expect(upload.reload.state).to eq("confirmed")
+    expect(release.pictures).to be_empty
+  end
+
   it "refuses to attach a confirmed video whose chapter file no longer has an Ogg header" do
     file = create(:catalog_file)
     files = video_package_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
