@@ -43,6 +43,44 @@ class ScreenshotService
     decode(upload: upload, system: "nes").fetch(:bytes)
   end
 
+  def self.update(picture_id:, kind: nil, position: nil, licence: nil)
+    raise Picture::InvalidInput unless kind || position || licence
+
+    Picture.transaction do
+      picture = Picture.includes(:upload).find_by(id: picture_id)
+      raise Picture::NotFound unless picture
+
+      picture.licence = licence if licence
+      kind ||= picture.kind
+      if position || kind != picture.kind
+        reorder(picture: picture, kind: kind, position: position)
+      else
+        picture.save!
+      end
+      picture.touch unless picture.saved_changes?
+      picture
+    end
+  end
+
+  def self.reorder(picture:, kind:, position:)
+    old_kind = picture.kind
+    kind_changed = kind != old_kind
+    records = picture_group(picture: picture, kind: kind).to_a - [ picture ]
+    position ||= records.size
+    raise Picture::InvalidInput unless position.between?(0, records.size)
+
+    picture.assign_attributes(kind: kind, position: (records.last&.position || -1) + 1) if kind_changed
+    picture.save!
+    MediaOrderingService.arrange(records: picture_group(picture: picture, kind: old_kind).to_a) if kind_changed
+    MediaOrderingService.arrange(records: records.insert(position, picture))
+  end
+  private_class_method :reorder
+
+  def self.picture_group(picture:, kind:)
+    picture.game.pictures.where(system: picture.system, kind: kind)
+  end
+  private_class_method :picture_group
+
   def self.remove(picture_id:, cleanup: true)
     picture = Picture.find_by(id: picture_id)
     raise Picture::NotFound unless picture

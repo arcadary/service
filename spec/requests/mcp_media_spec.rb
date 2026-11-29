@@ -47,4 +47,31 @@ RSpec.describe "Catalog media over MCP", type: :request do
     expect(response.parsed_body.fetch("videos").sole).to include("id" => video.fetch("id"), "url" => replacement.fetch("url"))
     expect(response.parsed_body.fetch("videos").sole.keys).not_to include("uploader", "sha1")
   end
+
+  it "updates and orders screenshots by kind, purging the game page" do
+    allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
+    release = create(:release)
+    title, other_title, gameplay = %w[title title gameplay].zip([ "\xff\0\0\xff", "\0\xff\0\xff", "\0\0\xff\xff" ]).map do |kind, pixel|
+      upload = confirmed_screenshot(bytes: png(pixel: pixel.b))
+      mcp_tool(name: "upload_screenshot", upload_id: upload.public_id, release_id: release.id, kind: kind, licence: "CC BY 4.0", uploader: "Uploader")
+    end
+    input = { name: "update_screenshot", picture_id: title.fetch("id"), editor: "Ben" }
+    expect(mcp_tool(**input, kind: "gameplay", position: 2, licence: "CC BY-SA 4.0")).to eq("code" => "invalid_input")
+    expect(Picture.find(title.fetch("id"))).to have_attributes(kind: "title", position: 0, licence: "CC BY 4.0")
+    expect {
+      expect(mcp_tool(**input, kind: "gameplay", position: 0, licence: "CC BY-SA 4.0"))
+        .to include("id" => title.fetch("id"), "kind" => "gameplay", "position" => 0, "licence" => "CC BY-SA 4.0")
+    }.to have_enqueued_job(CdnPurgeJob).with(files: [ CatalogService.game_url(public_id: release.game.public_id) ], prefixes: [])
+    expect(Picture.find(other_title.fetch("id")).position).to eq(0)
+    expect(Picture.find(gameplay.fetch("id")).position).to eq(1)
+    expect(mcp_tool(**input, position: 1)).to include("position" => 1)
+    expect(Picture.find(gameplay.fetch("id")).position).to eq(0)
+    mcp_tool(name: "remove_screenshot", picture_id: gameplay.fetch("id"), editor: "Ben")
+    expect(mcp_tool(**input, licence: "CC BY 4.0")).to include("position" => 1, "licence" => "CC BY 4.0")
+  end
+
+  it "requires an editor to update a screenshot" do
+    result = mcp_rpc(method: "tools/call", params: { name: "update_screenshot", arguments: { picture_id: 1, position: 0 } }).fetch("result")
+    expect(result).to include("isError" => true, "content" => [ include("text" => "Missing required arguments: editor") ])
+  end
 end

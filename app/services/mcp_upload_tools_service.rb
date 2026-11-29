@@ -10,7 +10,8 @@ class McpUploadToolsService
     Upload::Rejected => "upload_rejected", Picture::InvalidImage => "upload_rejected", Video::TargetMismatch => "target_mismatch",
     Upload::StorageDisabled => "uploads_disabled", Upload::StorageUnavailable => "storage_unavailable",
     Picture::StorageUnavailable => "storage_unavailable", Video::StorageUnavailable => "storage_unavailable",
-    Video::InvalidInput => "invalid_input", ActiveRecord::RecordInvalid => "invalid_input", ActiveRecord::RecordNotUnique => "conflict"
+    Video::InvalidInput => "invalid_input", Picture::InvalidInput => "invalid_input",
+    ActiveRecord::RecordInvalid => "invalid_input", ActiveRecord::RecordNotUnique => "conflict"
   }.freeze
   UPLOAD_ID = TEXT.merge(description: "ID returned by request_upload.").freeze
   FILE = SCHEMA.object(name: SCHEMA::TEXT, size: ID, received: ID, complete: { type: "boolean" },
@@ -51,6 +52,11 @@ class McpUploadToolsService
       description: "List a game's pictures and their IDs in display order. Supply system to filter the list.",
       input: { game_id: TEXT, system: TEXT }, optional: %w[system], output: SCHEMA.array(PICTURE), annotations: READ
     },
+    "update_screenshot" => {
+      description: "Change a screenshot's licence, kind or zero-based position within its game, system and kind. A new kind defaults to its last slot.",
+      input: { picture_id: ID, kind: { type: "string", enum: Picture::KINDS }, position: { type: "integer", minimum: 0 }, licence: TEXT,
+        editor: EDITOR }, optional: %w[kind position licence], output: PICTURE, annotations: EDIT.merge(idempotent_hint: true)
+    },
     "remove_screenshot" => {
       description: "Remove a picture and queue deletion and cache purging of its PNG. If it is the cover, the first title screenshot becomes the fallback.",
       input: { picture_id: ID, editor: EDITOR }, output: PICTURE, annotations: EDIT
@@ -82,6 +88,7 @@ class McpUploadToolsService
     when "upload_screenshot" then PictureDecorator.admin(ScreenshotService.create(**input))
     when "upload_video" then VideoDecorator.admin(VideoService.create(**input))
     when "list_screenshots" then media(**input, association: :pictures, includes: :upload).map { |picture| PictureDecorator.admin(picture) }
+    when "update_screenshot" then PictureDecorator.admin(ScreenshotService.update(**input))
     when "remove_screenshot" then PictureDecorator.admin(ScreenshotService.remove(**input))
     when "list_videos" then media(**input, association: :videos, includes: %i[file upload]).map { |video| VideoDecorator.admin(video) }
     when "update_video" then VideoDecorator.admin(VideoService.update(**input))

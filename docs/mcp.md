@@ -68,8 +68,11 @@ returns `target_mismatch`. Removal guards return `last_file`,
    appears on the game page as soon as the tool succeeds.
 
 List media by `game_id` with `list_screenshots` or `list_videos`. Use
-`update_video` to change the title or zero-based position within the game,
-system and kind. Use `remove_screenshot` or `remove_video` to withdraw
+`update_screenshot` with `picture_id` to change kind, position or licence,
+and `update_video` to change title or position. Positions are zero-based
+within the game, system and kind. A screenshot changing kind goes last in
+the new kind by default. An out-of-range screenshot position returns
+`invalid_input`. Use `remove_screenshot` or `remove_video` to withdraw
 media and queue storage deletion and CDN invalidation. These edits take
 `editor`. Recording file identity and uploader are only in admin responses.
 
