@@ -32,6 +32,7 @@ class CatalogImportService
   end
 
   def import
+    refuse_alternate_checksums
     refuse_set_imports
     assign_curated
     assign_fallback
@@ -50,6 +51,11 @@ class CatalogImportService
   private
     def resolve(game:)
       CatalogGameIdentityService.resolve(game: game, games: @games_by_id)
+    end
+
+    def refuse_alternate_checksums
+      known = MediaFileAlternate.where(sha1: @rows.map { |row| row[:sha1] }).pluck(:sha1)
+      raise IdentityConflict, "checksums #{known.join(', ')} are alternates of an existing media file" if known.any?
     end
 
     def refuse_set_imports

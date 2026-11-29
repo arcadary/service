@@ -26,6 +26,16 @@ RSpec.describe "Media", type: :request do
           expect(response.headers["Set-Cookie"]).to be_nil
         end
 
+        context "an alternate SHA-1 of the shared medium" do
+          let(:alternate) { create(:media_file_alternate, media_file: release.media_files.sole) }
+          let(:sha1) { alternate.sha1 }
+          run_test! do
+            releases = response.parsed_body.fetch("releases")
+            expect(releases.map { |body| body.dig("release", "sha1") }.uniq).to eq([ alternate.sha1 ])
+            expect(releases.map { |body| body.dig("release", "id") }).to eq([ release.public_id, shared.release.public_id ].sort)
+          end
+        end
+
         context "with connected videos on one release" do
           before do
             entry = create(:video, release: release, title: "First clip")

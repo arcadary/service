@@ -3,7 +3,7 @@ class McpCatalogToolsService
   DESCRIPTIONS = {
     "search_games" => "Find games by case-insensitive title or alias substring and optional system. Returns game summaries with stable id, title and authoring_revision.",
     "get_game" => "Inspect a stable game id: canonical title and paginated title_aliases, source_title, authored_fields, authoring_revision, and releases (id, game_id, system, region, revision, authoring_revision).",
-    "get_release" => "Inspect exactly one release by stable id or SHA-1. Returns canonical metadata, ordered media, source provenance, authored_fields, authoring_revision, effective startup and optional controller_profile with edition binding and text evidence. A shared SHA-1 raises ambiguous_release with paginated candidate summaries; select a candidate id.",
+    "get_release" => "Inspect exactly one release by stable id or SHA-1. Returns canonical metadata, ordered media, alternates (other SHA-1s known to be equivalent copies of a medium, with the medium's key, reason and who added them), source provenance, authored_fields, authoring_revision, effective startup and optional controller_profile with edition binding and text evidence. A shared SHA-1 raises ambiguous_release with paginated candidate summaries; select a candidate id.",
     "get_catalog_history" => "Read audit records newest first: id, operation, admin_name, created_at, reason and paginated record_changes with before/after authoring snapshots. Nested snapshot collections also have cursors.",
     "get_compatibility" => "Inspect one stable release_id's device compatibility: its current startup_revision, current (exactly what public release JSON shows as release.compatibility: per device class works, attention, does_not_work or unknown) and every recorded result newest first, including withdrawn, superseded and stale-configuration results, with reviewer and recorded_at."
   }.freeze
@@ -126,7 +126,11 @@ class McpCatalogToolsService
             format: { type: [ "string", "null" ] }, crc32: { type: [ "string", "null" ] }, md5: { type: [ "string", "null" ] }
           }))
         }),
-        source: McpToolService.object_schema(properties: %w[source_title source_system source_region source_revision].index_with { { type: [ "string", "null" ] } })))
+        source: McpToolService.object_schema(properties: %w[source_title source_system source_region source_revision].index_with { { type: [ "string", "null" ] } }),
+        alternates: page_schema(items: McpToolService.object_schema(properties: {
+          medium: { type: "string" }, sha1: { type: "string" }, size: { type: [ "integer", "null" ] }, format: { type: [ "string", "null" ] },
+          reason: { type: "string" }, added_by: { type: "string" }, added_at: { type: "string" }
+        }))))
     when "get_catalog_history"
       page_schema(items: McpToolService.object_schema(properties: {
         id: { type: "integer" }, operation: { type: "string" }, admin_name: { type: "string" },

@@ -23,10 +23,11 @@ paths:
   "/v1/lookup/{sha1}.json":
     get:
       summary: Find what a game file is, by its SHA-1
-      description: Anonymous lookup. A checksum in one release answers 301 to /v1/releases/{sha1}.json;
-        a file shared by several releases redirects to /v1/media/{sha1}.json. Redirects
-        are public for a day. The service never infers a set from one checksum or
-        from file names. Unknown and malformed checksums are never stored.
+      description: Anonymous lookup. A checksum in one release, or an alternate SHA-1
+        of its medium, answers 301 to /v1/releases/{sha1}.json; a file shared by several
+        releases redirects to /v1/media/{sha1}.json. Redirects are public for a day.
+        The service never infers a set from one checksum or from file names. Unknown
+        and malformed checksums are never stored.
       parameters:
       - name: sha1
         in: path
@@ -322,20 +323,21 @@ paths:
     get:
       summary: A release and its game, by the SHA-1 of its game file
       description: 'The target of an unambiguous lookup redirect. Hex is case-insensitive;
-        release.sha1 is the asked file and release.id identifies the whole release.
-        Media are in position order. Startup applies defaults and includes a SHA-256
-        revision over effective startup and ordered checksums. C64 slots are 8 and
-        9; other systems have no drives. release.compatibility gives works, attention
-        (with a reason), does_not_work or unknown for steam_machine and steam_deck
-        separately: the newest recorded result under the current startup revision,
-        with its core, core version, evidence and the input devices besides the controller
-        it needs (requires_input), or unknown. release.lights holds the current revision
-        of every light profile that binds one of the release''s files, ordered by
-        profile id, empty when none: declarative light strip data the launcher interprets.
-        The service never infers a set from one checksum or from file names. Successes
-        are public for 300 seconds with ETag and Last-Modified validators; corrections
-        refresh both, while cached responses may remain until their existing TTL expires.
-        Current conditional requests return 304. Errors are never stored.'
+        release.sha1 is the asked file (the medium''s SHA-1 or one of its alternate_sha1s)
+        and release.id identifies the whole release. Media are in position order.
+        Startup applies defaults and includes a SHA-256 revision over effective startup
+        and ordered checksums. C64 slots are 8 and 9; other systems have no drives.
+        release.compatibility gives works, attention (with a reason), does_not_work
+        or unknown for steam_machine and steam_deck separately: the newest recorded
+        result under the current startup revision, with its core, core version, evidence
+        and the input devices besides the controller it needs (requires_input), or
+        unknown. release.lights holds the current revision of every light profile
+        that binds one of the release''s files, ordered by profile id, empty when
+        none: declarative light strip data the launcher interprets. The service never
+        infers a set from one checksum or from file names. Successes are public for
+        300 seconds with ETag and Last-Modified validators; corrections refresh both,
+        while cached responses may remain until their existing TTL expires. Current
+        conditional requests return 304. Errors are never stored.'
       parameters:
       - name: sha1
         in: path
@@ -1301,6 +1303,15 @@ components:
                 type: string
                 pattern: "^[a-z0-9]+$"
                 nullable: true
+              alternate_sha1s:
+                type: array
+                minItems: 1
+                items:
+                  type: string
+                  pattern: "^[0-9a-f]{40}$"
+                description: Other SHA-1s known to be equivalent copies of this medium,
+                  in order; omitted when there are none. A lookup by one of them answers
+                  with this release, and release.sha1 is then that SHA-1.
         startup:
           type: object
           required:

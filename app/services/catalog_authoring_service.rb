@@ -9,7 +9,7 @@ class CatalogAuthoringService
   RELEASE_FIELDS = %w[system region revision startup controller_profile].freeze
   MEDIA_FIELDS = %w[sha1 size format crc32 md5].freeze
   MEDIUM_FIELDS = (MEDIA_FIELDS + %w[key position label role]).freeze
-  OPERATIONS = (%w[create_game create_media create_release correct_game correct_release] + CatalogRelationshipService::OPERATIONS).freeze
+  OPERATIONS = (%w[create_game create_media create_release correct_game correct_release add_alternate_sha1 remove_alternate_sha1] + CatalogRelationshipService::OPERATIONS).freeze
 
   def self.call(operation:, attributes:, expected_revisions:, reason:, idempotency_key:, preview: nil)
     new(operation: operation, attributes: attributes, expected_revisions: expected_revisions, reason: reason, idempotency_key: idempotency_key, preview: preview).call
@@ -86,10 +86,14 @@ class CatalogAuthoringService
         save_authored(record: MediaFile.new(@attributes), fields: @attributes.keys)
       when "create_release"
         create_release
+      when "add_alternate_sha1"
+        add_alternate_sha1
+      when "remove_alternate_sha1"
+        remove_alternate_sha1
       when "correct_game"
         correct(record: CatalogGameIdentityService.resolve(game: Game.find_by!(public_id: @attributes.fetch("id"))), fields: GAME_FIELDS)
       when "correct_release"
-        correct(record: Release.includes(release_media: :media_file).find_by!(public_id: @attributes.fetch("id")), fields: RELEASE_FIELDS)
+        correct(record: Release.includes(release_media: { media_file: :alternates }).find_by!(public_id: @attributes.fetch("id")), fields: RELEASE_FIELDS)
       end
     end
 
@@ -121,6 +125,7 @@ class CatalogAuthoringService
         allow!(attributes: attributes, fields: MEDIUM_FIELDS)
         file = MediaFile.new(attributes.slice(*MEDIA_FIELDS))
         raise Conflict, "existing media attachment belongs to relationship authoring" if MediaFile.exists?(sha1: file.sha1)
+        raise Conflict, "identity already exists" if MediaFileAlternate.exists?(sha1: file.sha1)
 
         file.authoring_revision = 1
         file.authored_fields = attributes.keys & MEDIA_FIELDS
@@ -129,6 +134,30 @@ class CatalogAuthoringService
       save_authored(record: release, fields: @attributes.keys & RELEASE_FIELDS)
       release.release_media.each { |medium| @affected << medium.media_file }
       existing.each { |record| save_authored(record: record, fields: []) }
+    end
+
+    def add_alternate_sha1
+      allow!(attributes: @attributes, fields: %w[release_id medium sha1 size format])
+      no_extra_revisions!(references: [])
+      release = alternate_release!
+      medium = release.release_media.find { |candidate| candidate.key == @attributes["medium"] } || raise(ActiveRecord::RecordNotFound, "unknown medium")
+      @before[reference(state: CatalogAuthoringReadService.record(release))] = CatalogAuthoringReadService.record(release)
+      medium.media_file.alternates.create!(@attributes.slice("sha1", "size", "format").merge("reason" => @reason, "added_by" => ENV["CATALOG_ADMIN_NAME"].to_s.strip))
+      save_authored(record: release, fields: [])
+    end
+
+    def remove_alternate_sha1
+      allow!(attributes: @attributes, fields: %w[release_id sha1])
+      no_extra_revisions!(references: [])
+      release = alternate_release!
+      alternate = release.release_media.flat_map { |medium| medium.media_file.alternates }.find { |candidate| candidate.sha1 == @attributes["sha1"] } || raise(ActiveRecord::RecordNotFound, "unknown alternate")
+      @before[reference(state: CatalogAuthoringReadService.record(release))] = CatalogAuthoringReadService.record(release)
+      alternate.destroy!
+      save_authored(record: release, fields: [])
+    end
+
+    def alternate_release!
+      Release.includes(release_media: { media_file: :alternates }).find_by!(public_id: @attributes["release_id"])
     end
 
     def correct(record:, fields:)
@@ -143,7 +172,7 @@ class CatalogAuthoringService
     end
 
     def prepare_existing!(game:)
-      records = [ *CatalogGameIdentityService.identities(game: game), *game.releases.includes(release_media: :media_file).order(:public_id) ]
+      records = [ *CatalogGameIdentityService.identities(game: game), *game.releases.includes(release_media: { media_file: :alternates }).order(:public_id) ]
       @expected = records.to_h { |record| [ reference(state: CatalogAuthoringReadService.record(record)), record.authoring_revision ] } if @expected == :current
       records.each { |record| expect_current!(record: record) }
       no_extra_revisions!(references: records.map { |record| reference(state: CatalogAuthoringReadService.record(record)) })

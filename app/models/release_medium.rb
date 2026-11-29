@@ -2,6 +2,11 @@ class ReleaseMedium < ApplicationRecord
   belongs_to :release, touch: true, inverse_of: :release_media
   belongs_to :media_file, autosave: true
 
+  scope :with_sha1, lambda { |sha1|
+    where(media_file_id: MediaFile.where(sha1: sha1).select(:id))
+      .or(where(media_file_id: MediaFileAlternate.where(sha1: sha1).select(:media_file_id)))
+  }
+
   validates :key, format: { with: /\A[a-z0-9-]{1,32}\z/ }
   validates :position, numericality: { only_integer: true, greater_than: 0 }
   validates :label, length: { maximum: 80 }, allow_nil: true

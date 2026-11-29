@@ -25,9 +25,9 @@ RSpec.describe "Imported catalog lookups", type: :request do
       get "/v1/lookup/#{checksum(90)}.json", headers: { "User-Agent" => "Arcadary/1.0" }
     end
     expect(queries.size).to eq(1)
-    expect(queries.sole).to include('"release_media" INNER JOIN "media_files"')
-    plan = Release.connection.execute("EXPLAIN QUERY PLAN SELECT DISTINCT release_id FROM release_media JOIN media_files ON media_files.id = release_media.media_file_id WHERE media_files.sha1 = '#{checksum(90)}' LIMIT 2")
-    expect(plan.map { |row| row.fetch("detail") }.join(" ")).to include("index_media_files_on_sha1", "index_release_media_on_media_file_id")
+    expect(queries.sole).to include('"media_files"."sha1"', '"media_file_alternates"."sha1"')
+    plan = Release.connection.execute("EXPLAIN QUERY PLAN #{ReleaseMedium.with_sha1(checksum(90)).distinct.limit(2).select(:release_id).to_sql}")
+    expect(plan.map { |row| row.fetch("detail") }.join(" ")).to include("index_media_files_on_sha1", "index_media_file_alternates_on_sha1", "index_release_media_on_media_file_id")
     expect(response).to have_http_status(:moved_permanently)
     expect(response.headers["Cache-Control"]).to eq("max-age=86400, public")
     follow_redirect!

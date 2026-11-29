@@ -12,4 +12,13 @@ RSpec.describe ReleaseDecorator do
       startup: { "schema" => 1, "boot" => "main", "drives" => {}, "revision" => "94913af33af735c08211b2d614136735f0f855ec9173709238d451b97cbfed95" }
     )
   end
+
+  it "lists the alternate SHA-1s of a medium in order, and nothing when it has none" do
+    release = create(:release, sha1: "abcdef0123456789abcdef0123456789abcdef01", system: "c64")
+    file = release.media_files.sole
+    create(:media_file_alternate, media_file: file, sha1: "f" * 40)
+    create(:media_file_alternate, media_file: file, sha1: "e" * 40)
+
+    expect(described_class.decorate(ReleaseService.find_by(sha1: release.sha1)).as_json.fetch(:media).sole).to include("alternate_sha1s" => [ "e" * 40, "f" * 40 ])
+  end
 end

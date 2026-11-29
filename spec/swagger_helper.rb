@@ -131,7 +131,9 @@ RSpec.configure do |config|
                     key: { type: :string, pattern: "^[a-z0-9-]{1,32}$" }, position: { type: :integer, minimum: 1 },
                     label: { type: :string, nullable: true, maxLength: 80 }, role: { type: :string, enum: %w[game save] },
                     sha1: { type: :string, pattern: "^[0-9a-f]{40}$" }, size: { type: :integer, minimum: 0, nullable: true },
-                    format: { type: :string, pattern: "^[a-z0-9]+$", nullable: true }
+                    format: { type: :string, pattern: "^[a-z0-9]+$", nullable: true },
+                    alternate_sha1s: { type: :array, minItems: 1, items: { type: :string, pattern: "^[0-9a-f]{40}$" },
+                      description: "Other SHA-1s known to be equivalent copies of this medium, in order; omitted when there are none. A lookup by one of them answers with this release, and release.sha1 is then that SHA-1." }
                   }
                 }
               },

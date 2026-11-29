@@ -8,7 +8,7 @@ class CatalogAuthoringReadService
   end
 
   def self.release(id:)
-    record(Release.includes(release_media: :media_file).find_by!(public_id: id))
+    record(Release.includes(release_media: { media_file: :alternates }).find_by!(public_id: id))
   end
 
   def self.media(sha1:)
@@ -17,7 +17,7 @@ class CatalogAuthoringReadService
 
   def self.scope(game_id:)
     game = CatalogGameIdentityService.resolve(game: Game.find_by!(public_id: game_id))
-    [ *CatalogGameIdentityService.identities(game: game), *game.releases.includes(release_media: :media_file).order(:public_id) ].map { |record| self.record(record) }
+    [ *CatalogGameIdentityService.identities(game: game), *game.releases.includes(release_media: { media_file: :alternates }).order(:public_id) ].map { |record| self.record(record) }
   end
 
   def self.search(query:, limit: 25)
@@ -52,6 +52,7 @@ class CatalogAuthoringReadService
     end
     state = { "type" => type, "id" => id, "authoring_revision" => record.authoring_revision,
       "canonical" => canonical, "authored_fields" => record.authored_fields, "source" => source }
+    state["alternates"] = alternates(release: record) if record.is_a?(Release)
     if record.is_a?(Game)
       state["identity"] = { "state" => record.retired_into_game_id ? "retired" : "active",
         "retired_into_game_id" => record.retired_into_game_id && games.fetch(record.retired_into_game_id) { record.retired_into_game }.public_id,
@@ -61,6 +62,15 @@ class CatalogAuthoringReadService
     end
     state.as_json
   end
+
+  def self.alternates(release:)
+    release.release_media.reject(&:marked_for_destruction?).sort_by(&:position).flat_map do |medium|
+      medium.media_file.alternates.map do |alternate|
+        { "medium" => medium.key }.merge(alternate.slice(:sha1, :size, :format, :reason, :added_by)).merge("added_at" => alternate.created_at.utc.iso8601)
+      end
+    end
+  end
+  private_class_method :alternates
 
   def self.bounded_limit!(limit:, maximum:)
     raise ArgumentError, "limit must be between 1 and #{maximum}" unless limit.is_a?(Integer) && limit.between?(1, maximum)

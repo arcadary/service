@@ -160,4 +160,14 @@ RSpec.describe CatalogImportService do
     import_entries(entries: [ { title: "Tobu Tobu Girl (World)", sha1: described_class::SEEDS.key("tobu-tobu-girl") } ], system: "gb")
     expect(Game.order(:public_id).pluck(:public_id)).to eq([ "tobu-tobu-girl", "ucity" ])
   end
+
+  it "refuses a source checksum that is an alternate of an existing media file, writing nothing" do
+    import_entries(entries: [ { title: "Synthetic (USA)", sha1: checksum(1) } ], system: "snes")
+    create(:media_file_alternate, media_file: MediaFile.sole, sha1: checksum(2))
+    before = snapshot
+
+    expect { import_entries(entries: [ { title: "Synthetic (USA)", sha1: checksum(1) }, { title: "Other (USA)", sha1: checksum(2) } ], system: "snes") }
+      .to raise_error(CatalogImportService::IdentityConflict, /alternates/)
+    expect(snapshot).to eq(before)
+  end
 end

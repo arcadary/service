@@ -74,7 +74,7 @@ class McpCatalogReadService
       else
         raise InvalidInput unless sha1.is_a?(String) && ReleaseService::SHA1.match?(sha1)
 
-        matches = Release.where(id: ReleaseMedium.joins(:media_file).where(media_files: { sha1: sha1.downcase }).select(:release_id))
+        matches = Release.where(id: ReleaseMedium.with_sha1(sha1.downcase).select(:release_id))
         raise NotFound unless matches.exists?
         raise AmbiguousRelease.new(candidates: candidates(matches: matches)) if matches.limit(2).count > 1
 
@@ -158,7 +158,7 @@ class McpCatalogReadService
       when "variants" then variants(game: Game.find_by!(public_id: position.fetch("owner")), after: position.fetch("after"))
       when "candidates"
         sha1 = @arguments.fetch("sha1").downcase
-        matches = Release.where(id: ReleaseMedium.joins(:media_file).where(media_files: { sha1: sha1 }).select(:release_id))
+        matches = Release.where(id: ReleaseMedium.with_sha1(sha1).select(:release_id))
         raise AmbiguousRelease.new(candidates: candidates(matches: matches, after: position.fetch("after")))
       when "nested" then continue_nested(position: position)
       else raise InvalidInput
@@ -181,7 +181,7 @@ class McpCatalogReadService
     end
 
     def release_record(id:)
-      Release.includes(:game, release_media: :media_file).find_by!(public_id: id)
+      Release.includes(:game, release_media: { media_file: :alternates }).find_by!(public_id: id)
     end
 
     def identifier!(key)

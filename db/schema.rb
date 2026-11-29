@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -127,6 +127,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_000000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["public_id"], name: "index_light_profiles_on_public_id", unique: true
+  end
+
+  create_table "media_file_alternates", force: :cascade do |t|
+    t.integer "media_file_id", null: false
+    t.string "sha1", null: false
+    t.integer "size"
+    t.string "format"
+    t.text "reason", null: false
+    t.string "added_by", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_file_id"], name: "index_media_file_alternates_on_media_file_id"
+    t.index ["sha1"], name: "index_media_file_alternates_on_sha1", unique: true
   end
 
   create_table "media_files", force: :cascade do |t|
@@ -276,6 +289,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_000000) do
   add_foreign_key "light_profile_revision_files", "light_profile_revisions"
   add_foreign_key "light_profile_revision_files", "media_files"
   add_foreign_key "light_profile_revisions", "light_profiles"
+  add_foreign_key "media_file_alternates", "media_files"
   add_foreign_key "release_media", "media_files"
   add_foreign_key "release_media", "releases"
   add_foreign_key "releases", "games"

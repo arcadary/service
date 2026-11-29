@@ -20,7 +20,7 @@ RSpec.describe "Release", type: :request do
   path "/v1/releases/{sha1}.json" do
     get "A release and its game, by the SHA-1 of its game file" do
       produces "application/json"
-      description "The target of an unambiguous lookup redirect. Hex is case-insensitive; release.sha1 is the asked file and release.id identifies the whole release. Media are in position order. Startup applies defaults and includes a SHA-256 revision over effective startup and ordered checksums. C64 slots are 8 and 9; other systems have no drives. release.compatibility gives works, attention (with a reason), does_not_work or unknown for steam_machine and steam_deck separately: the newest recorded result under the current startup revision, with its core, core version, evidence and the input devices besides the controller it needs (requires_input), or unknown. release.lights holds the current revision of every light profile that binds one of the release's files, ordered by profile id, empty when none: declarative light strip data the launcher interprets. The service never infers a set from one checksum or from file names. Successes are public for 300 seconds with ETag and Last-Modified validators; corrections refresh both, while cached responses may remain until their existing TTL expires. Current conditional requests return 304. Errors are never stored."
+      description "The target of an unambiguous lookup redirect. Hex is case-insensitive; release.sha1 is the asked file (the medium's SHA-1 or one of its alternate_sha1s) and release.id identifies the whole release. Media are in position order. Startup applies defaults and includes a SHA-256 revision over effective startup and ordered checksums. C64 slots are 8 and 9; other systems have no drives. release.compatibility gives works, attention (with a reason), does_not_work or unknown for steam_machine and steam_deck separately: the newest recorded result under the current startup revision, with its core, core version, evidence and the input devices besides the controller it needs (requires_input), or unknown. release.lights holds the current revision of every light profile that binds one of the release's files, ordered by profile id, empty when none: declarative light strip data the launcher interprets. The service never infers a set from one checksum or from file names. Successes are public for 300 seconds with ETag and Last-Modified validators; corrections refresh both, while cached responses may remain until their existing TTL expires. Current conditional requests return 304. Errors are never stored."
       parameter name: :sha1, in: :path, required: true,
         schema: { type: :string, pattern: "^[0-9a-fA-F]{40}$", minLength: 40, maxLength: 40 }
 
@@ -152,6 +152,35 @@ RSpec.describe "Release", type: :request do
       [ "main", 1, nil, "game" ], [ "disk-2", 2, "Side B", "game" ], [ "save", 3, "Save disk", "save" ]
     ])
     expect(bodies.first.fetch("startup")).to include("boot" => "disk-2", "drives" => { "8" => "disk-2", "9" => "main" })
+  end
+
+  it "answers an alternate SHA-1 as the same release, naming the asked file and listing the alternates on their medium" do
+    alternate = create(:media_file_alternate, media_file: release.media_files.sole)
+    get "/v1/releases/#{alternate.sha1.upcase}.json", headers: { "User-Agent" => "Arcadary/1.0" }
+    expect(response).to have_http_status(:ok)
+    expect(response.headers["Cache-Control"]).to eq("max-age=300, public")
+    body = response.parsed_body
+    expect(body.fetch("release")).to include("id" => release.public_id, "sha1" => alternate.sha1)
+    expect(body.fetch("media").sole).to include("sha1" => release.sha1, "alternate_sha1s" => [ alternate.sha1 ])
+    etag = response.headers.fetch("ETag")
+    get "/v1/releases/#{alternate.sha1}.json", headers: { "If-None-Match" => etag }
+    expect(response).to have_http_status(:not_modified)
+    get url
+    expect(response.headers.fetch("ETag")).not_to eq(etag)
+    expect(response.parsed_body.dig("media", 0, "alternate_sha1s")).to eq([ alternate.sha1 ])
+  end
+
+  it "invalidates the primary SHA-1's validator when an alternate is added or removed" do
+    get url
+    etag = response.headers.fetch("ETag")
+    alternate = create(:media_file_alternate, media_file: release.media_files.sole)
+    get url, headers: { "If-None-Match" => etag }
+    expect(response).to have_http_status(:ok)
+    changed = response.headers.fetch("ETag")
+    alternate.destroy!
+    get url, headers: { "If-None-Match" => changed }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("media").sole).not_to have_key("alternate_sha1s")
   end
 
   it "invalidates validators for media, startup and decorator changes, and distinguishes asked disks" do

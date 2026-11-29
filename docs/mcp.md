@@ -132,6 +132,12 @@ Each medium's `label` is at most 80 characters.
 
 `register_release` takes a `reason`, an `idempotency_key`, `game_id` or `new_game` `{id, title}`, the `system`, optional `region` and `revision`, and `media` (`sha1` with optional `size`, `crc32`, `md5`, `format`, `label`, `key`, `role`). It returns the new release as `get_release` does. It runs `create_game` when it names a `new_game`, then `create_release`, in one transaction, so a failure leaves neither. It takes the game's existing records at their current revisions and raises them, as any release creation does. Retrying with the same `idempotency_key` and arguments returns the same release. Errors are `invalid_input` (including an unknown `game_id`), `conflict` (an existing checksum or game id, or a reused `idempotency_key` with different arguments) and `admin_unavailable` (`CATALOG_ADMIN_NAME` is not configured).
 
+## Alternate SHA-1s
+
+`add_alternate_sha1` takes a `reason` (why the copies are equivalent; stored with the alternate and the audit entry), an `idempotency_key`, the `release_id`, the `medium` key as `get_release` shows it, the `sha1` and optional `size` and `format`. `remove_alternate_sha1` takes a `reason`, an `idempotency_key`, the `release_id` and the `sha1`. Both return the release as `get_release` does, whose `alternates` page lists each alternate with its `medium`, `sha1`, `size`, `format`, `reason`, `added_by` and `added_at`. Each is one audited catalog operation: it raises the release's authoring revision and writes the release's before and after states to the history. Retrying with the same `idempotency_key` and arguments returns the same release.
+
+The alternate belongs to the medium's file, so every release sharing that file accepts it. Errors are `invalid_input`, `not_found` (unknown release, medium, or an alternate the release does not have), `conflict` (the SHA-1 is already a media file or an alternate, or a reused `idempotency_key` with different arguments) and `admin_unavailable`. `register_release` refuses a SHA-1 that is an alternate with `conflict`, and `get_release` by `sha1` finds a release by its alternates too.
+
 ## Light profiles
 
 Three tools record, read and withdraw [light profiles](../README.md#light-profiles): declarative documents that tell the launcher what to show on the light strip while one of the exact files they list runs.
