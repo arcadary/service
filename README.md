@@ -30,6 +30,11 @@ game's proposed changes and publish them together. Use the Uploads page to
 attach checked screenshots and videos from MCP. The game editor shows a cache
 purge failure and can retry the purge after publication.
 
+The [catalog MCP](docs/mcp.md#catalog) can create games and NES releases,
+edit release metadata, and add, move or remove checksums. It can also remove
+an unused release. See the [manual curation workflow](docs/mcp.md#curate-one-nes-release-at-a-time)
+for the DAT fields to confirm before creating a release.
+
 Code is MIT. Catalog metadata is CC BY-SA 4.0. Recorded screenshot licences
 apply per image. The catalog licence grants no video rights. See
 [LICENSE](LICENSE) and [LICENSE-DATA](LICENSE-DATA).

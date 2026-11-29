@@ -1,5 +1,6 @@
 class Release < ApplicationRecord
   class NotFound < StandardError; end
+  class InUse < StandardError; end
 
   VERIFICATION_LAYERS = { emulator: "emulator", steam_machine: "machine", steam_deck: "deck" }.freeze
   VERIFICATION_STATUSES = %w[works attention does_not_work unknown].freeze

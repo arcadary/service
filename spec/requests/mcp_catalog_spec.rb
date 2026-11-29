@@ -1,0 +1,145 @@
+require "rails_helper"
+require_relative "../support/mcp_helpers"
+
+RSpec.describe "Catalog curation over MCP", type: :request do
+  include McpHelpers
+
+  before do
+    host! "localhost"
+    stub_admin_credentials
+    allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
+  end
+
+  def purge_game(game_id)
+    have_enqueued_job(CdnPurgeJob).with(files: [ CatalogService.game_url(public_id: game_id) ], prefixes: [])
+  end
+
+  def purge_file(sha1)
+    have_enqueued_job(CdnPurgeJob).with(files: [ CatalogService.file_url(sha1: sha1) ], prefixes: [])
+  end
+
+  it "creates a game with a generated or explicit stable ID and purges the new page" do
+    expect {
+      expect(mcp_tool(name: "create_game", title: "Orbit Quest!", players: 2, editor: "Ben"))
+        .to include("id" => "orbit-quest", "players" => 2, "releases" => [])
+    }.to purge_game("orbit-quest")
+    expect(mcp_tool(name: "create_game", title: "Orbit Quest!", public_id: "orbit-quest-nes", editor: "Ben"))
+      .to include("id" => "orbit-quest-nes")
+  end
+
+  it "refuses a generated or explicit ID already in use and an invalid explicit ID" do
+    create(:game, public_id: "orbit-quest")
+    [ {}, { public_id: "orbit-quest" }, { public_id: "Orbit Quest" } ].each do |id|
+      expect(mcp_tool(name: "create_game", title: "Orbit Quest", editor: "Ben", **id)).to eq("code" => "invalid_input")
+    end
+  end
+
+  it "creates a release and initial checksum together, purging both public URLs" do
+    game = create(:game)
+    sha1 = "a" * 40
+    expect {
+      result = mcp_tool(name: "create_release", game_id: game.public_id, system: "nes", dat_name: "Orbit Quest (USA)",
+        region: "USA", revision: "Rev 1", sha1: sha1, status: "verified", editor: "Ben")
+      expect(result).to include("id" => be_a(Integer), "game_id" => game.public_id, "dat_name" => "Orbit Quest (USA)", "revision" => "Rev 1")
+      expect(result.fetch("files").sole).to include("sha1" => sha1, "status" => "verified")
+    }.to purge_game(game.public_id).and purge_file(sha1)
+  end
+
+  it "refuses duplicate DAT entries or checksums and rolls back the release on a file failure" do
+    existing = create(:catalog_file)
+    game = create(:game)
+    inputs = { game_id: game.public_id, system: "nes", dat_name: "Orbit Quest (USA)", status: "unverified", editor: "Ben" }
+    expect {
+      expect(mcp_tool(name: "create_release", **inputs, sha1: existing.sha1)).to eq("code" => "invalid_input")
+      expect(mcp_tool(name: "create_release", **inputs.merge(dat_name: existing.release.dat_name), sha1: "a" * 40)).to eq("code" => "invalid_input")
+    }.not_to change(Release, :count)
+  end
+
+  it "edits release identity metadata and refreshes the game and checksum lookup" do
+    file = create(:catalog_file)
+    release = file.release
+    expect {
+      expect(mcp_tool(name: "edit_release", id: release.id, dat_name: "Orbit Quest (Japan)", region: "Japan", revision: nil, editor: "Ben"))
+        .to include("dat_name" => "Orbit Quest (Japan)", "region" => "Japan", "revision" => nil)
+    }.to purge_game(release.game.public_id).and purge_file(file.sha1)
+    expect(mcp_tool(name: "edit_release", id: release.id, dat_name: create(:release).dat_name, editor: "Ben")).to eq("code" => "invalid_input")
+  end
+
+  it "moves a checksum with its note and purges both game pages and the lookup" do
+    file = create(:catalog_file)
+    target = create(:release)
+    expect {
+      expect(mcp_tool(name: "move_file", sha1: file.sha1, release_id: target.id, note: "Equivalent copy", editor: "Ben"))
+        .to include("sha1" => file.sha1, "note" => "Equivalent copy")
+    }.to purge_game(file.release.game.public_id).and purge_game(target.game.public_id).and purge_file(file.sha1)
+    expect(file.reload.release).to eq(target)
+    expect(mcp_tool(name: "move_file", sha1: file.sha1, release_id: target.id, note: "Same release", editor: "Ben"))
+      .to eq("code" => "invalid_input")
+  end
+
+  it "keeps recorded SHA-1s on their game and system and prevents their removal" do
+    file = create(:catalog_file)
+    release = file.release
+    create(:catalog_file, release: release)
+    upload = UploadService.create(kind: "video", uploader: "Ben")
+    release.game.videos.create!(file: file, upload: upload, kind: "playthrough", system: release.system, position: 0,
+      title: "Playthrough", duration: 6, chapters: [], storage_key: "videos/example/index.m3u8")
+    [ create(:release), create(:release, game: release.game, system: "snes") ].each do |target|
+      expect(mcp_tool(name: "move_file", sha1: file.sha1, release_id: target.id, note: "Equivalent copy", editor: "Ben"))
+        .to eq("code" => "target_mismatch")
+    end
+    expect(mcp_tool(name: "remove_file", sha1: file.sha1, editor: "Ben")).to eq("code" => "file_has_videos")
+    same_game = create(:release, game: release.game)
+    expect(mcp_tool(name: "move_file", sha1: file.sha1, release_id: same_game.id, note: "Corrected region", editor: "Ben"))
+      .to include("sha1" => file.sha1)
+  end
+
+  it "removes an extra SHA-1 and purges both URLs while guarding the last file" do
+    file = create(:catalog_file)
+    expect(mcp_tool(name: "remove_file", sha1: file.sha1, editor: "Ben")).to eq("code" => "last_file")
+    extra = create(:catalog_file, release: file.release)
+    expect {
+      expect(mcp_tool(name: "remove_file", sha1: extra.sha1, editor: "Ben")).to include("sha1" => extra.sha1)
+    }.to purge_game(file.release.game.public_id).and purge_file(extra.sha1)
+    expect(mcp_tool(name: "get_release", sha1: extra.sha1)).to eq("code" => "not_found")
+  end
+
+  it "removes a release emptied by a move and purges the game page" do
+    file = create(:catalog_file)
+    release = file.release
+    mcp_tool(name: "move_file", sha1: file.sha1, release_id: create(:release).id, note: "Equivalent copy", editor: "Ben")
+    expect {
+      expect(mcp_tool(name: "remove_release", release_id: release.id, editor: "Ben")).to include("id" => release.id)
+    }.to purge_game(release.game.public_id)
+    expect(mcp_tool(name: "get_release", id: release.id)).to eq("code" => "not_found")
+  end
+
+  it "refuses to remove releases with files, pictures or a recorded verification result" do
+    with_file = create(:catalog_file).release
+    with_result = create(:release, deck_status: "works")
+    with_picture = create(:release)
+    upload = UploadService.create(kind: "screenshot", uploader: "Ben")
+    with_picture.game.pictures.create!(release: with_picture, upload: upload, kind: "title", system: "nes", position: 0,
+      width: 256, height: 240, licence: "CC BY 4.0", sha256: "a" * 64, storage_key: "screenshots/example.png")
+    [ with_file, with_result, with_picture ].each do |release|
+      expect(mcp_tool(name: "remove_release", release_id: release.id, editor: "Ben")).to eq("code" => "release_in_use")
+    end
+  end
+
+  it "requires an editor for every catalog write" do
+    release = create(:release)
+    sha1 = "a" * 40
+    inputs = {
+      create_game: { title: "Orbit Quest" },
+      create_release: { game_id: release.game.public_id, system: "nes", dat_name: "Orbit Quest (USA)", sha1: sha1, status: "unverified" },
+      edit_release: { id: release.id, region: "World" },
+      move_file: { sha1: sha1, release_id: release.id, note: "Equivalent copy" },
+      remove_file: { sha1: sha1 },
+      remove_release: { release_id: release.id }
+    }
+    inputs.each do |name, arguments|
+      result = mcp_rpc(method: "tools/call", params: { name: name.to_s, arguments: arguments }).fetch("result")
+      expect(result).to include("isError" => true, "content" => [ include("text" => "Missing required arguments: editor") ])
+    end
+  end
+end
