@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_191000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_000000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -229,10 +229,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_191000) do
     t.index ["public_id"], name: "index_uploads_on_public_id", unique: true
   end
 
-  create_table "videos", force: :cascade do |t|
+  create_table "video_connections", force: :cascade do |t|
+    t.integer "source_video_id", null: false
+    t.integer "target_video_id", null: false
+    t.integer "position", null: false
+    t.string "label"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_video_id", "position"], name: "index_video_connections_on_source_video_id_and_position", unique: true
+    t.index ["source_video_id", "target_video_id"], name: "index_video_connections_on_source_video_id_and_target_video_id", unique: true
+    t.index ["target_video_id"], name: "index_video_connections_on_target_video_id"
+  end
+
+  create_table "video_encodings", force: :cascade do |t|
     t.string "public_id", null: false
-    t.integer "release_id", null: false
-    t.string "kind", null: false
+    t.integer "video_id", null: false
     t.string "source_sha1", null: false
     t.json "capture", null: false
     t.json "verification"
@@ -240,8 +251,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_191000) do
     t.json "media", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["public_id"], name: "index_video_encodings_on_public_id", unique: true
+    t.index ["video_id"], name: "index_video_encodings_on_video_id", unique: true
+  end
+
+  create_table "videos", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.integer "release_id", null: false
+    t.string "kind", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "position", null: false
+    t.string "title", null: false
     t.index ["public_id"], name: "index_videos_on_public_id", unique: true
-    t.index ["release_id", "kind"], name: "index_videos_on_release_id_and_kind", unique: true
+    t.index ["release_id", "kind", "position"], name: "index_videos_on_release_id_and_kind_and_position", unique: true
     t.index ["release_id"], name: "index_videos_on_release_id"
   end
 
@@ -260,5 +283,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_191000) do
   add_foreign_key "screenshots", "active_storage_blobs", column: "blob_id"
   add_foreign_key "screenshots", "releases"
   add_foreign_key "upload_files", "uploads"
+  add_foreign_key "video_connections", "videos", column: "source_video_id"
+  add_foreign_key "video_connections", "videos", column: "target_video_id"
+  add_foreign_key "video_encodings", "videos"
   add_foreign_key "videos", "releases"
 end

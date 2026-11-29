@@ -1,5 +1,5 @@
 class ReleaseDecorator
-  VERSION = 8
+  VERSION = 9
 
   def self.decorate(release, sha1: release.sha1)
     new(release, sha1: sha1)

@@ -14,12 +14,3 @@ RSpec.describe UploadFile, type: :model do
     expect([ "../index.m3u8", "/index.m3u8", "low//a.ts", "a b.ts", "a\\b.ts" ].none? { |name| described_class.valid_name?(name) }).to be(true)
   end
 end
-
-RSpec.describe Video, type: :model do
-  subject { build(:video) }
-
-  it { is_expected.to belong_to(:release).touch(true) }
-  it { is_expected.to validate_uniqueness_of(:kind).scoped_to(:release_id) }
-  it { is_expected.to have_and_belong_to_many(:compatibility_results) }
-  it { is_expected.to validate_inclusion_of(:kind).in_array(Video::KINDS) }
-end

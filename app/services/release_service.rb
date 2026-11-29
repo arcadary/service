@@ -20,7 +20,8 @@ class ReleaseService
     ids = ReleaseMedium.joins(:media_file).where(media_files: { sha1: checksum }).distinct.pluck(:release_id)
     raise Release::ReleaseNotFound if ids.empty?
 
-    releases = Release.where(id: ids).includes(:game, :screenshots, :compatibility_results, :videos, :current_light_profile_revisions, release_media: :media_file).order(:public_id).to_a
+    releases = Release.where(id: ids).includes(:game, :screenshots, :compatibility_results, :current_light_profile_revisions,
+      videos: VideoDecorator::PRELOAD, release_media: :media_file).order(:public_id).to_a
     releases.group_by(&:game_id).each do |game_id, siblings|
       screenshot = ScreenshotService.selected_for(game_id: game_id)
       siblings.each { |release| release.game.selected_screenshot = screenshot }

@@ -1,0 +1,102 @@
+{
+  "release": {
+    "system": "snes",
+    "region": "USA",
+    "revision": null,
+    "id": "40a9476d-b6e9-41fc-b9b2-f72ca90dad0d",
+    "sha1": "de5822f4f2f7a55acb8926d4c0eaa63d5d989312",
+    "screenshots": [],
+    "compatibility": {
+      "steam_machine": {
+        "status": "unknown"
+      },
+      "steam_deck": {
+        "status": "unknown"
+      }
+    },
+    "videos": [
+      {
+        "id": "1b20f0d4-066f-4276-baa3-a89b6d468f9a",
+        "kind": "playthrough",
+        "title": "First Time Gate preview",
+        "url": "https://media.arcadary.org/videos/a189c90d-925a-47ab-992a-c9d80d1cf27f/index.m3u8",
+        "duration": 292.884,
+        "chapters": [
+          {
+            "start": 0.0,
+            "end": 41.5,
+            "title": "New game"
+          },
+          {
+            "start": 41.5,
+            "end": 132.25,
+            "title": "Millennial Fair"
+          },
+          {
+            "start": 132.25,
+            "end": 238.0,
+            "title": "Lucca's Telepod"
+          },
+          {
+            "start": 238.0,
+            "end": 292.884,
+            "title": "The first Time Gate"
+          }
+        ],
+        "next": [
+          {
+            "video_id": "67a3c8ce-64ff-43eb-b2ec-af5d89e8948c",
+            "label": "Continue to Guardia Castle"
+          }
+        ]
+      },
+      {
+        "id": "67a3c8ce-64ff-43eb-b2ec-af5d89e8948c",
+        "kind": "playthrough",
+        "title": "Guardia Castle preview",
+        "url": "https://media.arcadary.org/videos/f0c547a9-fc28-4338-a8ba-f2dc0ec60aff/index.m3u8",
+        "duration": 305.198,
+        "chapters": [
+          {
+            "start": 0.0,
+            "end": 74.75,
+            "title": "Truce Canyon, 600 AD"
+          },
+          {
+            "start": 74.75,
+            "end": 190.5,
+            "title": "Guardia Forest"
+          },
+          {
+            "start": 190.5,
+            "end": 305.198,
+            "title": "Guardia Castle"
+          }
+        ]
+      }
+    ],
+    "lights": []
+  },
+  "game": {
+    "id": "snes-chrono-trigger-ce426050ef8f6695aac27df053b5b1d78f8bfacd81c895de5bcb7c9304a3759d",
+    "title": "Chrono Trigger",
+    "screenshot": null
+  },
+  "media": [
+    {
+      "key": "main",
+      "position": 1,
+      "label": null,
+      "role": "game",
+      "sha1": "de5822f4f2f7a55acb8926d4c0eaa63d5d989312",
+      "size": 4194304,
+      "format": "sfc"
+    }
+  ],
+  "startup": {
+    "schema": 1,
+    "boot": "main",
+    "drives": {},
+    "revision": "6928c039049de845795ac78c60a77b236892b62bc9c68a77feee883da58ed1cc"
+  }
+}
