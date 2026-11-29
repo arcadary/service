@@ -364,7 +364,7 @@ The specs check Rails logs only; the rest was checked on the deployed host. kama
 
 ## Deployment
 
-Production is one Hetzner host behind Cloudflare, created by the infrastructure repository, and the service answers on `api.arcadary.org`. Kamal builds the image locally for amd64 and moves it to the host through its local registry, so no registry account is needed. fnox supplies the host's address (`DEPLOY_HOST`), `SECRET_KEY_BASE`, the tunnel's token (`TUNNEL_TOKEN`) and the shared admin login (see [Private service authentication](#private-service-authentication)). Every push to `main` deploys itself (see [Automatic deploys](#automatic-deploys)). By hand, the owner deploys, or an agent once the owner has confirmed that deploy:
+Production is one Hetzner host behind Cloudflare, created by the infrastructure repository, and the service answers on `api.arcadary.org`. Kamal builds the image locally for amd64 and moves it to the host through its local registry, so no registry account is needed. Kamal reaches the host over SSH on the owner's Tailscale tailnet, so the Mac that deploys must be signed in to it. fnox supplies the host's tailnet name (`DEPLOY_HOST`), `SECRET_KEY_BASE`, the tunnel's token (`TUNNEL_TOKEN`) and the shared admin login (see [Private service authentication](#private-service-authentication)). Every push to `main` deploys itself (see [Automatic deploys](#automatic-deploys)). By hand, the owner deploys, or an agent once the owner has confirmed that deploy:
 
 ```bash
 fnox exec -- bin/kamal setup    # the first time: installs Docker, boots cloudflared and kamal-proxy, then deploys
@@ -375,7 +375,7 @@ Cloudflare terminates TLS. It reaches the origin only through a Cloudflare Tunne
 
 ### Automatic deploys
 
-`bin/auto-deploy` runs on the owner's Mac every five minutes as a launchd agent. It fetches `main` into its own clone (`~/.local/state/arcadary-auto-deploy/service`), so the shared checkout's branch never matters. Once the `scan_ruby`, `scan_js`, `lint` and `test` checks, and every other check, have passed at that commit, it runs `fnox exec -- bin/kamal deploy --lock-wait` from the clone. That waits for a deploy already running and stops when someone has locked deploys by hand (`bin/kamal lock acquire`). A commit whose CI or deploy fails is skipped until `main` moves again or `bin/auto-deploy retry` runs. Each deploy or failure posts a macOS notification. The output, with the host's address and the secrets replaced by their names, goes to `~/Library/Logs/arcadary-auto-deploy.log`.
+`bin/auto-deploy` runs on the owner's Mac every five minutes as a launchd agent. It fetches `main` into its own clone (`~/.local/state/arcadary-auto-deploy/service`), so the shared checkout's branch never matters. Once the `scan_ruby`, `scan_js`, `lint` and `test` checks, and every other check, have passed at that commit, it runs `fnox exec -- bin/kamal deploy --lock-wait` from the clone. That waits for a deploy already running and stops when someone has locked deploys by hand (`bin/kamal lock acquire`). A commit whose CI or deploy fails is skipped until `main` moves again or `bin/auto-deploy retry` runs. Each deploy or failure posts a macOS notification. The output, with `DEPLOY_HOST` and the other secrets replaced by their names, goes to `~/Library/Logs/arcadary-auto-deploy.log`.
 
 ```bash
 bin/auto-deploy install     # once, and again after bin/auto-deploy changes: starts the launchd agent

@@ -4,7 +4,7 @@ service: arcadary_service
 # Name of the container image (use your-user/app-name on external registries).
 image: arcadary_service
 
-# The host the infrastructure repository creates. Its address comes from fnox, because this repository is public.
+# The host the infrastructure repository creates, by its name on the owner's tailnet (DEPLOY_HOST in fnox).
 servers:
   web:
     - <%= ENV.fetch("DEPLOY_HOST") %>
