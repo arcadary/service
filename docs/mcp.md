@@ -23,13 +23,12 @@ authenticated upload URLs for binary content. A tool returns either
 | `remove_release` | Supply `release_id`. The release must have no files or pictures and all three verification results must be `unknown`. Moving the last file can empty a release. |
 | `set_verification` | Supply the release ID and exact file SHA-1. Overwrite the current result for `emulator`, `steam_machine` or `steam_deck`. |
 
-Catalog edits take `editor`. Verification states are `works`, `attention`,
+Catalog and media edits use the authenticated Basic login. Verification states are `works`, `attention`,
 `does_not_work` and `unknown`. A played result takes `core_version` and
 an ISO 8601 `tested_at` with time zone. Attention also needs a short public
 `reason`. Recording unknown withdraws the previous result for that layer. The result
 applies to equivalent files registered on the release. File status remains
 specific to the SHA-1.
-Editor names are accepted as text. Uploads retain their uploader.
 
 A duplicate or invalid game ID, duplicate DAT entry name or SHA-1, or move to
 the current release returns `invalid_input`. A concurrent unique-key collision
@@ -73,8 +72,8 @@ and `update_video` to change title or position. Positions are zero-based
 within the game, system and kind. A screenshot changing kind goes last in
 the new kind by default. An out-of-range screenshot position returns
 `invalid_input`. Use `remove_screenshot` or `remove_video` to withdraw
-media and queue storage deletion and CDN invalidation. These edits take
-`editor`. Recording file identity and uploader are only in admin responses.
+media and queue storage deletion and CDN invalidation. Recording file identity
+and uploader are only in admin responses.
 
 ### Video packages
 

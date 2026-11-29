@@ -21,9 +21,9 @@ RSpec.describe "Catalog media over MCP", type: :request do
     picture = mcp_tool(name: "upload_screenshot", upload_id: other.public_id, release_id: other_release.id, kind: "gameplay",
       licence: "CC BY 4.0", uploader: "Uploader")
     game_id = release.game.public_id
-    expect(mcp_tool(name: "edit_game", id: game_id, cover_picture_id: picture.fetch("id"), editor: "Editor")
+    expect(mcp_tool(name: "edit_game", id: game_id, cover_picture_id: picture.fetch("id"))
       .dig("cover_picture", "url")).to eq(picture.fetch("url"))
-    mcp_tool(name: "remove_screenshot", picture_id: picture.fetch("id"), editor: "Editor")
+    mcp_tool(name: "remove_screenshot", picture_id: picture.fetch("id"))
     get "/v1/games/#{game_id}.json"
     expect(response.parsed_body.dig("cover_picture", "url")).to eq(title.fetch("url"))
     expect(response.parsed_body.fetch("pictures").sole.keys).not_to include("uploader", "release_id")
@@ -52,7 +52,7 @@ RSpec.describe "Catalog media over MCP", type: :request do
     ])
     expect(published.keys).not_to include("uploader", "sha1")
 
-    mcp_tool(name: "remove_video", video_id: replacement.fetch("id"), editor: "Editor")
+    mcp_tool(name: "remove_video", video_id: replacement.fetch("id"))
     expect_video_package_purged(second)
   end
 
@@ -101,7 +101,7 @@ RSpec.describe "Catalog media over MCP", type: :request do
       upload = confirmed_screenshot(bytes: png(pixel: pixel.b))
       mcp_tool(name: "upload_screenshot", upload_id: upload.public_id, release_id: release.id, kind: kind, licence: "CC BY 4.0", uploader: "Uploader")
     end
-    input = { name: "update_screenshot", picture_id: title.fetch("id"), editor: "Ben" }
+    input = { name: "update_screenshot", picture_id: title.fetch("id") }
     expect(mcp_tool(**input, kind: "gameplay", position: 2, licence: "CC BY-SA 4.0")).to eq("code" => "invalid_input")
     expect(Picture.find(title.fetch("id"))).to have_attributes(kind: "title", position: 0, licence: "CC BY 4.0")
     expect {
@@ -112,7 +112,7 @@ RSpec.describe "Catalog media over MCP", type: :request do
     expect(Picture.find(gameplay.fetch("id")).position).to eq(1)
     expect(mcp_tool(**input, position: 1)).to include("position" => 1)
     expect(Picture.find(gameplay.fetch("id")).position).to eq(0)
-    mcp_tool(name: "remove_screenshot", picture_id: gameplay.fetch("id"), editor: "Ben")
+    mcp_tool(name: "remove_screenshot", picture_id: gameplay.fetch("id"))
     expect(mcp_tool(**input, licence: "CC BY 4.0")).to include("position" => 1, "licence" => "CC BY 4.0")
   end
 end

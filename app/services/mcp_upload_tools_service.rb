@@ -2,7 +2,6 @@ class McpUploadToolsService
   SCHEMA = CatalogDocumentSchema
   TEXT = McpToolService::TEXT
   ID = McpCatalogToolsService::POSITIVE_INTEGER
-  EDITOR = McpCatalogToolsService::EDITOR
   ERRORS = {
     Upload::InvalidInput => "invalid_input", Upload::NotFound => "not_found", Game::NotFound => "not_found",
     Release::NotFound => "not_found", CatalogFile::NotFound => "not_found", Picture::NotFound => "not_found", Video::NotFound => "not_found",
@@ -54,12 +53,12 @@ class McpUploadToolsService
     },
     "update_screenshot" => {
       description: "Change a screenshot's licence, kind or zero-based position within its game, system and kind. A new kind defaults to its last slot.",
-      input: { picture_id: ID, kind: { type: "string", enum: Picture::KINDS }, position: { type: "integer", minimum: 0 }, licence: TEXT,
-        editor: EDITOR }, optional: %w[kind position licence], output: PICTURE, annotations: EDIT.merge(idempotent_hint: true)
+      input: { picture_id: ID, kind: { type: "string", enum: Picture::KINDS }, position: { type: "integer", minimum: 0 }, licence: TEXT },
+      optional: %w[kind position licence], output: PICTURE, annotations: EDIT.merge(idempotent_hint: true)
     },
     "remove_screenshot" => {
       description: "Remove a picture and queue deletion and cache purging of its PNG. If it is the cover, the first title screenshot becomes the fallback.",
-      input: { picture_id: ID, editor: EDITOR }, output: PICTURE, annotations: EDIT
+      input: { picture_id: ID }, output: PICTURE, annotations: EDIT
     },
     "list_videos" => {
       description: "List a game's videos and their IDs in display order. Supply system to filter the list.",
@@ -67,21 +66,20 @@ class McpUploadToolsService
     },
     "update_video" => {
       description: "Change a video's title or zero-based position among its game, system and kind.",
-      input: { video_id: TEXT, title: TEXT, position: { type: "integer", minimum: 0 }, editor: EDITOR }, optional: %w[title position],
+      input: { video_id: TEXT, title: TEXT, position: { type: "integer", minimum: 0 } }, optional: %w[title position],
       output: VIDEO, annotations: EDIT.merge(idempotent_hint: true)
     },
     "remove_video" => {
       description: "Remove a video and queue deletion and cache purging of its HLS and Ogg chapter files.",
-      input: { video_id: TEXT, editor: EDITOR }, output: VIDEO, annotations: EDIT
+      input: { video_id: TEXT }, output: VIDEO, annotations: EDIT
     }
   }.freeze
 
   def self.tools
-    McpToolService.tools(definitions: TOOLS, errors: ERRORS) { |name, arguments, context| perform(tool: name, arguments: arguments, context: context) }
+    McpToolService.tools(definitions: TOOLS, errors: ERRORS) { |name, input, context| perform(tool: name, input: input, context: context) }
   end
 
-  def self.perform(tool:, arguments:, context:)
-    input = arguments.except(:editor)
+  def self.perform(tool:, input:, context:)
     case tool
     when "request_upload" then start(type: input.fetch(:type), uploader: input.fetch(:uploader), base_url: context.fetch(:base_url))
     when "confirm_upload" then UploadDecorator.decorate(UploadService.confirm(**input)).as_json

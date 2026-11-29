@@ -1,7 +1,6 @@
 class McpCatalogToolsService
   SCHEMA = CatalogDocumentSchema
   TEXT = McpToolService::TEXT
-  EDITOR = TEXT.merge(description: "Name of the person making this change.").freeze
   POSITIVE_INTEGER = { type: "integer", minimum: 1 }.freeze
   EDITABLE_GAME = {
     title: TEXT, developer: SCHEMA::NULL_TEXT, genre: SCHEMA::NULL_TEXT, players: SCHEMA::NULL_NUMBER,
@@ -49,39 +48,39 @@ class McpCatalogToolsService
     },
     "create_game" => {
       description: "Create a game with a stable public ID. Omit public_id to derive it from the title.",
-      input: { editor: EDITOR, public_id: TEXT, **EDITABLE_GAME.except(:cover_picture_id) },
+      input: { public_id: TEXT, **EDITABLE_GAME.except(:cover_picture_id) },
       optional: %w[public_id developer genre players about impact significance], output: ADMIN_GAME, annotations: NEW
     },
     "edit_game" => {
       description: "Update game facts and text. Set cover_picture_id to a picture of this game, or null to restore the title screenshot fallback.",
-      input: { id: TEXT, editor: EDITOR, **EDITABLE_GAME }, optional: EDITABLE_GAME.keys.map(&:to_s), output: ADMIN_GAME, annotations: EDIT
+      input: { id: TEXT, **EDITABLE_GAME }, optional: EDITABLE_GAME.keys.map(&:to_s), output: ADMIN_GAME, annotations: EDIT
     },
     "create_release" => {
       description: "Create an NES release with its first SHA-1 and known-copy status. Use the confirmed No-Intro entry name as dat_name.",
       input: { game_id: TEXT, system: { type: "string", enum: [ "nes" ] }, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS,
-        editor: EDITOR, **EDITABLE_RELEASE }, optional: %w[region revision label year publisher], output: ADMIN_RELEASE, annotations: NEW
+        **EDITABLE_RELEASE }, optional: %w[region revision label year publisher], output: ADMIN_RELEASE, annotations: NEW
     },
     "edit_release" => {
       description: "Update a release's DAT entry name, region, revision, label, year or publisher. Null clears optional fields.",
-      input: { id: POSITIVE_INTEGER, editor: EDITOR, **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s),
+      input: { id: POSITIVE_INTEGER, **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s),
       output: ADMIN_RELEASE, annotations: EDIT
     },
     "add_file" => {
       description: "Add a SHA-1 for an equivalent copy of a release. Record why the copy belongs to this release in note.",
-      input: { release_id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS, note: TEXT, editor: EDITOR, size: POSITIVE_INTEGER },
+      input: { release_id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS, note: TEXT, size: POSITIVE_INTEGER },
       optional: %w[size], output: ADMIN_FILE, annotations: NEW
     },
     "move_file" => {
       description: "Move a SHA-1 to another release and record why it belongs there. A recorded video prevents moving it to another game or system.",
-      input: { sha1: SCHEMA::SHA1, release_id: POSITIVE_INTEGER, note: TEXT, editor: EDITOR }, output: ADMIN_FILE, annotations: REMOVE
+      input: { sha1: SCHEMA::SHA1, release_id: POSITIVE_INTEGER, note: TEXT }, output: ADMIN_FILE, annotations: REMOVE
     },
     "remove_file" => {
       description: "Remove a SHA-1 that has no recorded videos and is not the release's last file.",
-      input: { sha1: SCHEMA::SHA1, editor: EDITOR }, output: ADMIN_FILE, annotations: REMOVE
+      input: { sha1: SCHEMA::SHA1 }, output: ADMIN_FILE, annotations: REMOVE
     },
     "remove_release" => {
       description: "Remove a release with no files or pictures and only unknown verification results.",
-      input: { release_id: POSITIVE_INTEGER, editor: EDITOR }, output: ADMIN_RELEASE, annotations: REMOVE
+      input: { release_id: POSITIVE_INTEGER }, output: ADMIN_RELEASE, annotations: REMOVE
     },
     "set_verification" => {
       description: "Replace the current result for one verification layer. Identify the file you played by sha1. Attention requires a public reason. " \
@@ -89,17 +88,16 @@ class McpCatalogToolsService
         "Unknown withdraws the current result.",
       input: { release_id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1, layer: { type: "string", enum: Release::VERIFICATION_LAYERS.keys.map(&:to_s) },
         status: { type: "string", enum: Release::VERIFICATION_STATUSES }, reason: TEXT, core_version: TEXT,
-        tested_at: { type: "string", format: "date-time" }, editor: EDITOR },
+        tested_at: { type: "string", format: "date-time" } },
       optional: %w[reason core_version tested_at], output: ADMIN_RELEASE, annotations: EDIT
     }
   }.freeze
 
   def self.tools
-    McpToolService.tools(definitions: TOOLS, errors: ERRORS) { |name, arguments| perform(tool: name, arguments: arguments) }
+    McpToolService.tools(definitions: TOOLS, errors: ERRORS) { |name, input| perform(tool: name, input: input) }
   end
 
-  def self.perform(tool:, arguments:)
-    input = arguments.except(:editor)
+  def self.perform(tool:, input:)
     case tool
     when "search_games" then search(scope: Game.all, **input) { |game| { "id" => game.public_id, "title" => game.title } }
     when "search_releases" then search(scope: Release.joins(:game).includes(:game, :files), **input) { |release| release_json(release: release) }

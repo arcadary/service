@@ -93,8 +93,8 @@ RSpec.describe "Authenticated catalog MCP", type: :request do
       list_screenshots update_screenshot remove_screenshot list_videos update_video remove_video])
     removals = discovered.select { |entry| %w[remove_file remove_release].include?(entry.fetch("name")) }
     expect(removals.map { |entry| entry.dig("annotations", "destructiveHint") }).to eq([ true, true ])
-    writes = discovered.reject { |entry| entry.dig("annotations", "readOnlyHint") || %w[request_upload confirm_upload upload_screenshot upload_video].include?(entry.fetch("name")) }
-    expect(writes.map { |entry| [ entry.fetch("name"), entry.dig("inputSchema", "required") ] }).to all(satisfy { |_, required| required.include?("editor") })
+    inputs = discovered.map { |entry| entry.fetch("inputSchema").fetch("properties") }
+    expect(inputs).to all(satisfy { |properties| !properties.key?("editor") })
     expect(discovered.first.fetch("inputSchema")).to include("additionalProperties" => false)
     negotiated = mcp_rpc(method: "initialize", params: { protocolVersion: "2099-01-01", capabilities: {}, clientInfo: { name: "synthetic-spec", version: "1" } })
     expect(negotiated.dig("result", "protocolVersion")).to eq("2025-11-25")
@@ -187,12 +187,12 @@ RSpec.describe "Authenticated catalog MCP", type: :request do
     game_id = release.game.public_id
     expect(mcp_tool(name: "get_game", sha1: file.sha1)).to include("id" => game_id)
     expect(mcp_tool(name: "search_releases", query: release.dat_name).fetch("items").sole).to include("id" => release.id)
-    expect(mcp_tool(name: "edit_game", id: game_id, editor: "Editor", about: "A short introduction")).to include("about" => "A short introduction")
-    expect(mcp_tool(name: "edit_release", id: release.id, editor: "Editor", year: 1985)).to include("year" => 1985)
-    other = mcp_tool(name: "add_file", release_id: release.id, sha1: "a" * 40, status: "unverified", note: "Equivalent copy", editor: "Editor")
+    expect(mcp_tool(name: "edit_game", id: game_id, about: "A short introduction")).to include("about" => "A short introduction")
+    expect(mcp_tool(name: "edit_release", id: release.id, year: 1985)).to include("year" => 1985)
+    other = mcp_tool(name: "add_file", release_id: release.id, sha1: "a" * 40, status: "unverified", note: "Equivalent copy")
     expect(other).to include("status" => "unverified", "source" => "admin")
     input = { release_id: release.id, sha1: other.fetch("sha1"), layer: "steam_machine", status: "attention",
-      core_version: "1.0", tested_at: "2026-11-29T20:00:00Z", editor: "Reviewer" }
+      core_version: "1.0", tested_at: "2026-11-29T20:00:00Z" }
     expect(mcp_tool(name: "set_verification", **input)).to include("code" => "invalid_input")
     result = mcp_tool(name: "set_verification", **input, reason: "Slow in one area")
     expect(result.dig("verification", "steam_machine")).to include("status" => "attention", "reason" => "Slow in one area")
