@@ -20,7 +20,7 @@ class VideoChaptersService
       end_time = seconds(timestamp: timing[2])
       invalid! unless start_time >= previous_end && start_time < end_time && end_time <= duration
       cues << { "start" => start_time.to_f, "end" => end_time.to_f, "title" => title }
-      invalid! if cues.length > 256
+      invalid! if cues.length > Video::CHAPTER_CUES
       previous_end = end_time
     end
     invalid! if cues.empty?

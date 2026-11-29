@@ -26,6 +26,21 @@ RSpec.describe "Media", type: :request do
           expect(response.headers["Set-Cookie"]).to be_nil
         end
 
+        context "with connected videos on one release" do
+          before do
+            entry = create(:video, release: release, title: "First clip")
+            create(:video_connection, source_video: entry, target_video: create(:video, release: release, title: "Second clip"), label: "Go on")
+          end
+          run_test! do
+            videos = response.parsed_body.fetch("releases").to_h { |item| [ item.dig("release", "id"), item.dig("release", "videos") ] }
+            expect(videos.fetch(release.public_id)).to eq(release.videos.map { |video| VideoDecorator.decorate(video).as_json })
+            expect(videos.fetch(release.public_id).map { |video| video.values_at("title", "next") }).to eq([
+              [ "First clip", [ { "video_id" => release.videos.last.public_id, "label" => "Go on" } ] ], [ "Second clip", nil ]
+            ])
+            expect(videos.fetch(shared.release.public_id)).to eq([])
+          end
+        end
+
         context "with edition-specific profiles" do
           before do
             release.update!(system: "snes", controller_profile: build(:controller_profile))

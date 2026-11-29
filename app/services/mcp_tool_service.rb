@@ -6,9 +6,10 @@ class McpToolService
   RELEASE_ID = TEXT.merge(description: "The release's stable id, never its title or a checksum.").freeze
 
   def self.tools(definitions:, errors:, &perform)
+    reasons = errors.keys.select { |error| reasoned?(error) }.flat_map { |error| error::REASONS }
     definitions.map do |name, tool|
       MCP::Tool.define(name: name, description: tool.fetch(:description), input_schema: input_schema(tool: tool),
-        output_schema: output_schema(data: tool.fetch(:output), codes: [ "invalid_input", *errors.values ].uniq),
+        output_schema: output_schema(data: tool.fetch(:output), codes: [ "invalid_input", *errors.values ].uniq, reasons: reasons),
         annotations: tool.fetch(:annotations).merge(open_world_hint: false)) do |server_context: nil, **arguments|
         McpToolService.respond(tool: tool, arguments: arguments, errors: errors) { |input| perform.call(name, input, server_context) }
       end
@@ -20,7 +21,7 @@ class McpToolService
 
     response(result: { "data" => yield(arguments.deep_symbolize_keys) })
   rescue *errors.keys => error
-    failure(code: errors.fetch(error.class))
+    failure(code: errors.fetch(error.class), **(reasoned?(error.class) ? { reason: error.message } : {}))
   end
 
   def self.response(result:, error: false)
@@ -44,13 +45,17 @@ class McpToolService
   end
   private_class_method :input_schema
 
-  def self.output_schema(data:, codes:)
+  def self.reasoned?(error)
+    error.const_defined?(:REASONS, false)
+  end
+  private_class_method :reasoned?
+
+  def self.output_schema(data:, codes:, reasons:)
+    error = { code: { type: "string", enum: codes } }
+    error[:reason] = { type: "string", enum: reasons, description: "Which rule refused the call, for codes that name one." } if reasons.any?
     {
       type: "object", additionalProperties: false, oneOf: [ { required: [ "data" ] }, { required: [ "error" ] } ],
-      properties: {
-        data: data,
-        error: { type: "object", additionalProperties: false, required: [ "code" ], properties: { code: { type: "string", enum: codes } } }
-      }
+      properties: { data: data, error: { type: "object", additionalProperties: false, required: [ "code" ], properties: error } }
     }
   end
   private_class_method :output_schema

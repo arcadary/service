@@ -1,5 +1,6 @@
 class VideoHlsService
   PLAYLIST = "index.m3u8"
+  CHAPTERS = "chapters.vtt"
   FRAGMENT_STARTS = %w[styp moof].freeze
 
   def self.validate(files:, reader:)
@@ -34,8 +35,8 @@ class VideoHlsService
     invalid! unless timelines.uniq.length == 1 && @audio.values.uniq.length <= 1
     covered!
     duration = timelines.first.sum
-    chapters = if @manifest.key?("chapters.vtt")
-      VideoChaptersService.parse(bytes: read(path: "chapters.vtt", content_type: "text/vtt"), duration: duration)
+    chapters = if @manifest.key?(CHAPTERS)
+      VideoChaptersService.parse(bytes: read(path: CHAPTERS, content_type: "text/vtt"), duration: duration)
     else
       []
     end

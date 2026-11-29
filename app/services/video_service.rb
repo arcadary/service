@@ -17,8 +17,9 @@ class VideoService
     }
   }.freeze
 
-  def self.create(upload_id:, release_id:, kind:, source_sha1:, capture:, verifier:, verification: nil)
+  def self.create(upload_id:, release_id:, kind:, source_sha1:, capture:, verifier:, title: nil, video_id: nil, verification: nil)
     raise Upload::InvalidInput unless Video::KINDS.include?(kind)
+    raise Video::InvalidInput unless video_id || title
 
     capture = capture.to_h.stringify_keys
     verification = verification!(verification.to_h.stringify_keys, source_sha1: source_sha1, verifier: verifier) if verification
@@ -28,24 +29,62 @@ class VideoService
     replaced = nil
     video = UploadService.use(upload_id: upload_id, kind: "video") do |upload|
       Video.transaction do
-        replaced = release.videos.find_by(kind: kind)
+        target = video_id ? replaceable(release: release, video_id: video_id, kind: kind) : addition(release: release, kind: kind)
+        replaced = target.encoding
+        files = upload.files.map { |file| file.slice(:name, :byte_size, :sha256, :content_type) }
+        within_chapter_budget!(release: release, media: upload.media, files: files, replaced: replaced)
         replaced&.destroy!
-        Video.create!(public_id: upload.public_id, release: release, kind: kind, source_sha1: source_sha1, verification: verification,
-          capture: capture.merge("captured_at" => timestamp(capture.fetch("captured_at"))), media: upload.media,
-          files: upload.files.map { |file| file.slice(:name, :byte_size, :sha256, :content_type) })
+        target.title = title if title
+        target.save!
+        VideoEncoding.create!(video: target, public_id: upload.public_id, source_sha1: source_sha1, verification: verification,
+          capture: capture.merge("captured_at" => timestamp(capture.fetch("captured_at"))), media: upload.media, files: files)
+        target
       end
     end
     discard(public_id: replaced.public_id) if replaced
-    video
+    video.reload
+  end
+
+  def self.update(video_id:, title: nil, position: nil)
+    video = find(video_id: video_id)
+    Video.transaction do
+      video.update!(title: title) if title
+      place(records: video.release.videos.where(kind: video.kind).to_a, record: video, position: position) if position
+    end
+    video.release
   end
 
   def self.remove(video_id:)
-    video = Video.includes(:release).find_by(public_id: video_id.to_s)
+    video = find(video_id: video_id)
+    withdraw(public_id: video.encoding.public_id)
+    Video.transaction do
+      sources = Video.where(id: video.incoming_connections.select(:source_video_id)).to_a
+      video.destroy!
+      arrange(records: video.release.videos.where(kind: video.kind).to_a)
+      sources.each { |source| arrange(records: source.connections.to_a) }
+    end
+    video.release
+  end
+
+  def self.find(video_id:)
+    video = Video.includes(:release, :encoding).find_by(public_id: video_id.to_s)
     raise Video::NotFound unless video
 
-    withdraw(public_id: video.public_id)
-    video.destroy!
-    video.release
+    video
+  end
+
+  def self.place(records:, record:, position:)
+    others = records - [ record ]
+    raise Video::InvalidInput if position > others.size
+
+    arrange(records: others.insert(position, record))
+  end
+
+  def self.arrange(records:)
+    offset = records.map(&:position).max.to_i + 1
+    moved = records.each_with_index.reject { |record, index| record.position == index }
+    moved.each { |record, index| record.update!(position: offset + index) }
+    moved.each { |record, index| record.update!(position: index) }
   end
 
   def self.key(public_id:, name:)
@@ -77,7 +116,7 @@ class VideoService
   end
 
   def self.purge(public_id:)
-    return if Video.exists?(public_id: public_id)
+    return if VideoEncoding.exists?(public_id: public_id)
 
     withdraw(public_id: public_id)
   end
@@ -114,6 +153,32 @@ class VideoService
     raise Video::StorageUnavailable
   end
   private_class_method :delete_files
+
+  def self.addition(release:, kind:)
+    count = release.videos.where(kind: kind).count
+    raise Video::LimitReached if count >= Video::LIMIT
+
+    Video.new(release: release, kind: kind, position: count)
+  end
+  private_class_method :addition
+
+  def self.replaceable(release:, video_id:, kind:)
+    video = find(video_id: video_id)
+    raise Video::TargetMismatch unless video.release_id == release.id
+    raise Video::InvalidInput unless video.kind == kind
+
+    video
+  end
+  private_class_method :replaceable
+
+  def self.within_chapter_budget!(release:, media:, files:, replaced:)
+    others = VideoEncoding.joins(:video).where(videos: { release_id: release.id }).where.not(id: replaced&.id).pluck(:media, :files)
+    encodings = [ *others, [ media, files ] ]
+    cues = encodings.sum { |encoded, _| encoded.fetch("chapters").size }
+    bytes = encodings.sum { |_, listed| listed.sum { |file| file["name"] == VideoHlsService::CHAPTERS ? file["byte_size"] : 0 } }
+    raise Video::ChapterBudgetExceeded if cues > Video::CHAPTER_CUES || bytes > Video::CHAPTER_BYTES
+  end
+  private_class_method :within_chapter_budget!
 
   def self.member?(release:, source_sha1:, verification:)
     media = release.media_files.pluck(:sha1)

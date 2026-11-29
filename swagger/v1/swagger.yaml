@@ -14,7 +14,7 @@ info:
 
     Release screenshots are the title screenshot, when there is one, then up to 50 gameplay screenshots in the order they were added, each image once; empty when absent. Embedded game.screenshot is the picture from the lexicographically smallest stable release.id among that game's releases with screenshots, choosing its first gameplay screenshot, else its title, or null. This ordering does not recommend a release for playback. Each image exposes exactly kind, url, width, height and licence; licence is an empty string when no image licence is granted. Uploading grants no new rights. URLs are the public media host (https://media.arcadary.org in production) plus /screenshots/{sha256}.png, with SHA-256 measured from the stored PNG, without signed/expiring parameters. Screenshot changes invalidate release and media validators, including sibling releases when the selected game picture changes.
 
-    Release videos hold the release's video of each kind (playthrough: a complete playthrough), at most one per kind, empty when there is none. Each exposes exactly kind, url, duration and chapters: url is the public media host plus /videos/{id}/index.m3u8, an HLS playlist anyone can play without signing in, new for every upload, replaced when a newer one of its kind is uploaded; duration and each chapter's start and end are seconds. Who captured or verified a video stays internal. Adding or removing a video invalidates release and media validators.
+    Release videos hold the release's playthrough clips, at most 8, in order, empty when there is none: the first is the entry, which a launcher plays first. Each exposes exactly id, kind, title, url, duration and chapters, plus next when it offers choices. id is the video's stable UUID and stays when the video is re-encoded; url is the public media host plus /videos/{encoding}/index.m3u8, an HLS playlist anyone can play without signing in, new for every encoding; duration and each chapter's start and end are seconds. next lists, in order, the choices to offer when the clip ends, each {video_id, label}: video_id names another video of the same release and kind, and label is absent when unset, so the target's title stands in. Choices never lead back to a clip already played. The release's chapters share one budget of 256 cues. Who captured or verified a video stays internal. Adding, re-encoding, moving, connecting or removing a video invalidates release and media validators.
 
     Image credits keyed by game.id: ucity — µCity graphics by AntonioND/SkyLyrac (Antonio Niño Díaz), [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/), [upstream v1.3 notice](https://github.com/AntonioND/ucity/blob/v1.3/readme.rst#license). tobu-tobu-girl — Tobu Tobu Girl assets by Tangram Games, [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/), [upstream notice](https://github.com/SimonLarsen/tobutobugirl/blob/048a22c2d7ebbe25811322e8692803fa86bb643a/README.md#license). Arcadary re-encodes captures as pixel-only PNGs, removing metadata. Launchers can attribute using game.id and the image's public licence value together with these credits.
 
@@ -348,6 +348,77 @@ paths:
       responses:
         '200':
           description: release and game
+          content:
+            application/json:
+              examples:
+                chrono_trigger_multi_video:
+                  value:
+                    release:
+                      system: snes
+                      region: USA
+                      revision:
+                      id: 754b1e4e-091a-4566-979c-b874bb4cfcc0
+                      sha1: de5822f4f2f7a55acb8926d4c0eaa63d5d989312
+                      screenshots: []
+                      compatibility:
+                        steam_machine:
+                          status: unknown
+                        steam_deck:
+                          status: unknown
+                      videos:
+                      - id: 6324f606-4cbf-40bf-816f-1787e221df1a
+                        kind: playthrough
+                        title: First Time Gate preview
+                        url: https://media.arcadary.org/videos/6324f606-4cbf-40bf-816f-1787e221df1a/index.m3u8
+                        duration: 292.884325
+                        chapters:
+                        - start: 0.0
+                          end: 42.247
+                          title: Millennial Fair
+                        - start: 42.247
+                          end: 292.884
+                          title: Lucca's Telepod
+                        next:
+                        - video_id: 67a3c8ce-64ff-43eb-b2ec-af5d89e8948c
+                          label: Continue to Guardia Castle
+                      - id: 67a3c8ce-64ff-43eb-b2ec-af5d89e8948c
+                        kind: playthrough
+                        title: Guardia Castle preview
+                        url: https://media.arcadary.org/videos/f0c547a9-fc28-4338-a8ba-f2dc0ec60aff/index.m3u8
+                        duration: 305.197
+                        chapters:
+                        - start: 0.0
+                          end: 108.655
+                          title: Truce Canyon
+                        - start: 108.655
+                          end: 251.47
+                          title: Guardia Forest
+                        - start: 251.47
+                          end: 305.197
+                          title: Guardia Castle
+                      lights: []
+                    game:
+                      id: chrono-trigger
+                      title: Chrono Trigger
+                      screenshot:
+                    media:
+                    - key: medium-1
+                      position: 1
+                      label:
+                      role: game
+                      sha1: de5822f4f2f7a55acb8926d4c0eaa63d5d989312
+                      size: 4194304
+                      format: smc
+                    startup:
+                      schema: 1
+                      boot: medium-1
+                      drives: {}
+                      revision: 491d8dcc66cadc812251ce4e401067585c90479fe906db86618147abd6bb96ac
+                  summary: Chrono Trigger (USA) with two connected clips
+                  description: 'The launcher''s fixture: the entry clip offers its
+                    continuation when it ends.'
+              schema:
+                "$ref": "#/components/schemas/Release"
           headers:
             Cache-Control:
               schema:
@@ -360,10 +431,6 @@ paths:
             Last-Modified:
               schema:
                 type: string
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Release"
         '400':
           description: malformed SHA-1
           headers:
@@ -760,15 +827,26 @@ components:
       type: object
       additionalProperties: false
       required:
+      - id
       - kind
+      - title
       - url
       - duration
       - chapters
       properties:
+        id:
+          type: string
+          description: 'The video''s stable id, a UUID: it stays when the video is
+            re-encoded, while its url changes.'
         kind:
           type: string
           enum:
           - playthrough
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: "\\S"
         url:
           type: string
           format: uri
@@ -796,6 +874,29 @@ components:
               title:
                 type: string
                 minLength: 1
+        next:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - video_id
+            properties:
+              video_id:
+                type: string
+                description: The id of the video this choice plays, of the same release
+                  and kind.
+              label:
+                type: string
+                minLength: 1
+                maxLength: 100
+                pattern: "\\S"
+                description: What the choice says; without one, show the target's
+                  title.
+          description: The choices offered when this video ends, in order; absent
+            when there are none.
     Upload:
       type: object
       additionalProperties: false
@@ -1110,6 +1211,7 @@ components:
               "$ref": "#/components/schemas/Compatibility"
             videos:
               type: array
+              maxItems: 8
               items:
                 "$ref": "#/components/schemas/Video"
             lights:

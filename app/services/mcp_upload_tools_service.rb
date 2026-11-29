@@ -6,7 +6,8 @@ class McpUploadToolsService
     Screenshot::InvalidImage => "upload_rejected", Screenshot::LimitReached => "screenshot_limit_reached", Video::TargetMismatch => "target_mismatch",
     Upload::StorageDisabled => "uploads_disabled",
     Upload::StorageUnavailable => "storage_unavailable", Screenshot::StorageUnavailable => "storage_unavailable",
-    Video::StorageUnavailable => "storage_unavailable"
+    Video::StorageUnavailable => "storage_unavailable", Video::InvalidInput => "invalid_input", ActiveRecord::RecordInvalid => "invalid_input",
+    Video::NotFound => "not_found", Video::LimitReached => "video_limit_reached", Video::ChapterBudgetExceeded => "chapter_budget_exceeded"
   }.freeze
   UPLOAD_ID = McpToolService::TEXT.merge(description: "upload_id returned by request_upload.").freeze
   FILE = McpToolService.object_schema(properties: {
@@ -55,13 +56,19 @@ class McpUploadToolsService
       annotations: { read_only_hint: false, destructive_hint: true, idempotent_hint: false }
     },
     "upload_video" => {
-      description: "Link a confirmed video upload to the release as its video of the given kind (playthrough: a complete " \
-        "playthrough), replacing the previous one of that kind, whose files are deleted and purged from the CDN. The release's public JSON links it for anyone to " \
-        "watch. source_sha1 is the captured medium's SHA-1 and must belong to the release, unless verification attests how it " \
-        "differs from a release medium.",
+      description: "Publish a confirmed video upload on the release. Without video_id it adds a new video of the given kind " \
+        "(playthrough) after the kind's last one, with the required title, at most #{Video::LIMIT} per kind (video_limit_reached). " \
+        "With video_id it replaces that video's encoding instead: the video keeps its id, position, connections, compatibility " \
+        "attachments and, unless title is given, its title; its url changes, and the old encoding's files are deleted and purged " \
+        "from the CDN. Sending a video again without video_id adds a second video. The release's videos share one chapter budget, " \
+        "#{Video::CHAPTER_CUES} cues and #{Video::CHAPTER_BYTES / 1.megabyte} MiB of chapters.vtt in total (chapter_budget_exceeded). " \
+        "The release's public JSON links it for anyone to watch. source_sha1 is the captured medium's SHA-1 and must belong to the " \
+        "release, unless verification attests how it differs from a release medium.",
       input: { upload_id: UPLOAD_ID, release_id: McpToolService::RELEASE_ID, kind: { type: "string", enum: Video::KINDS },
-               source_sha1: McpToolService::SHA1, capture: VideoService::CAPTURE, verification: VideoService::VERIFICATION },
-      optional: %w[verification],
+               source_sha1: McpToolService::SHA1, capture: VideoService::CAPTURE, verification: VideoService::VERIFICATION,
+               title: McpVideoToolsService::TITLE.merge(description: "What the launcher shows for the video. Required without video_id."),
+               video_id: McpVideoToolsService::VIDEO_ID.merge(description: "The release's video, from list_videos, whose encoding this upload replaces.") },
+      optional: %w[verification title video_id],
       output: McpToolService.object_schema(properties: { release_id: { type: "string" }, video: McpVideoToolsService::VIDEO }),
       annotations: { read_only_hint: false, destructive_hint: true, idempotent_hint: false }
     }

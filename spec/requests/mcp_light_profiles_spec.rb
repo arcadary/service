@@ -91,5 +91,7 @@ RSpec.describe "MCP light profiles", type: :request do
     expect(record(profile: zelda.merge("files" => [ create(:release, system: "nes").sha1 ]))).to eq("code" => "target_mismatch")
     expect(record(profile: zelda.merge("revision" => 2))).to eq("code" => "revision_conflict")
     expect(LightProfileRevision.count).to eq(0)
+    LightProfile::RELEASE_LIMIT.times { |index| record(profile: zelda.merge("id" => "alttp-#{index}")) }
+    expect(record).to eq("code" => "light_profile_limit_reached")
   end
 end

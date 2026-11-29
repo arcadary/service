@@ -84,7 +84,7 @@ RSpec.describe "Authenticated catalog MCP", type: :request do
   end
 
   it "requires the current configured pair on every reconnect" do
-    expect(mcp_rpc(method: "tools/list").dig("result", "tools").size).to eq(18)
+    expect(mcp_rpc(method: "tools/list").dig("result", "tools").size).to eq(21)
     allow(ENV).to receive(:[]).with("VALIDATION_REVIEWER_PASSWORD").and_return("rotated-synthetic")
     mcp_rpc(method: "tools/list")
     expect(response).to have_http_status(:unauthorized)
@@ -94,7 +94,7 @@ RSpec.describe "Authenticated catalog MCP", type: :request do
 
   it "advertises read tools, upload tools and compatibility recording with schemas and preserves SDK version negotiation" do
     discovered = mcp_rpc(method: "tools/list").dig("result", "tools")
-    expect(discovered.map { |entry| entry.fetch("name") }).to eq(%w[search_games get_game get_release get_catalog_history get_compatibility request_upload confirm_upload upload_screenshot upload_video record_compatibility_result register_release list_screenshots remove_screenshot list_videos remove_video record_light_profile get_light_profile withdraw_light_profile])
+    expect(discovered.map { |entry| entry.fetch("name") }).to eq(%w[search_games get_game get_release get_catalog_history get_compatibility request_upload confirm_upload upload_screenshot upload_video record_compatibility_result register_release list_screenshots remove_screenshot list_videos update_video connect_videos disconnect_videos remove_video record_light_profile get_light_profile withdraw_light_profile])
     discovered.first(5).each do |entry|
       expect(entry.dig("annotations", "readOnlyHint")).to be(true)
       expect(entry.fetch("inputSchema")).to include("additionalProperties" => false)
@@ -153,7 +153,7 @@ RSpec.describe "Authenticated catalog MCP", type: :request do
     expect(response).to have_http_status(:forbidden)
     mcp_rpc(method: "tools/list", headers: { "Host" => "api.arcadary.org", "Origin" => "https://api.arcadary.org" })
     expect(response).to have_http_status(:ok)
-    expect(mcp_rpc(method: "tools/list").dig("result", "tools").size).to eq(18)
+    expect(mcp_rpc(method: "tools/list").dig("result", "tools").size).to eq(21)
   end
 
   it "keeps unsupported methods, missing subpaths and application failures private" do

@@ -1,7 +1,8 @@
 class McpLightProfileToolsService
   ERRORS = {
     LightProfile::InvalidInput => "invalid_input", ActiveRecord::RecordInvalid => "invalid_input", LightProfile::NotFound => "not_found",
-    LightProfile::TargetMismatch => "target_mismatch", LightProfile::RevisionConflict => "revision_conflict"
+    LightProfile::TargetMismatch => "target_mismatch", LightProfile::RevisionConflict => "revision_conflict",
+    LightProfile::LimitReached => "light_profile_limit_reached"
   }.freeze
   PROFILE_ID = LightProfileDocumentService::SCHEMA.dig(:properties, :id)
   REVISION = { type: "integer", minimum: 1 }.freeze
@@ -17,7 +18,9 @@ class McpLightProfileToolsService
     "record_light_profile" => {
       description: "Record a revision of a light profile, the declarative document the launcher interprets to drive the light strip while one of " \
         "the exact files it lists runs, after a named reviewer saw it work on those files. profile.revision must be the profile's next number " \
-        "(1 for a new one). It is public at once in release.lights. Recording the same revision again with equal arguments returns it; anything else " \
+        "(1 for a new one). It is public at once in release.lights. A release shows at most #{LightProfile::RELEASE_LIMIT} current profiles: " \
+        "a profile that would be a further one on any release its files belong to is light_profile_limit_reached, while a new revision of a " \
+        "profile already shown there is not. Recording the same revision again with equal arguments returns it; anything else " \
         "for an existing revision is revision_conflict. See docs/mcp.md#light-profiles for the rules outside the schema.",
       input: {
         profile: LightProfileDocumentService::SCHEMA,

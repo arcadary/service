@@ -3,6 +3,7 @@ require_relative "../support/log_helpers"
 
 RSpec.describe "Release", type: :request do
   include LogHelpers
+  include ActiveSupport::Testing::TimeHelpers
 
   let(:game) { create(:game, public_id: "lookup-game") }
   let!(:release) { create(:release, game: game, sha1: "abcdef0123456789abcdef0123456789abcdef01", system: "c64") }
@@ -25,6 +26,8 @@ RSpec.describe "Release", type: :request do
 
       response "200", "release and game" do
         schema "$ref" => "#/components/schemas/Release"
+        example "application/json", :chrono_trigger_multi_video, JSON.parse(Rails.root.join("spec/fixtures/files/releases/chrono_trigger_multi_video.json").read),
+          "Chrono Trigger (USA) with two connected clips", "The launcher's fixture: the entry clip offers its continuation when it ends."
         header "Cache-Control", schema: { type: :string, enum: [ "max-age=300, public" ] }
         header "ETag", schema: { type: :string }
         header "Last-Modified", schema: { type: :string }
@@ -46,18 +49,45 @@ RSpec.describe "Release", type: :request do
           end
         end
 
-        context "with a playthrough" do
+        context "with one playthrough and no connections" do
           before do
-            create(:video, release: release, public_id: "synthetic-video", media: { "format" => "fmp4", "audio" => true, "duration" => 5400.25,
-              "chapters" => [ { "start" => 0.0, "end" => 600.5, "title" => "World 1" } ] })
+            create(:video, release: release, public_id: "0c6f2a8e-3b1d-4f57-9a64-2d8e5b7c1f03", encoding_id: "5d9b1e47-8a2c-4c3f-b6e0-7f4a2d1c9e85",
+              title: "Whole game", media: { "format" => "fmp4", "audio" => true, "duration" => 5400.25, "chapters" => [ { "start" => 0.0, "end" => 600.5, "title" => "World 1" } ] })
           end
 
           run_test! do
             expect(response.parsed_body.dig("release", "videos")).to eq([
-              { "kind" => "playthrough", "url" => "https://media.example/videos/synthetic-video/index.m3u8", "duration" => 5400.25,
+              { "id" => "0c6f2a8e-3b1d-4f57-9a64-2d8e5b7c1f03", "kind" => "playthrough", "title" => "Whole game",
+                "url" => "https://media.example/videos/5d9b1e47-8a2c-4c3f-b6e0-7f4a2d1c9e85/index.m3u8", "duration" => 5400.25,
                 "chapters" => [ { "start" => 0.0, "end" => 600.5, "title" => "World 1" } ] }
             ])
           end
+        end
+
+        context "with two connected clips, as the launcher's fixture has it" do
+          let(:game) { create(:game, public_id: "chrono-trigger", title: "Chrono Trigger") }
+          let!(:release) do
+            travel_to(Time.utc(2026, 11, 29, 12)) do
+              cartridge = create(:media_file, sha1: "de5822f4f2f7a55acb8926d4c0eaa63d5d989312", size: 4_194_304, format: "smc")
+              chrono = create(:release, game: game, public_id: "754b1e4e-091a-4566-979c-b874bb4cfcc0", sha1: cartridge.sha1, system: "snes", region: "USA",
+                release_media: [ build(:release_medium, release: nil, media_file: cartridge, key: "medium-1", position: 1, label: nil) ])
+              gate = create(:video, release: chrono, public_id: "6324f606-4cbf-40bf-816f-1787e221df1a", encoding_id: "6324f606-4cbf-40bf-816f-1787e221df1a",
+                title: "First Time Gate preview", media: { "format" => "fmp4", "audio" => nil, "duration" => 292.884325, "chapters" => [
+                  { "start" => 0.0, "end" => 42.247, "title" => "Millennial Fair" }, { "start" => 42.247, "end" => 292.884, "title" => "Lucca's Telepod" }
+                ] })
+              castle = create(:video, release: chrono, public_id: "67a3c8ce-64ff-43eb-b2ec-af5d89e8948c", encoding_id: "f0c547a9-fc28-4338-a8ba-f2dc0ec60aff",
+                title: "Guardia Castle preview", media: { "format" => "fmp4", "audio" => nil, "duration" => 305.197, "chapters" => [
+                  { "start" => 0.0, "end" => 108.655, "title" => "Truce Canyon" }, { "start" => 108.655, "end" => 251.47, "title" => "Guardia Forest" },
+                  { "start" => 251.47, "end" => 305.197, "title" => "Guardia Castle" }
+                ] })
+              create(:video_connection, source_video: gate, target_video: castle, label: "Continue to Guardia Castle")
+              chrono
+            end
+          end
+
+          before { allow(Rails.application.config.x).to receive(:media_base_url).and_return("https://media.arcadary.org") }
+
+          run_test! { expect(response.parsed_body).to eq(JSON.parse(file_fixture("releases/chrono_trigger_multi_video.json").read)) }
         end
 
         context "with an authored original controller profile" do
