@@ -15,7 +15,7 @@ mise run dev
 mise run ci
 ```
 
-The catalog starts empty. The No-Intro NES DAT is reference material in
+Development and tests use separate NES v1 SQLite files. The catalog starts empty. The No-Intro NES DAT is reference material in
 [arcadary/reference-material](https://github.com/arcadary/reference-material)
 and is not imported or seeded. Catalog records are created by the operator in
 the service database. A game needs a stable slug and title. Add its NES release

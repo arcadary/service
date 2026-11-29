@@ -36,7 +36,7 @@ this repository) when the PR:
 - adds a runtime dependency;
 - changes the production persistence layout: the primary, cache, queue or cable
   SQLite database paths or migration mappings in `config/database.yml`, or the
-  persistent `storage/` volume shared with Active Storage in `config/deploy.yml`;
+  persistent database volume in `config/deploy.yml`;
 - changes what users rely on, such as commands, options, public APIs or output,
   beyond what the PR's description states.
 
