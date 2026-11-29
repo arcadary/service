@@ -1,58 +1,30 @@
-# A specific edition of a game for one system. Ordered ReleaseMedium rows attach
-# its MediaFile records. A multi-disk run depends on the relevant disks, their
-# order, and the release's startup configuration.
 class Release < ApplicationRecord
-  class InvalidSha1 < StandardError; end
-  class ReleaseNotFound < StandardError; end
-  class AmbiguousRelease < StandardError; end
+  class NotFound < StandardError; end
 
-  SYSTEMS = %w[nes snes gb gbc megadrive pcengine atari2600 c64].freeze
+  VERIFICATION_LAYERS = { emulator: "emulator", steam_machine: "machine", steam_deck: "deck" }.freeze
+  VERIFICATION_STATUSES = %w[works attention does_not_work unknown].freeze
+  LOOKUP_FIELDS = %w[game_id system region revision].freeze
 
   belongs_to :game, touch: true
-  has_many :release_media, -> { order(:position) }, dependent: :destroy, inverse_of: :release
-  has_many :media_files, through: :release_media
-  has_many :screenshots, -> { in_order_of(:kind, %w[title gameplay]).order(:id) }, dependent: :restrict_with_exception, inverse_of: :release
-  has_many :videos, -> { in_order_of(:kind, Video::KINDS).order(:position) }, dependent: :restrict_with_exception, inverse_of: :release
-  has_many :compatibility_results, -> { order(:id) }, dependent: :restrict_with_exception, inverse_of: :release
-  has_many :current_light_profile_revisions, -> { current }, through: :media_files, source: :light_profile_revisions
-  accepts_nested_attributes_for :release_media, allow_destroy: true
+  has_many :files, -> { order(:id) }, class_name: "CatalogFile", inverse_of: :release
+  has_many :pictures
 
-  attribute :public_id, :string, default: -> { SecureRandom.uuid }
-  before_validation :build_main_medium, on: :create
-  before_validation :set_first_checksum
+  validates :system, format: { with: /\A[a-z0-9]+\z/ }
+  validates :dat_name, presence: true, uniqueness: { scope: :system }
+  validates :year, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  VERIFICATION_LAYERS.each_value do |layer|
+    validates "#{layer}_status", inclusion: { in: VERIFICATION_STATUSES }
+    validates "#{layer}_reason", presence: true, if: -> { public_send("#{layer}_status") == "attention" }
+  end
 
-  validates :sha1, presence: true,
-    format: { with: /\A[0-9a-f]{40}\z/ }
-  validates :public_id, presence: true, uniqueness: true
-  validates :system, inclusion: { in: SYSTEMS }
-  validate :public_id_is_stable, on: :update
-  validate :startup_and_media
-  validate :controller_profile_matches_release
-  after_touch -> { ReleaseService.synchronize_checksum(release_id: id) }
+  after_update :schedule_lookup_purge, if: -> { (saved_changes.keys & LOOKUP_FIELDS).any? }
 
   private
-    def controller_profile_matches_release
-      ReleaseControllerProfileService.errors(release: self).each { |error| errors.add(:controller_profile, error) }
-    end
-
-    def build_main_medium
-      return if release_media.any? || !/\A[0-9a-f]{40}\z/.match?(sha1.to_s)
-
-      release_media.build(key: "main", position: 1, role: "game", media_file: MediaFile.find_or_initialize_by(sha1: sha1))
-    end
-
-    def set_first_checksum
-      first = release_media.reject(&:marked_for_destruction?).min_by { |medium| medium.position || 0 }
-      self.sha1 = first.media_file.sha1 if first&.media_file
-    end
-
-    def public_id_is_stable
-      errors.add(:public_id, "cannot change") if public_id_changed?
-    end
-
-    def startup_and_media
-      ReleaseStartupService.errors(release: self, media: release_media.reject(&:marked_for_destruction?)).each do |error|
-        errors.add(:startup, error)
+    def schedule_lookup_purge
+      ActiveRecord.after_all_transactions_commit do
+        files.pluck(:sha1).each_slice(30) do |checksums|
+          CdnService.purge_later(files: checksums.map { |sha1| CatalogService.file_url(sha1: sha1) })
+        end
       end
     end
 end

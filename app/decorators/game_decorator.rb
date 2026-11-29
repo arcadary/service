@@ -1,20 +1,14 @@
 class GameDecorator
-  VERSION = 2
+  DOC_VERSION = 1
 
   def self.decorate(game)
-    new(game)
-  end
-
-  def self.version
-    [ VERSION, *ScreenshotDecorator.version ]
-  end
-
-  def initialize(game)
-    @game = game
-    @screenshot = game.selected_screenshot
-  end
-
-  def as_json(*)
-    { id: @game.public_id, title: @game.title, screenshot: @screenshot && ScreenshotDecorator.decorate(@screenshot).as_json }
+    cover = game.cover_picture || game.pictures.find { |picture| picture.kind == "title" }
+    game.slice(:title, :developer, :genre, :players, :about, :impact, :significance).merge(
+      "id" => game.public_id, "year" => game.releases.filter_map(&:year).min,
+      "cover_picture" => cover && PictureDecorator.decorate(cover),
+      "releases" => game.releases.map { |release| ReleaseDecorator.decorate(release) },
+      "pictures" => game.pictures.map { |picture| PictureDecorator.decorate(picture) },
+      "videos" => game.videos.map { |video| VideoDecorator.decorate(video) }
+    )
   end
 end

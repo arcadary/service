@@ -29,7 +29,7 @@ Rails.application.configure do
   config.action_controller.allow_forgery_protection = false
 
   # Store uploaded files on the local file system in a temporary directory.
-  config.active_storage.service = :test_media
+  config.x.local_media_root = Rails.root.join("tmp/media")
   config.x.uploads_root = Rails.root.join("tmp/uploads")
   config.x.media_base_url = "https://media.example"
 

@@ -27,6 +27,6 @@ module ScreenshotHelpers
   end
 
   def upload_screenshot(release:, kind: "gameplay", bytes: png)
-    ScreenshotService.create(upload_id: confirmed_screenshot(bytes: bytes).public_id, release_id: release.public_id, kind: kind)
+    ScreenshotService.create(upload_id: confirmed_screenshot(bytes: bytes).public_id, release_id: release.id, kind: kind, licence: "CC BY 4.0", uploader: "Uploader")
   end
 end

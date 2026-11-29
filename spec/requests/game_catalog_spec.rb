@@ -1,0 +1,117 @@
+require "swagger_helper"
+require_relative "../support/log_helpers"
+
+RSpec.describe "Public game catalog", type: :request do
+  include LogHelpers
+  include ActiveSupport::Testing::TimeHelpers
+
+  let(:file) { create(:catalog_file) }
+  let(:game) { file.release.game }
+
+  def self.openapi(schema)
+    schema.to_h do |key, value|
+      converted = case value
+      when Hash then openapi(value)
+      when Array then value.map { |item| item.is_a?(Hash) ? openapi(item) : item }
+      else value
+      end
+      [ key, converted ]
+    end.tap do |result|
+      if result[:type].is_a?(Array)
+        result[:type] = result[:type].first
+        result[:nullable] = true
+      end
+    end
+  end
+
+  error = ->(code) { CatalogDocumentSchema.object(error: { type: "string", enum: [ code ] }) }
+  cache = ->(seconds) { { type: :string, enum: [ "public, max-age=0, s-maxage=#{seconds}" ] } }
+
+  path "/v1/files/{sha1}.json" do
+    get "Find the game and release metadata for a file" do
+      produces "application/json"
+      parameter name: :sha1, in: :path, schema: CatalogDocumentSchema::SHA1, required: true
+      let(:sha1) { file.sha1 }
+
+      response "200", "known file" do
+        schema openapi(CatalogDocumentSchema::LOOKUP)
+        header "Cache-Control", schema: cache.call(604800)
+        run_test! do
+          expect(response.parsed_body).to eq("sha1" => file.sha1, "status" => "verified", "game_id" => game.public_id,
+            "system" => "nes", "region" => "USA", "revision" => nil)
+          expect(response.headers["Cache-Control"].split(", ").sort).to eq(%w[max-age=0 public s-maxage=604800])
+          expect(response.headers["Set-Cookie"]).to be_nil
+        end
+      end
+
+      response "404", "unknown checksum" do
+        let(:sha1) { "0" * 40 }
+        schema error.call("not_found")
+        header "Cache-Control", schema: cache.call(3600)
+        run_test! { expect(response.headers["Cache-Control"]).to match(/s-maxage=3600/) }
+      end
+
+      response "400", "invalid checksum" do
+        let(:sha1) { "bad" }
+        schema error.call("invalid_sha1")
+        run_test! { expect(response.headers["Cache-Control"]).to eq("no-store") }
+      end
+    end
+  end
+
+  path "/v1/games/{public_id}.json" do
+    get "Read the game page" do
+      produces "application/json"
+      parameter name: :public_id, in: :path, schema: { type: :string }, required: true
+      parameter name: :"If-None-Match", in: :header, schema: { type: :string }, required: false
+      let(:public_id) { game.public_id }
+
+      response "200", "game page" do
+        before do
+          file.release.update!(year: 1990)
+          create(:release, game: game, year: 1988, machine_status: "works")
+        end
+        schema openapi(CatalogDocumentSchema::GAME)
+        header "Cache-Control", schema: cache.call(86400)
+        header "ETag", schema: { type: :string }
+        header "Last-Modified", schema: { type: :string }
+        run_test! do
+          expect(response.parsed_body).to include("year" => 1988, "cover_picture" => nil)
+          expect(response.parsed_body.dig("releases", 1, "verification", "steam_machine", "status")).to eq("works")
+          expect(response.headers["ETag"]).to match(/\A"[^"]+"\z/)
+          expect(response.headers["Last-Modified"]).to eq(game.reload.updated_at.httpdate)
+          expect(response.headers["Cache-Control"].split(", ").sort).to eq(%w[max-age=0 public s-maxage=86400])
+          expect(response.headers["Set-Cookie"]).to be_nil
+        end
+      end
+
+      response "304", "conditional request matched" do
+        let(:"If-None-Match") do
+          get "/v1/games/#{public_id}.json"
+          response.headers.fetch("ETag")
+        end
+        header "Cache-Control", schema: cache.call(86400)
+        header "ETag", schema: { type: :string }
+        run_test! { expect(response.body).to be_empty }
+      end
+
+      response "404", "unknown game" do
+        let(:public_id) { "unknown" }
+        schema error.call("not_found")
+        run_test!
+      end
+    end
+  end
+
+  it "changes the game validator after a file changes, without logging the lookup" do
+    get "/v1/games/#{game.public_id}.json"
+    old_etag = response.headers.fetch("ETag")
+    travel 1.second
+    file.update!(status: "unverified")
+    expect(captured_log { get "/v1/files/#{file.sha1}.json" }).not_to include(file.sha1)
+    get "/v1/games/#{game.public_id}.json", headers: { "If-None-Match" => old_etag }
+    expect(response).to have_http_status(:ok)
+    expect(response.headers["ETag"]).not_to eq(old_etag)
+    expect(response.parsed_body.dig("releases", 0, "files", 0, "status")).to eq("unverified")
+  end
+end

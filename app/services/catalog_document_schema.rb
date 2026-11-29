@@ -1,0 +1,30 @@
+module CatalogDocumentSchema
+  NULL_TEXT = { type: [ "string", "null" ] }.freeze
+  NULL_NUMBER = { type: [ "integer", "null" ] }.freeze
+  TEXT = { type: "string" }.freeze
+  INTEGER = { type: "integer" }.freeze
+  SHA1 = { type: "string", pattern: "^[0-9a-f]{40}$" }.freeze
+  FILE_STATUS = { type: "string", enum: CatalogFile::STATUSES }.freeze
+
+  def self.object(**properties)
+    { type: "object", additionalProperties: false, required: properties.keys.map(&:to_s), properties: properties }
+  end
+
+  def self.array(items)
+    { type: "array", items: items }
+  end
+
+  FILE = object(sha1: SHA1, status: FILE_STATUS).freeze
+  LOOKUP = object(sha1: SHA1, status: FILE_STATUS, game_id: TEXT, system: TEXT, region: NULL_TEXT, revision: NULL_TEXT).freeze
+  PICTURE = object(system: TEXT, kind: { type: "string", enum: Picture::KINDS }, position: INTEGER,
+    width: INTEGER, height: INTEGER, licence: TEXT, url: TEXT).freeze
+  VIDEO = object(id: TEXT, system: TEXT, kind: { type: "string", enum: Video::KINDS }, title: TEXT, position: INTEGER,
+    duration: INTEGER, url: TEXT, chapters: array(object(start: { type: "number" }, title: TEXT))).freeze
+  VERIFICATION = object(status: { type: "string", enum: Release::VERIFICATION_STATUSES }, reason: NULL_TEXT,
+    core_version: NULL_TEXT, tested_at: NULL_TEXT.merge(format: "date-time")).freeze
+  RELEASE = object(system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
+    files: array(FILE), verification: object(emulator: VERIFICATION, steam_machine: VERIFICATION, steam_deck: VERIFICATION)).freeze
+  GAME = object(id: TEXT, title: TEXT, developer: NULL_TEXT, genre: NULL_TEXT, players: NULL_NUMBER, about: NULL_TEXT,
+    impact: NULL_TEXT, significance: NULL_TEXT, year: NULL_NUMBER, cover_picture: PICTURE.merge(type: [ "object", "null" ]),
+    releases: array(RELEASE), pictures: array(PICTURE), videos: array(VIDEO)).freeze
+end

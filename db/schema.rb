@@ -10,281 +10,147 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_000000) do
-  create_table "active_storage_attachments", force: :cascade do |t|
-    t.string "name", null: false
-    t.string "record_type", null: false
-    t.bigint "record_id", null: false
-    t.bigint "blob_id", null: false
-    t.datetime "created_at", null: false
-    t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
-    t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
-  end
-
-  create_table "active_storage_blobs", force: :cascade do |t|
-    t.string "key", null: false
-    t.string "filename", null: false
-    t.string "content_type"
-    t.text "metadata"
-    t.string "service_name", null: false
-    t.bigint "byte_size", null: false
-    t.string "checksum"
-    t.datetime "created_at", null: false
-    t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
-  end
-
-  create_table "active_storage_variant_records", force: :cascade do |t|
-    t.bigint "blob_id", null: false
-    t.string "variation_digest", null: false
-    t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
-  end
-
-  create_table "catalog_mutations", force: :cascade do |t|
-    t.string "idempotency_key", null: false
-    t.string "fingerprint", null: false
-    t.string "operation", null: false
-    t.string "admin_name", null: false
-    t.text "reason", null: false
-    t.json "record_changes", default: [], null: false
-    t.json "result", default: {}, null: false
-    t.datetime "created_at", null: false
-    t.index ["idempotency_key"], name: "index_catalog_mutations_on_idempotency_key", unique: true
-  end
-
-  create_table "compatibility_result_videos", id: false, force: :cascade do |t|
-    t.integer "compatibility_result_id", null: false
-    t.integer "video_id", null: false
-    t.index ["compatibility_result_id", "video_id"], name: "index_compatibility_result_videos_unique", unique: true
-    t.index ["video_id"], name: "index_compatibility_result_videos_on_video_id"
-  end
-
-  create_table "compatibility_results", force: :cascade do |t|
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_000000) do
+  create_table "files", force: :cascade do |t|
+    t.text "sha1", null: false
     t.integer "release_id", null: false
-    t.string "sha1", null: false
-    t.string "device", null: false
-    t.string "status", null: false
-    t.string "core", null: false
-    t.string "core_version", null: false
-    t.string "startup_revision", null: false
-    t.datetime "tested_at", null: false
-    t.text "observed", null: false
-    t.text "limits", null: false
-    t.string "reason"
-    t.json "requires_input", default: [], null: false
-    t.string "reviewer", null: false
-    t.string "retry_key", null: false
-    t.string "fingerprint", null: false
+    t.text "status", null: false
+    t.text "source", null: false
+    t.text "note"
+    t.integer "size"
     t.datetime "created_at", null: false
-    t.index ["release_id", "device", "id"], name: "index_compatibility_results_on_release_id_and_device_and_id"
-    t.index ["retry_key"], name: "index_compatibility_results_on_retry_key", unique: true
-  end
-
-  create_table "game_identities", force: :cascade do |t|
-    t.integer "game_id", null: false
-    t.string "key", null: false
-    t.index ["game_id"], name: "index_game_identities_on_game_id"
-    t.index ["key"], name: "index_game_identities_on_key", unique: true
+    t.datetime "updated_at", null: false
+    t.index ["release_id"], name: "index_files_on_release_id"
+    t.index ["sha1"], name: "index_files_on_sha1", unique: true
+    t.check_constraint "length(sha1) = 40 AND length(CAST(sha1 AS BLOB)) = 40 AND sha1 NOT GLOB '*[^0-9a-f]*'", name: "files_sha1"
+    t.check_constraint "source != 'admin' OR length(trim(coalesce(note, ''))) > 0", name: "files_admin_note"
+    t.check_constraint "source IN ('dat', 'admin')", name: "files_source"
+    t.check_constraint "status IN ('verified', 'unverified')", name: "files_status"
   end
 
   create_table "games", force: :cascade do |t|
-    t.string "public_id", null: false
-    t.string "title", null: false
+    t.text "public_id", null: false
+    t.text "title", null: false
+    t.text "developer"
+    t.text "genre"
+    t.integer "players"
+    t.text "about"
+    t.text "impact"
+    t.text "significance"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.boolean "catalog_curated", default: false, null: false
-    t.string "screenshot_licence", default: "", null: false
-    t.integer "authoring_revision", default: 0, null: false
-    t.json "authored_fields", default: [], null: false
-    t.json "title_aliases", default: [], null: false
-    t.string "source_title"
-    t.integer "retired_into_game_id"
+    t.integer "cover_picture_id"
     t.index ["public_id"], name: "index_games_on_public_id", unique: true
-    t.index ["retired_into_game_id"], name: "index_games_on_retired_into_game_id"
   end
 
-  create_table "light_profile_revision_files", id: false, force: :cascade do |t|
-    t.integer "light_profile_revision_id", null: false
-    t.integer "media_file_id", null: false
-    t.index ["light_profile_revision_id", "media_file_id"], name: "index_light_profile_revision_files_unique", unique: true
-    t.index ["media_file_id"], name: "index_light_profile_revision_files_on_media_file_id"
-  end
-
-  create_table "light_profile_revisions", force: :cascade do |t|
-    t.integer "light_profile_id", null: false
-    t.integer "number", null: false
-    t.json "document", null: false
-    t.text "observed", null: false
-    t.string "reviewer", null: false
-    t.datetime "created_at", null: false
-    t.datetime "withdrawn_at"
-    t.text "withdrawal_reason"
-    t.index ["light_profile_id", "number"], name: "index_light_profile_revisions_on_light_profile_id_and_number", unique: true
-  end
-
-  create_table "light_profiles", force: :cascade do |t|
-    t.string "public_id", null: false
-    t.string "system", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["public_id"], name: "index_light_profiles_on_public_id", unique: true
-  end
-
-  create_table "media_files", force: :cascade do |t|
-    t.string "sha1", null: false
-    t.bigint "size"
-    t.string "format"
-    t.string "crc32"
-    t.string "md5"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.integer "authoring_revision", default: 0, null: false
-    t.json "authored_fields", default: [], null: false
-    t.bigint "source_size"
-    t.string "source_format"
-    t.string "source_crc32"
-    t.string "source_md5"
-    t.index ["sha1"], name: "index_media_files_on_sha1", unique: true
-  end
-
-  create_table "release_media", force: :cascade do |t|
+  create_table "pictures", force: :cascade do |t|
+    t.integer "game_id", null: false
+    t.text "system", null: false
     t.integer "release_id", null: false
-    t.integer "media_file_id", null: false
-    t.string "key", null: false
+    t.integer "upload_id", null: false
+    t.text "kind", null: false
     t.integer "position", null: false
-    t.string "label"
-    t.string "role", null: false
+    t.text "storage_key", null: false
+    t.text "sha256", null: false
+    t.integer "width", null: false
+    t.integer "height", null: false
+    t.text "licence", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["media_file_id"], name: "index_release_media_on_media_file_id"
-    t.index ["release_id", "key"], name: "index_release_media_on_release_id_and_key", unique: true
-    t.index ["release_id", "position"], name: "index_release_media_on_release_id_and_position", unique: true
-    t.index ["release_id"], name: "index_release_media_on_release_id"
+    t.index ["game_id", "sha256"], name: "index_pictures_on_game_id_and_sha256", unique: true
+    t.index ["game_id", "system", "kind", "position"], name: "index_pictures_on_game_id_and_system_and_kind_and_position", unique: true
+    t.index ["storage_key"], name: "index_pictures_on_storage_key", unique: true
+    t.check_constraint "kind IN ('title', 'gameplay')", name: "pictures_kind"
   end
 
   create_table "releases", force: :cascade do |t|
     t.integer "game_id", null: false
-    t.string "sha1", null: false
-    t.string "system", null: false
-    t.string "region"
-    t.string "revision"
+    t.text "system", null: false
+    t.text "region"
+    t.text "revision"
+    t.text "label"
+    t.integer "year"
+    t.text "publisher"
+    t.text "dat_name", null: false
+    t.text "emulator_status", default: "unknown", null: false
+    t.text "emulator_reason"
+    t.text "emulator_core_version"
+    t.datetime "emulator_tested_at"
+    t.text "machine_status", default: "unknown", null: false
+    t.text "machine_reason"
+    t.text "machine_core_version"
+    t.datetime "machine_tested_at"
+    t.text "deck_status", default: "unknown", null: false
+    t.text "deck_reason"
+    t.text "deck_core_version"
+    t.datetime "deck_tested_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.string "source_title"
-    t.string "public_id", null: false
-    t.json "startup"
-    t.integer "authoring_revision", default: 0, null: false
-    t.json "authored_fields", default: [], null: false
-    t.string "source_system"
-    t.string "source_region"
-    t.string "source_revision"
-    t.json "controller_profile"
-    t.integer "source_game_id"
     t.index ["game_id"], name: "index_releases_on_game_id"
-    t.index ["public_id"], name: "index_releases_on_public_id", unique: true
-    t.index ["sha1"], name: "index_releases_on_sha1"
-    t.index ["source_game_id"], name: "index_releases_on_source_game_id"
-  end
-
-  create_table "screenshots", force: :cascade do |t|
-    t.integer "release_id", null: false
-    t.integer "blob_id", null: false
-    t.string "kind", null: false
-    t.integer "width", null: false
-    t.integer "height", null: false
-    t.string "sha256", null: false
-    t.string "licence", default: "", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.string "public_id", null: false
-    t.index ["blob_id"], name: "index_screenshots_on_blob_id"
-    t.index ["public_id"], name: "index_screenshots_on_public_id", unique: true
-    t.index ["release_id", "sha256"], name: "index_screenshots_on_release_id_and_sha256", unique: true
-    t.index ["release_id"], name: "index_screenshots_on_release_id"
-    t.index ["release_id"], name: "index_screenshots_on_release_id_title", unique: true, where: "kind = 'title'"
-    t.index ["sha256"], name: "index_screenshots_on_sha256"
+    t.index ["system", "dat_name"], name: "index_releases_on_system_and_dat_name", unique: true
+    t.check_constraint "deck_status != 'attention' OR length(trim(coalesce(deck_reason, ''))) > 0", name: "releases_deck_attention_reason"
+    t.check_constraint "deck_status IN ('works', 'attention', 'does_not_work', 'unknown')", name: "releases_deck_status"
+    t.check_constraint "emulator_status != 'attention' OR length(trim(coalesce(emulator_reason, ''))) > 0", name: "releases_emulator_attention_reason"
+    t.check_constraint "emulator_status IN ('works', 'attention', 'does_not_work', 'unknown')", name: "releases_emulator_status"
+    t.check_constraint "machine_status != 'attention' OR length(trim(coalesce(machine_reason, ''))) > 0", name: "releases_machine_attention_reason"
+    t.check_constraint "machine_status IN ('works', 'attention', 'does_not_work', 'unknown')", name: "releases_machine_status"
   end
 
   create_table "upload_files", force: :cascade do |t|
     t.integer "upload_id", null: false
-    t.string "name", null: false
-    t.bigint "byte_size", null: false
-    t.string "sha256"
-    t.string "content_type", null: false
+    t.text "name", null: false
+    t.integer "byte_size", null: false
+    t.integer "received_bytes", null: false
+    t.text "sha256"
+    t.text "content_type", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.bigint "received_bytes", null: false
     t.index ["upload_id", "name"], name: "index_upload_files_on_upload_id_and_name", unique: true
   end
 
   create_table "uploads", force: :cascade do |t|
-    t.string "public_id", null: false
-    t.string "kind", null: false
-    t.string "state", null: false
-    t.string "rejection_reason"
-    t.json "media"
+    t.text "public_id", null: false
+    t.text "kind", null: false
+    t.text "state", default: "open", null: false
+    t.text "rejection_reason"
+    t.text "uploader", null: false
     t.datetime "expires_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["expires_at"], name: "index_uploads_on_expires_at"
     t.index ["public_id"], name: "index_uploads_on_public_id", unique: true
-  end
-
-  create_table "video_connections", force: :cascade do |t|
-    t.integer "source_video_id", null: false
-    t.integer "target_video_id", null: false
-    t.integer "position", null: false
-    t.string "label"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["source_video_id", "position"], name: "index_video_connections_on_source_video_id_and_position", unique: true
-    t.index ["source_video_id", "target_video_id"], name: "index_video_connections_on_source_video_id_and_target_video_id", unique: true
-    t.index ["target_video_id"], name: "index_video_connections_on_target_video_id"
-  end
-
-  create_table "video_encodings", force: :cascade do |t|
-    t.string "public_id", null: false
-    t.integer "video_id", null: false
-    t.string "source_sha1", null: false
-    t.json "capture", null: false
-    t.json "verification"
-    t.json "files", null: false
-    t.json "media", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["public_id"], name: "index_video_encodings_on_public_id", unique: true
-    t.index ["video_id"], name: "index_video_encodings_on_video_id", unique: true
+    t.check_constraint "kind IN ('screenshot', 'video')", name: "uploads_kind"
+    t.check_constraint "state IN ('open', 'checking', 'confirmed', 'rejected', 'used')", name: "uploads_state"
   end
 
   create_table "videos", force: :cascade do |t|
-    t.string "public_id", null: false
-    t.integer "release_id", null: false
-    t.string "kind", null: false
+    t.text "public_id", null: false
+    t.integer "game_id", null: false
+    t.text "system", null: false
+    t.integer "file_id", null: false
+    t.integer "upload_id", null: false
+    t.text "kind", null: false
+    t.text "title", null: false
+    t.integer "position", null: false
+    t.text "storage_key", null: false
+    t.integer "duration", null: false
+    t.json "chapters", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.integer "position", null: false
-    t.string "title", null: false
+    t.index ["game_id", "system", "kind", "position"], name: "index_videos_on_game_id_and_system_and_kind_and_position", unique: true
     t.index ["public_id"], name: "index_videos_on_public_id", unique: true
-    t.index ["release_id", "kind", "position"], name: "index_videos_on_release_id_and_kind_and_position", unique: true
-    t.index ["release_id"], name: "index_videos_on_release_id"
+    t.index ["storage_key"], name: "index_videos_on_storage_key", unique: true
+    t.check_constraint "kind IN ('playthrough')", name: "videos_kind"
   end
 
-  add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
-  add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
-  add_foreign_key "compatibility_results", "releases"
-  add_foreign_key "game_identities", "games"
-  add_foreign_key "games", "games", column: "retired_into_game_id"
-  add_foreign_key "light_profile_revision_files", "light_profile_revisions"
-  add_foreign_key "light_profile_revision_files", "media_files"
-  add_foreign_key "light_profile_revisions", "light_profiles"
-  add_foreign_key "release_media", "media_files"
-  add_foreign_key "release_media", "releases"
+  add_foreign_key "files", "releases"
+  add_foreign_key "games", "pictures", column: "cover_picture_id", on_delete: :nullify
+  add_foreign_key "pictures", "games"
+  add_foreign_key "pictures", "releases"
+  add_foreign_key "pictures", "uploads"
   add_foreign_key "releases", "games"
-  add_foreign_key "releases", "games", column: "source_game_id"
-  add_foreign_key "screenshots", "active_storage_blobs", column: "blob_id"
-  add_foreign_key "screenshots", "releases"
   add_foreign_key "upload_files", "uploads"
-  add_foreign_key "video_connections", "videos", column: "source_video_id"
-  add_foreign_key "video_connections", "videos", column: "target_video_id"
-  add_foreign_key "video_encodings", "videos"
-  add_foreign_key "videos", "releases"
+  add_foreign_key "videos", "files"
+  add_foreign_key "videos", "games"
+  add_foreign_key "videos", "uploads"
 end

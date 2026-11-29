@@ -8,7 +8,7 @@ RSpec.describe "Uploads", type: :request do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:Authorization) { admin_authorization }
-  let(:upload) { UploadService.create(kind: "screenshot") }
+  let(:upload) { UploadService.create(kind: "screenshot", uploader: "Uploader") }
   let(:upload_id) { upload.public_id }
   let(:file) { png }
   let(:"Content-Digest") { content_digest(file) }
@@ -61,7 +61,7 @@ RSpec.describe "Uploads", type: :request do
           let(:Authorization) { "Basic wrong" } if status == "401"
           let(:upload_id) { "unknown" } if status == "404"
           let(:"Content-Digest") { content_digest("other") } if status == "422"
-          before { put_file && UploadService.confirm(upload_id: upload_id) } if status == "409"
+          before { put_file && UploadService.confirm(upload_id: upload_id, uploader: "Uploader") } if status == "409"
           before { upload && travel(25.hours) } if status == "410"
           let(:file) { png(chunks: [ png_chunk("tEXt", "a" * 1.megabyte) ]) } if status == "413"
           before { stub_const("Upload::QUOTA_BYTES", 10) } if status == "507"
@@ -77,7 +77,7 @@ RSpec.describe "Uploads", type: :request do
     get "An upload's state and files" do
       produces "application/json"
       security [ private_service_basic: [] ]
-      description "Lists every file with its size, the bytes received so far, whether it is complete and, once complete, its SHA-256, so an interrupted upload resumes by sending what is missing. States: requested, receiving, checking (confirm_upload is checking it in the background), confirmed, rejected (with rejection_reason) and used."
+      description "Lists every file with its size, the bytes received so far, whether it is complete and, once complete, its SHA-256, so an interrupted upload resumes by sending what is missing. States: open, checking (confirm_upload is checking it in the background), confirmed, rejected (with rejection_reason) and used."
       parameter name: :upload_id, in: :path, required: true, schema: { type: :string }
 
       response "200", "upload" do
@@ -85,13 +85,19 @@ RSpec.describe "Uploads", type: :request do
         header "Cache-Control", schema: { type: :string, enum: [ "no-store" ] }
         before { put_file }
         run_test! do
-          expect(response.parsed_body).to include("state" => "receiving", "files" => [ include("name" => "screenshot.png") ])
+          expect(response.parsed_body).to include("state" => "open", "files" => [ include("name" => "screenshot.png") ])
         end
       end
 
       response "404", "unknown upload" do
         schema error_schema.call(%w[not_found])
         let(:upload_id) { "unknown" }
+        run_test!
+      end
+
+      response "410", "expired upload" do
+        schema error_schema.call(%w[upload_expired])
+        before { upload && travel(25.hours) }
         run_test!
       end
     end
@@ -103,7 +109,7 @@ RSpec.describe "Uploads", type: :request do
     expect(response).to have_http_status(:ok)
     put_file(bytes: png(pixel: "\xff\0\0\xff".b))
     expect(response).to have_http_status(:conflict)
-    video = UploadService.create(kind: "video")
+    video = UploadService.create(kind: "video", uploader: "Uploader")
     put_file(id: video.public_id, name: "low/index.m3u8", bytes: "#EXTM3U\n", content_type: "application/vnd.apple.mpegurl")
     expect(response.parsed_body.fetch("name")).to eq("low/index.m3u8")
     expect(UploadStorageService.read(upload: video, name: "low/index.m3u8")).to eq("#EXTM3U\n")
@@ -139,7 +145,7 @@ RSpec.describe "Uploads", type: :request do
   end
 
   describe "a file in parts" do
-    let(:video) { UploadService.create(kind: "video") }
+    let(:video) { UploadService.create(kind: "video", uploader: "Uploader") }
     let(:segment) { ("\x47".b + "\0".b * 187) * 6 }
 
     def put_part(range, bytes: segment, name: "media.ts", content_type: "video/mp2t", total: bytes.bytesize, body: bytes[range],
@@ -227,15 +233,15 @@ RSpec.describe "Uploads", type: :request do
 
     it "tells the client the part size and refuses to confirm until every file is complete" do
       host! "localhost"
-      requested = mcp_tool(name: "request_upload", type: "screenshot")
+      requested = mcp_tool(name: "request_upload", type: "screenshot", uploader: "Uploader")
       expect(requested.fetch("limits")).to include("part_bytes" => 32.megabytes)
       upload_id = requested.fetch("upload_id")
       path = "/v1/uploads/#{upload_id}/files/title.png"
       [ 0..39, 40..(png.bytesize - 1) ].each_with_index do |range, index|
         put_upload_file(path, bytes: png[range], content_type: "image/png", headers: { "Content-Range" => "bytes #{range.begin}-#{range.end}/#{png.bytesize}" })
-        expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to eq("code" => "upload_incomplete") if index.zero?
+        expect(mcp_tool(name: "confirm_upload", upload_id: upload_id, uploader: "Uploader")).to eq("code" => "upload_incomplete") if index.zero?
       end
-      expect(mcp_tool(name: "confirm_upload", upload_id: upload_id).fetch("state")).to eq("checking")
+      expect(mcp_tool(name: "confirm_upload", upload_id: upload_id, uploader: "Uploader").fetch("state")).to eq("checking")
     end
   end
 end

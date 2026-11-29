@@ -21,9 +21,6 @@ Rails.application.configure do
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
-  if %w[R2_PUBLIC_BUCKET R2_ENDPOINT R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY].all? { |name| ENV[name].present? }
-    config.active_storage.service = :r2_media
-  end
   config.x.media_base_url = "https://media.arcadary.org"
   config.x.cdn_purge = true
   config.after_initialize { CdnService.secrets } unless ENV["SECRET_KEY_BASE_DUMMY"]

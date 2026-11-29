@@ -29,28 +29,28 @@ class ScreenshotPngService
       png = pixels.pngsave_buffer(strip: true)
       { bytes: png, width: pixels.width, height: pixels.height, sha256: Digest::SHA256.hexdigest(png) }
     rescue Vips::Error
-      raise Screenshot::InvalidImage
+      raise Picture::InvalidImage
     ensure
       Vips.vips_error_clear
     end
     def validate_chunks
-      raise Screenshot::InvalidImage unless @bytes.start_with?(SIGNATURE)
+      raise Picture::InvalidImage unless @bytes.start_with?(SIGNATURE)
 
       offset = SIGNATURE.bytesize
       header = false
       data = false
       while offset < @bytes.bytesize
         length, type = @bytes.byteslice(offset, 8)&.unpack("Na4")
-        raise Screenshot::InvalidImage unless length && offset + length + 12 <= @bytes.bytesize
+        raise Picture::InvalidImage unless length && offset + length + 12 <= @bytes.bytesize
 
         payload = @bytes.byteslice(offset + 8, length)
         crc = @bytes.byteslice(offset + 8 + length, 4).unpack1("N")
-        raise Screenshot::InvalidImage unless Zlib.crc32(type + payload) == crc
-        raise Screenshot::InvalidImage if %w[acTL fcTL fdAT].include?(type)
-        raise Screenshot::InvalidImage if !header && type != "IHDR"
+        raise Picture::InvalidImage unless Zlib.crc32(type + payload) == crc
+        raise Picture::InvalidImage if %w[acTL fcTL fdAT].include?(type)
+        raise Picture::InvalidImage if !header && type != "IHDR"
 
         if type == "IHDR"
-          raise Screenshot::InvalidImage if header || length != 13
+          raise Picture::InvalidImage if header || length != 13
 
           validate_dimensions(payload.unpack("NN"))
           header = true
@@ -58,17 +58,17 @@ class ScreenshotPngService
         data = true if type == "IDAT"
         offset += length + 12
         if type == "IEND"
-          raise Screenshot::InvalidImage unless length.zero? && data && offset == @bytes.bytesize
+          raise Picture::InvalidImage unless length.zero? && data && offset == @bytes.bytesize
 
           return
         end
       end
-      raise Screenshot::InvalidImage
+      raise Picture::InvalidImage
     end
 
     def validate_dimensions(dimensions)
-      dimensions.zip(LIMITS.fetch(@system)).each do |value, maximum|
-        raise Screenshot::InvalidImage unless value.positive? && value <= maximum
+      dimensions.zip(LIMITS.fetch(@system, LIMITS.fetch("nes"))).each do |value, maximum|
+        raise Picture::InvalidImage unless value.positive? && value <= maximum
       end
     end
 end
