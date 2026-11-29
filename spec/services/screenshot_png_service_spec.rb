@@ -23,19 +23,19 @@ RSpec.describe ScreenshotPngService do
     it "accepts the fixed #{system} ceilings and rejects either dimension beyond them before decoding" do
       expect(decode(png(width: width, height: height), system: system).slice(:width, :height)).to eq(width: width, height: height)
       expect(Vips::Image).not_to receive(:pngload_buffer)
-      expect { decode(png(width: width + 1, height: 1), system: system) }.to raise_error(Screenshot::InvalidImage)
-      expect { decode(png(width: 1, height: height + 1), system: system) }.to raise_error(Screenshot::InvalidImage)
+      expect { decode(png(width: width + 1, height: 1), system: system) }.to raise_error(Picture::InvalidImage)
+      expect { decode(png(width: 1, height: height + 1), system: system) }.to raise_error(Picture::InvalidImage)
     end
   end
 
   it "rejects malformed, animated and truncated PNGs, including corrupt compressed pixels" do
     broken_pixels = ScreenshotPngService::SIGNATURE + png_chunk("IHDR", [ 2, 2, 8, 6, 0, 0, 0 ].pack("NNC5")) + png_chunk("IDAT", "broken") + png_chunk("IEND", "")
     [ "not a PNG", png.byteslice(0...-1), png(chunks: [ png_chunk("acTL", [ 1, 0 ].pack("NN")) ]), broken_pixels ].each do |bytes|
-      expect { decode(bytes) }.to raise_error(Screenshot::InvalidImage)
+      expect { decode(bytes) }.to raise_error(Picture::InvalidImage)
     end
     zero_dimensions = png
     zero_dimensions[8, 25] = png_chunk("IHDR", [ 0, 2, 8, 6, 0, 0, 0 ].pack("NNC5"))
-    expect { decode(zero_dimensions) }.to raise_error(Screenshot::InvalidImage)
+    expect { decode(zero_dimensions) }.to raise_error(Picture::InvalidImage)
   end
 
   it "rejects PNGs libvips warns about without writing to stderr" do
@@ -47,7 +47,7 @@ RSpec.describe ScreenshotPngService do
     end
 
     expect do
-      corrupt.each { |bytes| expect { decode(bytes) }.to raise_error(Screenshot::InvalidImage) }
+      corrupt.each { |bytes| expect { decode(bytes) }.to raise_error(Picture::InvalidImage) }
     end.not_to output.to_stderr_from_any_process
   end
 end

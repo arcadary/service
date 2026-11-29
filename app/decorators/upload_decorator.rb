@@ -10,7 +10,7 @@ class UploadDecorator
   def as_json(*)
     {
       "upload_id" => @upload.public_id, "type" => @upload.kind, "state" => @upload.state,
-      "expires_at" => @upload.expires_at.iso8601, "rejection_reason" => @upload.rejection_reason,
+      "uploader" => @upload.uploader, "expires_at" => @upload.expires_at.iso8601, "rejection_reason" => @upload.rejection_reason,
       "files" => @upload.files.map { |file| UploadFileDecorator.decorate(file).as_json }
     }
   end

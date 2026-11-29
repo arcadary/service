@@ -2,8 +2,8 @@ module ConditionalGet
   extend ActiveSupport::Concern
 
   private
-    def answer_not_modified(record:, version:, max_age: 5.minutes)
-      expires_in max_age, public: true
-      fresh_when(etag: [ version, record ], last_modified: record.updated_at, public: true)
+    def answer_not_modified(record:, version:, shared_max_age:)
+      expires_in 0, public: true, "s-maxage": shared_max_age.to_i
+      fresh_when(strong_etag: [ version, record.id, record.updated_at ], last_modified: record.updated_at, public: true, template: false)
     end
 end

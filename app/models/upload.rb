@@ -14,8 +14,7 @@ class Upload < ApplicationRecord
   LIFETIME = 24.hours
   QUOTA_BYTES = 10.gigabytes
   PART_BYTES = 32.megabytes
-  STATES = %w[requested receiving checking confirmed rejected used].freeze
-  RECEIVING = %w[requested receiving].freeze
+  STATES = %w[open checking confirmed rejected used].freeze
   LIMITS = {
     "screenshot" => { file_bytes: { "image/png" => 1.megabyte }, upload_bytes: 1.megabyte, files: 1 },
     "video" => { file_bytes: { "application/vnd.apple.mpegurl" => 1.megabyte, "video/mp2t" => 8.megabytes, "video/mp4" => 480.megabytes,
@@ -29,6 +28,7 @@ class Upload < ApplicationRecord
 
   validates :kind, inclusion: { in: LIMITS.keys }
   validates :state, inclusion: { in: STATES }
+  validates :uploader, presence: true, length: { maximum: 200 }
   attr_readonly :public_id, :kind, :expires_at
 
   def limits

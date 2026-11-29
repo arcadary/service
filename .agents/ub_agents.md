@@ -25,9 +25,8 @@ your worktree; never install globally.
 
 Only the integrator merges, by squash, once the checks above and every CI check
 pass at the exact head it merges. No agent enables auto-merge, changes branch
-protection or publishes a release. A merge into `main` reaches production within
-minutes, once CI passes at the merge commit (`bin/auto-deploy`, see
-[Automatic deploys](../README.md#automatic-deploys)). Leave the merge to a maintainer (an admin of this repository) when the PR:
+protection or publishes a release. Leave the merge to a maintainer (an admin of
+this repository) when the PR:
 
 - changes agent configuration or guidance: `ub-agents.yaml`, `.agents/`, `.claude/`,
   `CLAUDE.md`, or the rules in `AGENTS.md` (its Rules, Code conventions, Decided not
@@ -37,7 +36,7 @@ minutes, once CI passes at the merge commit (`bin/auto-deploy`, see
 - adds a runtime dependency;
 - changes the production persistence layout: the primary, cache, queue or cable
   SQLite database paths or migration mappings in `config/database.yml`, or the
-  persistent `storage/` volume shared with Active Storage in `config/deploy.yml`;
+  persistent database volume in `config/deploy.yml`;
 - changes what users rely on, such as commands, options, public APIs or output,
   beyond what the PR's description states.
 

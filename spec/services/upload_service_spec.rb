@@ -8,13 +8,13 @@ RSpec.describe UploadService do
   include ActiveSupport::Testing::TimeHelpers
 
   def stored_screenshot
-    described_class.create(kind: "screenshot").tap do |upload|
+    described_class.create(kind: "screenshot", uploader: "Uploader").tap do |upload|
       receive_file(upload: upload, name: "screenshot.png", bytes: png, content_type: "image/png")
     end
   end
 
   def partial_video(bytes)
-    described_class.create(kind: "video").tap do |upload|
+    described_class.create(kind: "video", uploader: "Uploader").tap do |upload|
       receive_file(upload: upload, name: "media.ts", bytes: bytes, range: 0..187, content_type: "video/mp2t")
     end
   end
@@ -44,9 +44,9 @@ RSpec.describe UploadService do
     stub_const("Upload::QUOTA_BYTES", png.bytesize)
     upload = stored_screenshot
     expect { stored_screenshot }.to raise_error(Upload::Full)
-    described_class.confirm(upload_id: upload.public_id)
+    described_class.confirm(upload_id: upload.public_id, uploader: "Uploader")
     UploadCheckJob.perform_now(upload.id)
-    described_class.use(upload_id: upload.public_id, kind: "screenshot") { :used }
+    described_class.use(upload_id: upload.public_id, kind: "screenshot", uploader: "Uploader") { :used }
     expect(stored_screenshot.files.size).to eq(1)
   end
 

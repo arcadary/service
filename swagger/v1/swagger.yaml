@@ -1,86 +1,429 @@
 ---
-openapi: 3.0.1
+openapi: 3.0.3
 info:
   title: Arcadary service API
   version: v1
-  description: |-
-    Public, anonymous reads for the Arcadary launcher, and authenticated admin uploads. JSON routes end in .json. Generated from the request specs in spec/requests; do not edit swagger/ by hand.
-
-    Catalog data originates from [No-Intro](https://no-intro.org/), sourced through [libretro-database at f89f09cbe13f9f7863ecf20d0ebf2c5ce53be029](https://github.com/libretro/libretro-database/tree/f89f09cbe13f9f7863ecf20d0ebf2c5ce53be029/metadat/no-intro). Arcadary imports checksum metadata, groups releases into games, normalizes titles/regions/revisions and applies explicit launcher identity mappings. The entire service catalog, including project corrections, additions and later metadata fields, is licensed under [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/), as is the [upstream source at the pin](https://github.com/libretro/libretro-database/blob/f89f09cbe13f9f7863ecf20d0ebf2c5ce53be029/LICENSE). Screenshot images and all video are excluded: each medium's own rights apply. Catalog and screenshot licences grant no video rights. Application code remains MIT.
-
-    The pinned NES DAT includes distinct headered .nes and unheadered .unh releases. A launcher hashing NES payload bytes without the iNES header sends the matching unheadered checksum. All eight lists are covered, including C64 tape metadata; catalog coverage does not imply launcher playback support. No game files or player filenames are received, stored or served.
-
-    Optional release.controller_profile supplies version 1 original SNES face-button positions/labels and literal gameplay prompt letters for that exact stable release only. Each shared-media candidate retains its own facts; missing profiles are omitted, without defaults, candidate selection or edition inference. Public profiles exclude binding and evidence. Internal create_release/correct_release authoring accepts a whole profile or null to clear, under the revision/retry/audit contract; combined media edits require complete preview. The authored schema additionally requires binding matching system/region/revision (nullable edition strings, at most 128 characters) and 1–8 nonblank text citations per fact, each at most 500 characters. No images, clips, manual scans, file bytes, file names or game-file download locations in evidence. See README's Original controller layout and prompts and Catalog authoring sections for the internal contract. Profile corrections refresh release/media ETags and Last-Modified with existing cache lifetimes; reads remain anonymous and caller-independent. Controller classification, physical label/symbol mapping and local preferences belong to the launcher. No device/controller identity or choice is received. No real Zelda profile is populated; owner confirmation of exact identity, edition and textual evidence gates trial use only, not merge or issue closure. Publication and deployment remain outside scope.
-
-    Release screenshots are the title screenshot, when there is one, then up to 50 gameplay screenshots in the order they were added, each image once; empty when absent. Embedded game.screenshot is the picture from the lexicographically smallest stable release.id among that game's releases with screenshots, choosing its first gameplay screenshot, else its title, or null. This ordering does not recommend a release for playback. Each image exposes exactly kind, url, width, height and licence; licence is an empty string when no image licence is granted. Uploading grants no new rights. URLs are the public media host (https://media.arcadary.org in production) plus /screenshots/{sha256}.png, with SHA-256 measured from the stored PNG, without signed/expiring parameters. Screenshot changes invalidate release and media validators, including sibling releases when the selected game picture changes.
-
-    Release videos hold the release's playthrough clips, at most 8, in order, empty when there is none: the first is the entry, which a launcher plays first. Each exposes exactly id, kind, title, url, duration and chapters, plus next when it offers choices. id is the video's stable UUID and stays when the video is re-encoded; url is the public media host plus /videos/{encoding}/index.m3u8, an HLS playlist anyone can play without signing in, new for every encoding; duration and each chapter's start and end are seconds. next lists, in order, the choices to offer when the clip ends, each {video_id, label}: video_id names another video of the same release and kind, and label is absent when unset, so the target's title stands in. Choices never lead back to a clip already played. The release's chapters share one budget of 256 cues. Who captured or verified a video stays internal. Adding, re-encoding, moving, connecting or removing a video invalidates release and media validators.
-
-    Image credits keyed by game.id: ucity — µCity graphics by AntonioND/SkyLyrac (Antonio Niño Díaz), [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/), [upstream v1.3 notice](https://github.com/AntonioND/ucity/blob/v1.3/readme.rst#license). tobu-tobu-girl — Tobu Tobu Girl assets by Tangram Games, [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/), [upstream notice](https://github.com/SimonLarsen/tobutobugirl/blob/048a22c2d7ebbe25811322e8692803fa86bb643a/README.md#license). Arcadary re-encodes captures as pixel-only PNGs, removing metadata. Launchers can attribute using game.id and the image's public licence value together with these credits.
-
-    Image and video URLs identify releases; the service and CDN see callers' IP addresses. Reads are anonymous, not private. Uploads and authentication responses are never shared-cacheable. Takedown requests: takedown@arcadary.org. Removing an image or video purges it from the CDN ([CDN purging](https://github.com/arcadary/service/blob/main/README.md#cdn-purging)). Before public launch the deployment owner must verify delivery-layer access-log suppression, and that the alias accepts mail and forwards to a monitored inbox.
+  description: Anonymous NES catalog reads and authenticated media uploads. Lookup
+    requests disclose the file checksum and caller's IP to the service and CDN.
 paths:
-  "/v1/lookup/{sha1}.json":
+  "/v1/files/{sha1}.json":
     get:
-      summary: Find what a game file is, by its SHA-1
-      description: Anonymous lookup. A checksum in one release answers 301 to /v1/releases/{sha1}.json;
-        a file shared by several releases redirects to /v1/media/{sha1}.json. Redirects
-        are public for a day. The service never infers a set from one checksum or
-        from file names. Unknown and malformed checksums are never stored.
+      summary: Find the game and release metadata for a file
       parameters:
       - name: sha1
         in: path
-        required: true
         schema:
           type: string
-          pattern: "^[0-9a-fA-F]{40}$"
+          pattern: "^[0-9a-f]{40}$"
+        required: true
       responses:
-        '301':
-          description: known checksum
-          headers:
-            Location:
-              schema:
-                type: string
-            Cache-Control:
-              schema:
-                type: string
-                enum:
-                - max-age=86400, public
-        '400':
-          description: malformed SHA-1
+        '200':
+          description: known file
           headers:
             Cache-Control:
               schema:
                 type: string
                 enum:
-                - no-store
+                - public, max-age=0, s-maxage=604800
           content:
             application/json:
               schema:
                 type: object
+                additionalProperties: false
+                required:
+                - sha1
+                - status
+                - game_id
+                - system
+                - region
+                - revision
+                properties:
+                  sha1:
+                    type: string
+                    pattern: "^[0-9a-f]{40}$"
+                  status:
+                    type: string
+                    enum:
+                    - verified
+                    - unverified
+                  game_id:
+                    type: string
+                  system:
+                    type: string
+                  region:
+                    type: string
+                    nullable: true
+                  revision:
+                    type: string
+                    nullable: true
+        '404':
+          description: unknown checksum
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - public, max-age=0, s-maxage=3600
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
                 required:
                 - error
+                properties:
+                  error:
+                    type: string
+                    enum:
+                    - not_found
+        '400':
+          description: invalid checksum
+          content:
+            application/json:
+              schema:
+                type: object
                 additionalProperties: false
+                required:
+                - error
                 properties:
                   error:
                     type: string
                     enum:
                     - invalid_sha1
-        '404':
-          description: unknown SHA-1
+  "/v1/games/{public_id}.json":
+    get:
+      summary: Read the game page
+      parameters:
+      - name: public_id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: If-None-Match
+        in: header
+        schema:
+          type: string
+        required: false
+      responses:
+        '200':
+          description: game page
           headers:
             Cache-Control:
               schema:
                 type: string
                 enum:
-                - no-store
+                - public, max-age=0, s-maxage=86400
+            ETag:
+              schema:
+                type: string
+            Last-Modified:
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 type: object
+                additionalProperties: false
+                required:
+                - id
+                - title
+                - developer
+                - genre
+                - players
+                - about
+                - impact
+                - significance
+                - year
+                - cover_picture
+                - releases
+                - pictures
+                - videos
+                properties:
+                  id:
+                    type: string
+                  title:
+                    type: string
+                  developer:
+                    type: string
+                    nullable: true
+                  genre:
+                    type: string
+                    nullable: true
+                  players:
+                    type: integer
+                    nullable: true
+                  about:
+                    type: string
+                    nullable: true
+                  impact:
+                    type: string
+                    nullable: true
+                  significance:
+                    type: string
+                    nullable: true
+                  year:
+                    type: integer
+                    nullable: true
+                  cover_picture:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - system
+                    - kind
+                    - position
+                    - width
+                    - height
+                    - licence
+                    - url
+                    properties:
+                      system:
+                        type: string
+                      kind:
+                        type: string
+                        enum:
+                        - title
+                        - gameplay
+                      position:
+                        type: integer
+                      width:
+                        type: integer
+                      height:
+                        type: integer
+                      licence:
+                        type: string
+                      url:
+                        type: string
+                    nullable: true
+                  releases:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - system
+                      - region
+                      - revision
+                      - label
+                      - year
+                      - publisher
+                      - files
+                      - verification
+                      properties:
+                        system:
+                          type: string
+                        region:
+                          type: string
+                          nullable: true
+                        revision:
+                          type: string
+                          nullable: true
+                        label:
+                          type: string
+                          nullable: true
+                        year:
+                          type: integer
+                          nullable: true
+                        publisher:
+                          type: string
+                          nullable: true
+                        files:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required:
+                            - sha1
+                            - status
+                            properties:
+                              sha1:
+                                type: string
+                                pattern: "^[0-9a-f]{40}$"
+                              status:
+                                type: string
+                                enum:
+                                - verified
+                                - unverified
+                        verification:
+                          type: object
+                          additionalProperties: false
+                          required:
+                          - emulator
+                          - steam_machine
+                          - steam_deck
+                          properties:
+                            emulator:
+                              type: object
+                              additionalProperties: false
+                              required:
+                              - status
+                              - reason
+                              - core_version
+                              - tested_at
+                              properties:
+                                status:
+                                  type: string
+                                  enum:
+                                  - works
+                                  - attention
+                                  - does_not_work
+                                  - unknown
+                                reason:
+                                  type: string
+                                  nullable: true
+                                core_version:
+                                  type: string
+                                  nullable: true
+                                tested_at:
+                                  type: string
+                                  format: date-time
+                                  nullable: true
+                            steam_machine:
+                              type: object
+                              additionalProperties: false
+                              required:
+                              - status
+                              - reason
+                              - core_version
+                              - tested_at
+                              properties:
+                                status:
+                                  type: string
+                                  enum:
+                                  - works
+                                  - attention
+                                  - does_not_work
+                                  - unknown
+                                reason:
+                                  type: string
+                                  nullable: true
+                                core_version:
+                                  type: string
+                                  nullable: true
+                                tested_at:
+                                  type: string
+                                  format: date-time
+                                  nullable: true
+                            steam_deck:
+                              type: object
+                              additionalProperties: false
+                              required:
+                              - status
+                              - reason
+                              - core_version
+                              - tested_at
+                              properties:
+                                status:
+                                  type: string
+                                  enum:
+                                  - works
+                                  - attention
+                                  - does_not_work
+                                  - unknown
+                                reason:
+                                  type: string
+                                  nullable: true
+                                core_version:
+                                  type: string
+                                  nullable: true
+                                tested_at:
+                                  type: string
+                                  format: date-time
+                                  nullable: true
+                  pictures:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - system
+                      - kind
+                      - position
+                      - width
+                      - height
+                      - licence
+                      - url
+                      properties:
+                        system:
+                          type: string
+                        kind:
+                          type: string
+                          enum:
+                          - title
+                          - gameplay
+                        position:
+                          type: integer
+                        width:
+                          type: integer
+                        height:
+                          type: integer
+                        licence:
+                          type: string
+                        url:
+                          type: string
+                  videos:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - id
+                      - system
+                      - kind
+                      - title
+                      - position
+                      - duration
+                      - url
+                      - chapters
+                      properties:
+                        id:
+                          type: string
+                        system:
+                          type: string
+                        kind:
+                          type: string
+                          enum:
+                          - playthrough
+                        title:
+                          type: string
+                        position:
+                          type: integer
+                        duration:
+                          type: integer
+                        url:
+                          type: string
+                        chapters:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required:
+                            - start
+                            - title
+                            properties:
+                              start:
+                                type: number
+                              title:
+                                type: string
+        '304':
+          description: conditional request matched
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - public, max-age=0, s-maxage=86400
+            ETag:
+              schema:
+                type: string
+        '404':
+          description: unknown game
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
                 required:
                 - error
-                additionalProperties: false
                 properties:
                   error:
                     type: string
@@ -91,12 +434,9 @@ paths:
       summary: Authenticated stateless MCP Streamable HTTP
       security:
       - private_service_basic: []
-      description: |
-        Catalog reads, uploads, append-only device compatibility results (record_compatibility_result, get_compatibility), release registration (register_release) and light profiles (record_light_profile, get_light_profile, withdraw_light_profile) over MCP 1.11.0. See https://github.com/arcadary/service/blob/main/docs/mcp.md for discoverable input/output schemas, targeting, pagination and client setup. Every method and subtree requires current shared admin Basic credentials before parsing and returns no-store. No OAuth discovery/login, SSE subscriptions or persistent sessions.
-
-        Complete HTTP request bodies are bounded at 2 MiB (2097152 bytes) regardless of Content-Length; an oversized request returns HTTP 413. JSON nesting remains limited to 64. request_upload returns an upload_id and the upload_url its files are PUT to; confirm_upload checks the upload as a whole; upload_screenshot and upload_video turn a confirmed upload into a release's public screenshot or video; list_videos and remove_video list and withdraw a release's videos. File bytes never travel through MCP.
-
-        list_screenshots shows a release's screenshots in order, each with the id remove_screenshot takes.
+      description: Search and edit the catalog, record one current verification layer,
+        and manage media through MCP. The authenticated endpoint is stateless, returns
+        no-store, and never accepts image or video bytes over JSON-RPC.
       parameters:
       - name: Authorization
         in: header
@@ -233,264 +573,6 @@ paths:
                   type: string
                 params:
                   type: object
-  "/v1/media/{sha1}.json":
-    get:
-      summary: Every release containing an exact file
-      description: 'Lists releases in stable public-ID order, each in the release
-        response shape with release.sha1 equal to the asked file. A checksum identifies
-        membership only: the service never infers a set from one checksum or from
-        file names. Successes are public for 300 seconds with ETag and Last-Modified
-        validators; corrections refresh both, while cached responses may remain until
-        their existing TTL expires. Last-Modified is the latest containing release
-        timestamp. Current conditional requests return 304. Errors are never stored.'
-      parameters:
-      - name: sha1
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: "^[0-9a-fA-F]{40}$"
-      responses:
-        '200':
-          description: containing releases
-          headers:
-            Cache-Control:
-              schema:
-                type: string
-                enum:
-                - max-age=300, public
-            ETag:
-              schema:
-                type: string
-            Last-Modified:
-              schema:
-                type: string
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - releases
-                additionalProperties: false
-                properties:
-                  releases:
-                    type: array
-                    minItems: 1
-                    items:
-                      "$ref": "#/components/schemas/Release"
-        '400':
-          description: malformed SHA-1
-          headers:
-            Cache-Control:
-              schema:
-                type: string
-                enum:
-                - no-store
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - error
-                additionalProperties: false
-                properties:
-                  error:
-                    type: string
-                    enum:
-                    - invalid_sha1
-        '404':
-          description: unknown SHA-1
-          headers:
-            Cache-Control:
-              schema:
-                type: string
-                enum:
-                - no-store
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - error
-                additionalProperties: false
-                properties:
-                  error:
-                    type: string
-                    enum:
-                    - not_found
-  "/v1/releases/{sha1}.json":
-    get:
-      summary: A release and its game, by the SHA-1 of its game file
-      description: 'The target of an unambiguous lookup redirect. Hex is case-insensitive;
-        release.sha1 is the asked file and release.id identifies the whole release.
-        Media are in position order. Startup applies defaults and includes a SHA-256
-        revision over effective startup and ordered checksums. C64 slots are 8 and
-        9; other systems have no drives. release.compatibility gives works, attention
-        (with a reason), does_not_work or unknown for steam_machine and steam_deck
-        separately: the newest recorded result under the current startup revision,
-        with its core, core version, evidence and the input devices besides the controller
-        it needs (requires_input), or unknown. release.lights holds the current revision
-        of every light profile that binds one of the release''s files, ordered by
-        profile id, empty when none: declarative light strip data the launcher interprets.
-        The service never infers a set from one checksum or from file names. Successes
-        are public for 300 seconds with ETag and Last-Modified validators; corrections
-        refresh both, while cached responses may remain until their existing TTL expires.
-        Current conditional requests return 304. Errors are never stored.'
-      parameters:
-      - name: sha1
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: "^[0-9a-fA-F]{40}$"
-          minLength: 40
-          maxLength: 40
-      responses:
-        '200':
-          description: release and game
-          content:
-            application/json:
-              examples:
-                chrono_trigger_multi_video:
-                  value:
-                    release:
-                      system: snes
-                      region: USA
-                      revision:
-                      id: 754b1e4e-091a-4566-979c-b874bb4cfcc0
-                      sha1: de5822f4f2f7a55acb8926d4c0eaa63d5d989312
-                      screenshots: []
-                      compatibility:
-                        steam_machine:
-                          status: unknown
-                        steam_deck:
-                          status: unknown
-                      videos:
-                      - id: 6324f606-4cbf-40bf-816f-1787e221df1a
-                        kind: playthrough
-                        title: First Time Gate preview
-                        url: https://media.arcadary.org/videos/6324f606-4cbf-40bf-816f-1787e221df1a/index.m3u8
-                        duration: 292.884325
-                        chapters:
-                        - start: 0.0
-                          end: 42.247
-                          title: Millennial Fair
-                        - start: 42.247
-                          end: 292.884
-                          title: Lucca's Telepod
-                        next:
-                        - video_id: 67a3c8ce-64ff-43eb-b2ec-af5d89e8948c
-                          label: Continue to Guardia Castle
-                      - id: 67a3c8ce-64ff-43eb-b2ec-af5d89e8948c
-                        kind: playthrough
-                        title: Guardia Castle preview
-                        url: https://media.arcadary.org/videos/f0c547a9-fc28-4338-a8ba-f2dc0ec60aff/index.m3u8
-                        duration: 305.197
-                        chapters:
-                        - start: 0.0
-                          end: 108.655
-                          title: Truce Canyon
-                        - start: 108.655
-                          end: 251.47
-                          title: Guardia Forest
-                        - start: 251.47
-                          end: 305.197
-                          title: Guardia Castle
-                      lights: []
-                    game:
-                      id: chrono-trigger
-                      title: Chrono Trigger
-                      screenshot:
-                    media:
-                    - key: medium-1
-                      position: 1
-                      label:
-                      role: game
-                      sha1: de5822f4f2f7a55acb8926d4c0eaa63d5d989312
-                      size: 4194304
-                      format: smc
-                    startup:
-                      schema: 1
-                      boot: medium-1
-                      drives: {}
-                      revision: 491d8dcc66cadc812251ce4e401067585c90479fe906db86618147abd6bb96ac
-                  summary: Chrono Trigger (USA) with two connected clips
-                  description: 'The launcher''s fixture: the entry clip offers its
-                    continuation when it ends.'
-              schema:
-                "$ref": "#/components/schemas/Release"
-          headers:
-            Cache-Control:
-              schema:
-                type: string
-                enum:
-                - max-age=300, public
-            ETag:
-              schema:
-                type: string
-            Last-Modified:
-              schema:
-                type: string
-        '400':
-          description: malformed SHA-1
-          headers:
-            Cache-Control:
-              schema:
-                type: string
-                enum:
-                - no-store
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - error
-                additionalProperties: false
-                properties:
-                  error:
-                    type: string
-                    enum:
-                    - invalid_sha1
-        '404':
-          description: unknown SHA-1
-          headers:
-            Cache-Control:
-              schema:
-                type: string
-                enum:
-                - no-store
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - error
-                additionalProperties: false
-                properties:
-                  error:
-                    type: string
-                    enum:
-                    - release_not_found
-        '409':
-          description: file belongs to several releases; use /v1/media/{sha1}.json
-          headers:
-            Cache-Control:
-              schema:
-                type: string
-                enum:
-                - no-store
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - error
-                additionalProperties: false
-                properties:
-                  error:
-                    type: string
-                    enum:
-                    - ambiguous_release
   "/v1/uploads/{upload_id}/files/{name}":
     put:
       summary: Store one file of an upload
@@ -754,9 +836,8 @@ paths:
       - private_service_basic: []
       description: 'Lists every file with its size, the bytes received so far, whether
         it is complete and, once complete, its SHA-256, so an interrupted upload resumes
-        by sending what is missing. States: requested, receiving, checking (confirm_upload
-        is checking it in the background), confirmed, rejected (with rejection_reason)
-        and used.'
+        by sending what is missing. States: open, checking (confirm_upload is checking
+        it in the background), confirmed, rejected (with rejection_reason) and used.'
       parameters:
       - name: upload_id
         in: path
@@ -790,178 +871,26 @@ paths:
                     type: string
                     enum:
                     - not_found
+        '410':
+          description: expired upload
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error
+                additionalProperties: false
+                properties:
+                  error:
+                    type: string
+                    enum:
+                    - upload_expired
 components:
   securitySchemes:
     private_service_basic:
       type: http
       scheme: basic
   schemas:
-    Screenshot:
-      type: object
-      required:
-      - kind
-      - url
-      - width
-      - height
-      - licence
-      additionalProperties: false
-      properties:
-        kind:
-          type: string
-          enum:
-          - title
-          - gameplay
-        url:
-          type: string
-          format: uri
-          pattern: "^https://"
-        width:
-          type: integer
-          minimum: 1
-        height:
-          type: integer
-          minimum: 1
-        licence:
-          type: string
-    Video:
-      type: object
-      additionalProperties: false
-      required:
-      - id
-      - kind
-      - title
-      - url
-      - duration
-      - chapters
-      properties:
-        id:
-          type: string
-          description: 'The video''s stable id, a UUID: it stays when the video is
-            re-encoded, while its url changes.'
-        kind:
-          type: string
-          enum:
-          - playthrough
-        title:
-          type: string
-          minLength: 1
-          maxLength: 100
-          pattern: "\\S"
-        url:
-          type: string
-          format: uri
-          pattern: "^https://.*/index\\.m3u8$"
-        duration:
-          type: number
-          minimum: 0
-        chapters:
-          type: array
-          maxItems: 256
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - start
-            - end
-            - title
-            properties:
-              start:
-                type: number
-                minimum: 0
-              end:
-                type: number
-                minimum: 0
-              title:
-                type: string
-                minLength: 1
-        next:
-          type: array
-          minItems: 1
-          maxItems: 7
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - video_id
-            properties:
-              video_id:
-                type: string
-                description: The id of the video this choice plays, of the same release
-                  and kind.
-              label:
-                type: string
-                minLength: 1
-                maxLength: 100
-                pattern: "\\S"
-                description: What the choice says; without one, show the target's
-                  title.
-          description: The choices offered when this video ends, in order; absent
-            when there are none.
-    Upload:
-      type: object
-      additionalProperties: false
-      required:
-      - upload_id
-      - type
-      - state
-      - expires_at
-      - rejection_reason
-      - files
-      properties:
-        upload_id:
-          type: string
-        type:
-          type: string
-          enum:
-          - screenshot
-          - video
-        state:
-          type: string
-          enum:
-          - requested
-          - receiving
-          - checking
-          - confirmed
-          - rejected
-          - used
-        expires_at:
-          type: string
-          format: date-time
-        rejection_reason:
-          type:
-          - string
-          - 'null'
-        files:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - name
-            - size
-            - received
-            - complete
-            - sha256
-            properties:
-              name:
-                type: string
-              size:
-                type: integer
-                minimum: 1
-                description: The whole file's size in bytes.
-              received:
-                type: integer
-                minimum: 1
-                description: Bytes stored so far; the next part starts at this offset.
-              complete:
-                type: boolean
-                description: Whether every byte has arrived.
-              sha256:
-                type:
-                - string
-                - 'null'
-                pattern: "^[0-9a-f]{64}$"
-                description: The whole file's SHA-256 once complete, otherwise null.
     UploadFile:
       type: object
       additionalProperties: false
@@ -977,355 +906,55 @@ components:
         size:
           type: integer
           minimum: 1
-          description: The whole file's size in bytes.
         received:
           type: integer
           minimum: 1
-          description: Bytes stored so far; the next part starts at this offset.
         complete:
           type: boolean
-          description: Whether every byte has arrived.
         sha256:
           type:
           - string
           - 'null'
           pattern: "^[0-9a-f]{64}$"
-          description: The whole file's SHA-256 once complete, otherwise null.
-    ControllerProfile:
+          nullable: true
+    Upload:
       type: object
-      required:
-      - version
-      - layout
-      - prompts
       additionalProperties: false
-      description: Optional exact-release original SNES layout and literal gameplay
-        prompt letters. Positions face the controller buttons. No system defaults
-        or edition inference. Binding and text citations remain internal. Controller
-        classification, physical label/symbol mapping and preferences belong to the
-        launcher. The Zelda trial is unconfirmed pending owner confirmation of the
-        stable release ID, checksum, edition and textual evidence; no real trial profile
-        is populated.
+      required:
+      - upload_id
+      - type
+      - state
+      - uploader
+      - expires_at
+      - rejection_reason
+      - files
       properties:
-        version:
-          type: integer
+        upload_id:
+          type: string
+        type:
+          type: string
           enum:
-          - 1
-        layout:
-          type: array
-          minItems: 4
-          maxItems: 4
-          items:
-            type: object
-            required:
-            - position
-            - label
-            additionalProperties: false
-            properties:
-              position:
-                type: string
-                enum:
-                - top
-                - right
-                - bottom
-                - left
-              label:
-                type: string
-                enum:
-                - X
-                - A
-                - B
-                - "Y"
-        prompts:
-          type: array
-          maxItems: 16
-          items:
-            type: object
-            required:
-            - letter
-            - position
-            additionalProperties: false
-            properties:
-              letter:
-                type: string
-                pattern: "^[A-Za-z]$"
-                minLength: 1
-                maxLength: 1
-              position:
-                type: string
-                enum:
-                - top
-                - right
-                - bottom
-                - left
-    DeviceCompatibility:
-      description: 'The newest result recorded for this device class under the release''s
-        current startup.revision, or unknown when there is none. unknown carries only
-        status and never stops a launch. works, attention (a recorded problem, such
-        as performance, explained in one sentence) and does_not_work name the core
-        and version tested, the launch configuration (startup_revision) and test time,
-        with a short public reason sentence (required for attention, optional for
-        does_not_work, null for works), what the reviewer saw (observed) and what
-        the test did not cover (limits). requires_input lists input devices besides
-        the controller (keyboard, mouse) that the release needs to be playable on
-        this device class, empty when none; it is separate from status: the launcher
-        shows attention while a listed device is not connected, and does_not_work
-        outranks attention. No state blocks Play. Compare core and core_version with
-        your own before treating a result as yours.'
-      oneOf:
-      - type: object
-        required:
-        - status
-        additionalProperties: false
-        properties:
-          status:
-            type: string
-            enum:
-            - unknown
-      - type: object
-        required:
-        - status
-        - reason
-        - core
-        - core_version
-        - startup_revision
-        - tested_at
-        - observed
-        - limits
-        - requires_input
-        additionalProperties: false
-        properties:
-          status:
-            type: string
-            enum:
-            - works
-            - attention
-            - does_not_work
-          reason:
-            type: string
-            nullable: true
-            minLength: 1
-            maxLength: 200
-          core:
-            type: string
-            pattern: "^[a-z0-9][a-z0-9_.-]{0,63}$"
-          core_version:
-            type: string
-            minLength: 1
-            maxLength: 100
-          startup_revision:
-            type: string
-            pattern: "^[0-9a-f]{64}$"
-          tested_at:
-            type: string
-            format: date-time
-          observed:
-            type: string
-            minLength: 1
-            maxLength: 500
-          limits:
-            type: string
-            minLength: 1
-            maxLength: 500
-          requires_input:
-            type: array
-            uniqueItems: true
-            items:
-              type: string
-              enum:
-              - keyboard
-              - mouse
-    Compatibility:
-      type: object
-      required:
-      - steam_machine
-      - steam_deck
-      additionalProperties: false
-      description: Playability per device class, recorded by a named reviewer who
-        owns and played the exact file. A Steam Machine result says nothing about
-        Steam Deck. Recording a result refreshes this release's and its media's validators.
-      properties:
-        steam_machine:
-          "$ref": "#/components/schemas/DeviceCompatibility"
-        steam_deck:
-          "$ref": "#/components/schemas/DeviceCompatibility"
-    LightProfile:
-      type: object
-      description: 'The current revision of a light profile that binds one of this
-        release''s files, exactly as a reviewer recorded it: a closed schema 1 document,
-        data only, that the launcher interprets to drive the light strip. revision
-        is the service''s revision number. The format is the record_light_profile
-        input schema; see https://github.com/arcadary/service/blob/main/docs/mcp.md#light-profiles.'
-    Release:
-      type: object
-      required:
-      - release
-      - game
-      - media
-      - startup
-      additionalProperties: false
-      properties:
-        release:
-          type: object
-          required:
-          - id
-          - sha1
-          - system
-          - region
-          - revision
-          - screenshots
-          - compatibility
-          - videos
-          - lights
-          additionalProperties: false
-          properties:
-            id:
-              type: string
-            sha1:
-              type: string
-              pattern: "^[0-9a-f]{40}$"
-            system:
-              type: string
-              enum:
-              - nes
-              - snes
-              - gb
-              - gbc
-              - megadrive
-              - pcengine
-              - atari2600
-              - c64
-            region:
-              type: string
-              nullable: true
-            revision:
-              type: string
-              nullable: true
-            controller_profile:
-              "$ref": "#/components/schemas/ControllerProfile"
-            screenshots:
-              type: array
-              maxItems: 51
-              items:
-                "$ref": "#/components/schemas/Screenshot"
-            compatibility:
-              "$ref": "#/components/schemas/Compatibility"
-            videos:
-              type: array
-              maxItems: 8
-              items:
-                "$ref": "#/components/schemas/Video"
-            lights:
-              type: array
-              items:
-                "$ref": "#/components/schemas/LightProfile"
-              description: Every light profile that binds one of this release's files,
-                ordered by profile id, empty when none.
-        game:
-          type: object
-          required:
-          - id
-          - title
           - screenshot
-          additionalProperties: false
-          properties:
-            id:
-              type: string
-            title:
-              type: string
-            screenshot:
-              type: object
-              required:
-              - kind
-              - url
-              - width
-              - height
-              - licence
-              additionalProperties: false
-              properties:
-                kind:
-                  type: string
-                  enum:
-                  - title
-                  - gameplay
-                url:
-                  type: string
-                  format: uri
-                  pattern: "^https://"
-                width:
-                  type: integer
-                  minimum: 1
-                height:
-                  type: integer
-                  minimum: 1
-                licence:
-                  type: string
-              nullable: true
-        media:
+          - video
+        state:
+          type: string
+          enum:
+          - open
+          - checking
+          - confirmed
+          - rejected
+          - used
+        uploader:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        rejection_reason:
+          type: string
+          nullable: true
+        files:
           type: array
-          minItems: 1
           items:
-            type: object
-            required:
-            - key
-            - position
-            - label
-            - role
-            - sha1
-            - size
-            - format
-            additionalProperties: false
-            properties:
-              key:
-                type: string
-                pattern: "^[a-z0-9-]{1,32}$"
-              position:
-                type: integer
-                minimum: 1
-              label:
-                type: string
-                nullable: true
-                maxLength: 80
-              role:
-                type: string
-                enum:
-                - game
-                - save
-              sha1:
-                type: string
-                pattern: "^[0-9a-f]{40}$"
-              size:
-                type: integer
-                minimum: 0
-                nullable: true
-              format:
-                type: string
-                pattern: "^[a-z0-9]+$"
-                nullable: true
-        startup:
-          type: object
-          required:
-          - schema
-          - boot
-          - drives
-          - revision
-          additionalProperties: false
-          properties:
-            schema:
-              type: integer
-              enum:
-              - 1
-            boot:
-              type: string
-            drives:
-              type: object
-              additionalProperties: false
-              properties:
-                '8':
-                  type: string
-                '9':
-                  type: string
-            revision:
-              type: string
-              pattern: "^[0-9a-f]{64}$"
+            "$ref": "#/components/schemas/UploadFile"
 servers:
 - url: "/"

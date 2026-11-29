@@ -1,165 +1,133 @@
 class McpCatalogToolsService
-  HELP = "Every collection is {items, next_cursor}; default 20, maximum 50. Pass only cursor to this same tool to read that collection's next page. Cursors expire after one hour; changed nested records require a fresh read."
-  DESCRIPTIONS = {
-    "search_games" => "Find games by case-insensitive title or alias substring and optional system. Returns game summaries with stable id, title and authoring_revision.",
-    "get_game" => "Inspect a stable game id: canonical title and paginated title_aliases, source_title, authored_fields, authoring_revision, and releases (id, game_id, system, region, revision, authoring_revision).",
-    "get_release" => "Inspect exactly one release by stable id or SHA-1. Returns canonical metadata, ordered media, source provenance, authored_fields, authoring_revision, effective startup and optional controller_profile with edition binding and text evidence. A shared SHA-1 raises ambiguous_release with paginated candidate summaries; select a candidate id.",
-    "get_catalog_history" => "Read audit records newest first: id, operation, admin_name, created_at, reason and paginated record_changes with before/after authoring snapshots. Nested snapshot collections also have cursors.",
-    "get_compatibility" => "Inspect one stable release_id's device compatibility: its current startup_revision, current (exactly what public release JSON shows as release.compatibility: per device class works, attention, does_not_work or unknown) and every recorded result newest first, including withdrawn, superseded and stale-configuration results, with reviewer and recorded_at."
+  SCHEMA = CatalogDocumentSchema
+  TEXT = McpToolService::TEXT
+  EDITOR = TEXT.merge(description: "Name of the person making this change.").freeze
+  POSITIVE_INTEGER = { type: "integer", minimum: 1 }.freeze
+  EDITABLE_GAME = {
+    title: TEXT, developer: SCHEMA::NULL_TEXT, genre: SCHEMA::NULL_TEXT, players: SCHEMA::NULL_NUMBER,
+    about: SCHEMA::NULL_TEXT.merge(maxLength: 300), impact: SCHEMA::NULL_TEXT, significance: SCHEMA::NULL_TEXT,
+    cover_picture_id: SCHEMA::NULL_NUMBER
+  }.freeze
+  EDITABLE_RELEASE = { label: SCHEMA::NULL_TEXT, year: SCHEMA::NULL_NUMBER, publisher: SCHEMA::NULL_TEXT }.freeze
+  SEARCH = { query: TEXT, after_id: POSITIVE_INTEGER, limit: POSITIVE_INTEGER.merge(maximum: 50) }.freeze
+  GAME_SUMMARY = SCHEMA.object(id: SCHEMA::TEXT, title: SCHEMA::TEXT)
+  ADMIN_FILE = SCHEMA.object(sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS, source: SCHEMA::TEXT, note: SCHEMA::NULL_TEXT, size: SCHEMA::NULL_NUMBER)
+  ADMIN_RELEASE = SCHEMA.object(**SCHEMA::RELEASE.fetch(:properties).merge(id: POSITIVE_INTEGER, game_id: SCHEMA::TEXT,
+    dat_name: SCHEMA::TEXT, files: SCHEMA.array(ADMIN_FILE)))
+  ADMIN_GAME = SCHEMA.object(**SCHEMA::GAME.fetch(:properties).merge(releases: SCHEMA.array(ADMIN_RELEASE)))
+  SEARCH_GAME = SCHEMA.object(items: SCHEMA.array(GAME_SUMMARY), next_after_id: SCHEMA::NULL_NUMBER)
+  SEARCH_RELEASE = SCHEMA.object(items: SCHEMA.array(ADMIN_RELEASE), next_after_id: SCHEMA::NULL_NUMBER)
+  READ = { read_only_hint: true, idempotent_hint: true }.freeze
+  EDIT = { read_only_hint: false, destructive_hint: true, idempotent_hint: true }.freeze
+
+  ERRORS = {
+    Game::NotFound => "not_found", Release::NotFound => "not_found", CatalogFile::NotFound => "not_found", Picture::NotFound => "not_found",
+    CatalogFile::InvalidSha1 => "invalid_input", CatalogEditService::InvalidInput => "invalid_input",
+    ActiveRecord::RecordInvalid => "invalid_input", ActiveRecord::RecordNotUnique => "conflict"
+  }.freeze
+  TOOLS = {
+    "search_games" => {
+      description: "Find games by title or public ID. Returns a page of game IDs and titles.",
+      input: SEARCH, optional: %w[query after_id limit], output: SEARCH_GAME, annotations: READ
+    },
+    "search_releases" => {
+      description: "Find catalog releases by game title or DAT entry name.",
+      input: SEARCH, optional: %w[query after_id limit], output: SEARCH_RELEASE, annotations: READ
+    },
+    "get_game" => {
+      description: "Read the game page and catalog release IDs. Supply exactly one of id or sha1.",
+      input: { id: TEXT, sha1: SCHEMA::SHA1 }, optional: %w[id sha1], output: ADMIN_GAME, annotations: READ
+    },
+    "get_release" => {
+      description: "Read a release, including its file notes and current verification. Supply exactly one of id or sha1.",
+      input: { id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1 }, optional: %w[id sha1], output: ADMIN_RELEASE, annotations: READ
+    },
+    "edit_game" => {
+      description: "Update game facts and text. Set cover_picture_id to a picture of this game, or null to restore the title screenshot fallback.",
+      input: { id: TEXT, editor: EDITOR, **EDITABLE_GAME }, optional: EDITABLE_GAME.keys.map(&:to_s), output: ADMIN_GAME, annotations: EDIT
+    },
+    "edit_release" => {
+      description: "Update a release label, year or publisher. Null clears a field.",
+      input: { id: POSITIVE_INTEGER, editor: EDITOR, **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s),
+      output: ADMIN_RELEASE, annotations: EDIT
+    },
+    "add_file" => {
+      description: "Add a SHA-1 for an equivalent copy of a release. Record why the copy belongs to this release in note.",
+      input: { release_id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS, note: TEXT, editor: EDITOR, size: POSITIVE_INTEGER },
+      optional: %w[size], output: ADMIN_FILE, annotations: { read_only_hint: false, destructive_hint: false, idempotent_hint: false }
+    },
+    "set_verification" => {
+      description: "Replace the current result for one verification layer. Identify the file you played by sha1. Attention requires a public reason. " \
+        "A played result requires core_version and tested_at with a time zone and applies to equivalent files on the same release. " \
+        "Unknown withdraws the current result.",
+      input: { release_id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1, layer: { type: "string", enum: Release::VERIFICATION_LAYERS.keys.map(&:to_s) },
+        status: { type: "string", enum: Release::VERIFICATION_STATUSES }, reason: TEXT, core_version: TEXT,
+        tested_at: { type: "string", format: "date-time" }, editor: EDITOR },
+      optional: %w[reason core_version tested_at], output: ADMIN_RELEASE, annotations: EDIT
+    }
   }.freeze
 
   def self.tools
-    DESCRIPTIONS.map do |name, description|
-      MCP::Tool.define(name: name, description: "#{description} #{HELP}",
-        input_schema: input_schema(name: name), output_schema: output_schema(name: name),
-        annotations: { read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false }) do |server_context: nil, **arguments|
-        McpCatalogToolsService.call(tool: name, arguments: arguments)
-      end
+    McpToolService.tools(definitions: TOOLS, errors: ERRORS) { |name, arguments| perform(tool: name, arguments: arguments) }
+  end
+
+  def self.perform(tool:, arguments:)
+    input = arguments.except(:editor)
+    case tool
+    when "search_games" then search(scope: Game.all, **input) { |game| { "id" => game.public_id, "title" => game.title } }
+    when "search_releases" then search(scope: Release.joins(:game).includes(:game, :files), **input) { |release| release_json(release: release) }
+    when "get_game" then game_json(game: get_game(**input))
+    when "get_release" then release_json(release: get_release(**input))
+    when "edit_game" then game_json(game: CatalogEditService.game(id: input.fetch(:id), attributes: input.except(:id)))
+    when "edit_release" then release_json(release: CatalogEditService.release(id: input.fetch(:id), attributes: input.except(:id)))
+    when "add_file" then file_json(file: CatalogEditService.add_file(**input))
+    when "set_verification" then release_json(release: CatalogEditService.verify(**input))
     end
   end
+  private_class_method :perform
 
-  def self.call(tool:, arguments:)
-    raise McpCatalogReadService::InvalidInput unless JSONSchemer.schema(input_schema(name: tool)).valid?(arguments.stringify_keys)
-
-    McpToolService.response(result: { "data" => McpCatalogReadService.call(tool: tool, **arguments) })
-  rescue McpCatalogReadService::InvalidInput
-    McpToolService.failure(code: "invalid_input")
-  rescue McpCatalogReadService::NotFound
-    McpToolService.failure(code: "not_found")
-  rescue McpCatalogReadService::AmbiguousRelease => error
-    McpToolService.failure(code: "ambiguous_release", candidates: error.candidates)
-  end
-
-  def self.input_schema(name:)
-    properties = {
-      limit: { type: "integer", minimum: 1, maximum: 50, default: 20 },
-      cursor: { type: "string", maxLength: 8192, description: "Opaque next_cursor from this tool; send without other arguments. Retains the original page size." }
-    }
-    case name
-    when "search_games"
-      properties.merge!(query: { type: "string", maxLength: 200, default: "" }, system: { type: "string", enum: Release::SYSTEMS })
-    when "get_game"
-      properties[:id] = { type: "string", maxLength: 200, description: "Stable game public id from search_games." }
-    when "get_release"
-      properties[:id] = { type: "string", maxLength: 200, description: "Stable release public id; selects one variant unambiguously." }
-      properties[:sha1] = { type: "string", maxLength: 40, description: "40 hexadecimal characters. Shared media returns ambiguous_release and candidates." }
-    when "get_compatibility"
-      properties[:release_id] = { type: "string", maxLength: 200, description: "Stable release public id." }
+  def self.search(scope:, query: nil, after_id: 0, limit: 20)
+    table = scope.klass.arel_table
+    if query
+      pattern = "%#{scope.klass.sanitize_sql_like(query)}%"
+      game = Game.arel_table
+      secondary = scope.klass == Game ? game[:public_id] : table[:dat_name]
+      scope = scope.where(game[:title].matches(pattern, "\\").or(secondary.matches(pattern, "\\")))
     end
-    { type: "object", properties: properties, additionalProperties: false }
+    records = scope.where(table[:id].gt(after_id)).order(table[:id].asc).limit(limit + 1).to_a
+    has_more = records.size > limit
+    records.pop if has_more
+    { "items" => records.map { |record| yield(record) }, "next_after_id" => has_more ? records.last.id : nil }
   end
+  private_class_method :search
 
-  def self.output_schema(name:)
-    {
-      type: "object", additionalProperties: false,
-      properties: {
-        data: { anyOf: [ result_schema(name: name), continuation_schema(name: name) ] },
-        error: { type: "object", additionalProperties: false, required: [ "code" ], properties: {
-          code: { type: "string", enum: %w[invalid_input not_found ambiguous_release] },
-          candidates: page_schema(items: release_summary_schema)
-        } }
-      },
-      oneOf: [ { required: [ "data" ] }, { required: [ "error" ] } ],
-      "$defs" => {
-        page: { type: "object", additionalProperties: false, required: %w[items next_cursor], properties: {
-          items: { type: "array", maxItems: 50, items: { "$ref" => "#/$defs/value" } },
-          next_cursor: { type: [ "string", "null" ], description: "Opaque continuation for this collection, or null at its end." }
-        } },
-        value: { anyOf: [
-          { type: [ "string", "number", "boolean", "null" ] },
-          { "$ref" => "#/$defs/page" },
-          { type: "object", additionalProperties: { "$ref" => "#/$defs/value" },
-            not: { required: [ "items" ] } }
-        ] }
-      }
-    }
-  end
+  def self.get_game(id: nil, sha1: nil)
+    raise CatalogEditService::InvalidInput unless id.nil? ^ sha1.nil?
 
-  def self.continuation_schema(name:)
-    name == "get_compatibility" ? page_schema(items: McpCompatibilityToolsService.history_item_schema) : { "$ref" => "#/$defs/page" }
+    CatalogService.game(public_id: id || CatalogService.file(sha1: sha1).release.game.public_id)
   end
-  private_class_method :continuation_schema
+  private_class_method :get_game
 
-  def self.page_schema(items:)
-    McpToolService.object_schema(properties: {
-      items: { type: "array", maxItems: 50, items: items },
-      next_cursor: { type: [ "string", "null" ], description: "Pass only this opaque cursor to the same tool; null means complete." }
-    })
-  end
-  private_class_method :page_schema
+  def self.get_release(id: nil, sha1: nil)
+    raise CatalogEditService::InvalidInput unless id.nil? ^ sha1.nil?
 
-  def self.release_summary_schema
-    McpToolService.object_schema(properties: {
-      id: { type: "string" }, game_id: { type: "string" }, system: { type: "string", enum: Release::SYSTEMS },
-      region: { type: [ "string", "null" ] }, revision: { type: [ "string", "null" ] }, authoring_revision: { type: "integer" }
-    })
+    id ? CatalogService.release(id: id) : CatalogService.file(sha1: sha1).release
   end
-  private_class_method :release_summary_schema
+  private_class_method :get_release
 
-  def self.result_schema(name:)
-    case name
-    when "search_games"
-      page_schema(items: McpToolService.object_schema(properties: { id: { type: "string" }, title: { type: "string" }, authoring_revision: { type: "integer" } }))
-    when "get_game"
-      McpToolService.object_schema(properties: record_properties(type: "game").merge(
-        canonical: McpToolService.object_schema(properties: { title: { type: "string" }, title_aliases: page_schema(items: { type: "string" }) }),
-        source: McpToolService.object_schema(properties: { source_title: { type: [ "string", "null" ] } }),
-        identity: McpToolService.object_schema(properties: {
-          state: { type: "string", enum: %w[active retired] }, retired_into_game_id: { type: [ "string", "null" ] },
-          canonical_game_id: { type: "string" }, screenshot_licence: { type: "string" }, catalog_curated: { type: "boolean" },
-          importer_keys: page_schema(items: { type: "string" })
-        }),
-        releases: page_schema(items: release_summary_schema)))
-    when "get_release"
-      McpToolService.object_schema(properties: record_properties(type: "release").merge(
-        canonical: McpToolService.object_schema(properties: {
-          game_id: { type: "string" }, system: { type: "string", enum: Release::SYSTEMS },
-          region: { type: [ "string", "null" ] }, revision: { type: [ "string", "null" ] },
-          controller_profile: { anyOf: [ { type: "null" }, controller_profile_schema ] },
-          startup: McpToolService.object_schema(properties: {
-            schema: { type: "integer", const: 1 }, boot: { type: "string" }, revision: { type: "string" },
-            drives: { type: "object", additionalProperties: false, properties: { "8" => { type: "string" }, "9" => { type: "string" } } }
-          }),
-          media: page_schema(items: McpToolService.object_schema(properties: {
-            key: { type: "string" }, position: { type: "integer" }, role: { type: "string", enum: %w[game save] },
-            label: { type: [ "string", "null" ] }, sha1: { type: "string" }, size: { type: [ "integer", "null" ] },
-            format: { type: [ "string", "null" ] }, crc32: { type: [ "string", "null" ] }, md5: { type: [ "string", "null" ] }
-          }))
-        }),
-        source: McpToolService.object_schema(properties: %w[source_title source_system source_region source_revision].index_with { { type: [ "string", "null" ] } })))
-    when "get_catalog_history"
-      page_schema(items: McpToolService.object_schema(properties: {
-        id: { type: "integer" }, operation: { type: "string" }, admin_name: { type: "string" },
-        created_at: { type: "string" }, reason: { type: "string" }, record_changes: { "$ref" => "#/$defs/page" }
-      }))
-    when "get_compatibility"
-      McpToolService.object_schema(properties: {
-        release_id: { type: "string" }, startup_revision: { type: "string", pattern: "^[0-9a-f]{64}$" },
-        current: McpCompatibilityToolsService.current_schema, history: page_schema(items: McpCompatibilityToolsService.history_item_schema)
-      })
-    end
+  def self.game_json(game:)
+    GameDecorator.decorate(game).merge("releases" => game.releases.map { |release| release_json(release: release) })
   end
+  private_class_method :game_json
 
-  def self.controller_profile_schema
-    position = { type: "string", enum: ReleaseControllerProfileService::POSITIONS }
-    evidence = page_schema(items: { type: "string", minLength: 1, maxLength: ReleaseControllerProfileService::MAX_CITATION_LENGTH })
-    edition = { type: [ "string", "null" ], maxLength: ReleaseControllerProfileService::MAX_EDITION_LENGTH }
-    McpToolService.object_schema(properties: {
-      version: { type: "integer", const: 1 },
-      binding: McpToolService.object_schema(properties: { system: { type: "string", const: "snes" }, region: edition, revision: edition }),
-      layout: page_schema(items: McpToolService.object_schema(properties: {
-        position: position, label: { type: "string", enum: ReleaseControllerProfileService::LABELS }, evidence: evidence
-      })),
-      prompts: page_schema(items: McpToolService.object_schema(properties: {
-        letter: { type: "string", pattern: "^[A-Za-z]$", minLength: 1, maxLength: 1 }, position: position, evidence: evidence
-      }))
-    })
+  def self.release_json(release:)
+    ReleaseDecorator.decorate(release).merge("id" => release.id, "game_id" => release.game.public_id, "dat_name" => release.dat_name,
+      "files" => release.files.map { |file| file_json(file: file) })
   end
-  private_class_method :controller_profile_schema
+  private_class_method :release_json
 
-  def self.record_properties(type:)
-    { type: { type: "string", const: type }, id: { type: "string" }, authoring_revision: { type: "integer" },
-      authored_fields: page_schema(items: { type: "string" }) }
+  def self.file_json(file:)
+    file.slice(:sha1, :status, :source, :note, :size)
   end
-  private_class_method :record_properties
+  private_class_method :file_json
 end

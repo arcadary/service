@@ -1,76 +1,72 @@
 class McpUploadToolsService
+  SCHEMA = CatalogDocumentSchema
+  TEXT = McpToolService::TEXT
+  ID = McpCatalogToolsService::POSITIVE_INTEGER
+  EDITOR = McpCatalogToolsService::EDITOR
   ERRORS = {
-    Upload::InvalidInput => "invalid_input", Screenshot::InvalidKind => "invalid_input",
-    Upload::NotFound => "not_found", Release::ReleaseNotFound => "not_found",
+    Upload::InvalidInput => "invalid_input", Upload::NotFound => "not_found", Game::NotFound => "not_found",
+    Release::NotFound => "not_found", CatalogFile::NotFound => "not_found", Picture::NotFound => "not_found", Video::NotFound => "not_found",
     Upload::Expired => "upload_expired", Upload::Conflict => "upload_conflict", Upload::Incomplete => "upload_incomplete",
-    Screenshot::InvalidImage => "upload_rejected", Screenshot::LimitReached => "screenshot_limit_reached", Video::TargetMismatch => "target_mismatch",
-    Upload::StorageDisabled => "uploads_disabled",
-    Upload::StorageUnavailable => "storage_unavailable", Screenshot::StorageUnavailable => "storage_unavailable",
-    Video::StorageUnavailable => "storage_unavailable", Video::InvalidInput => "invalid_input", ActiveRecord::RecordInvalid => "invalid_input",
-    Video::NotFound => "not_found", Video::LimitReached => "video_limit_reached", Video::ChapterBudgetExceeded => "chapter_budget_exceeded"
+    Upload::Rejected => "upload_rejected", Picture::InvalidImage => "upload_rejected", Video::TargetMismatch => "target_mismatch",
+    Upload::StorageDisabled => "uploads_disabled", Upload::StorageUnavailable => "storage_unavailable",
+    Picture::StorageUnavailable => "storage_unavailable", Video::StorageUnavailable => "storage_unavailable",
+    Video::InvalidInput => "invalid_input", ActiveRecord::RecordInvalid => "invalid_input", ActiveRecord::RecordNotUnique => "conflict"
   }.freeze
-  UPLOAD_ID = McpToolService::TEXT.merge(description: "upload_id returned by request_upload.").freeze
-  FILE = McpToolService.object_schema(properties: {
-    name: { type: "string" }, size: { type: "integer", minimum: 1, description: "The whole file's size in bytes." },
-    received: { type: "integer", minimum: 1, description: "Bytes stored so far; the next part starts at this offset." },
-    complete: { type: "boolean", description: "Whether every byte has arrived." },
-    sha256: { type: [ "string", "null" ], pattern: "^[0-9a-f]{64}$", description: "The whole file's SHA-256 once complete, otherwise null." }
-  }).freeze
-  UPLOAD = McpToolService.object_schema(properties: {
-    upload_id: { type: "string" }, type: { type: "string", enum: Upload::LIMITS.keys }, state: { type: "string", enum: Upload::STATES },
-    expires_at: { type: "string", format: "date-time" }, rejection_reason: { type: [ "string", "null" ] }, files: { type: "array", items: FILE }
-  }).freeze
+  UPLOAD_ID = TEXT.merge(description: "ID returned by request_upload.").freeze
+  FILE = SCHEMA.object(name: SCHEMA::TEXT, size: ID, received: ID, complete: { type: "boolean" },
+    sha256: SCHEMA::NULL_TEXT.merge(pattern: "^[0-9a-f]{64}$")).freeze
+  UPLOAD = SCHEMA.object(upload_id: SCHEMA::TEXT, type: { type: "string", enum: Upload::LIMITS.keys },
+    state: { type: "string", enum: Upload::STATES }, uploader: SCHEMA::TEXT,
+    expires_at: { type: "string", format: "date-time" }, rejection_reason: SCHEMA::NULL_TEXT, files: SCHEMA.array(FILE)).freeze
+  PICTURE = SCHEMA.object(**SCHEMA::PICTURE.fetch(:properties).merge(id: ID, release_id: ID, uploader: SCHEMA::TEXT))
+  VIDEO = SCHEMA.object(**SCHEMA::VIDEO.fetch(:properties).merge(sha1: SCHEMA::SHA1, uploader: SCHEMA::TEXT))
+  NEW = { read_only_hint: false, destructive_hint: false, idempotent_hint: false }.freeze
+  EDIT = { read_only_hint: false, destructive_hint: true, idempotent_hint: false }.freeze
+  READ = { read_only_hint: true, idempotent_hint: true }.freeze
   TOOLS = {
     "request_upload" => {
-      description: "Start an upload of a screenshot (one PNG) or a video (an HLS package: index.m3u8 with MPEG-TS or " \
-        "fragmented MP4 media and an optional chapters.vtt, see " \
-        "https://github.com/arcadary/service/blob/main/docs/mcp.md#video-packages). PUT each file to upload_url followed " \
-        "by its package-relative name, with the same Basic credentials, its Content-Type and its SHA-256 in Content-Digest " \
-        "(sha-256=:BASE64:), within limits. A file over limits.part_bytes goes in parts with Content-Range, as " \
-        "https://github.com/arcadary/service/blob/main/README.md#large-files-in-parts describes. Then call " \
-        "confirm_upload. Expires 24 hours after this call.",
-      input: { type: { type: "string", enum: Upload::LIMITS.keys } },
-      output: McpToolService.object_schema(properties: {
-        upload_id: { type: "string" }, type: { type: "string" }, expires_at: { type: "string", format: "date-time" },
-        upload_url: { type: "string", format: "uri" }, limits: { type: "object" }
-      }),
-      annotations: { read_only_hint: false, destructive_hint: false, idempotent_hint: false }
+      description: "Start a 24-hour upload for a PNG screenshot or an HLS package. PUT each file to upload_url followed by its package-relative name. " \
+        "Use Content-Digest for each request and Content-Range for files sent in parts.",
+      input: { type: { type: "string", enum: Upload::LIMITS.keys }, uploader: TEXT },
+      output: SCHEMA.object(**UPLOAD.fetch(:properties).slice(:upload_id, :type, :expires_at, :uploader),
+        upload_url: { type: "string", format: "uri" }, limits: { type: "object" }), annotations: NEW
     },
     "confirm_upload" => {
-      description: "Close an upload to further files and check it as a whole in the background: one PNG, or an HLS package " \
-        "whose playlists, segments and chapters agree, which is then copied to the public media bucket, not yet linked from " \
-        "any release. Returns state checking; call it again until it is confirmed, or rejected with rejection_reason (its " \
-        "files are deleted). Back at receiving means the check could not finish: confirm again. upload_incomplete means " \
-        "a file still lacks parts: send them first.",
-      input: { upload_id: UPLOAD_ID },
-      output: UPLOAD,
-      annotations: { read_only_hint: false, destructive_hint: false, idempotent_hint: true }
+      description: "Stop file transfers and check the complete upload in the background. Call again until confirmed or rejected. " \
+        "An upload_incomplete error means there are still parts to send.",
+      input: { upload_id: UPLOAD_ID, uploader: TEXT }, output: UPLOAD, annotations: NEW.merge(idempotent_hint: true)
     },
     "upload_screenshot" => {
-      description: "Add a confirmed screenshot upload to the release. kind title replaces the release's title screenshot; " \
-        "gameplay goes after its last gameplay screenshot, at most #{Screenshot::GAMEPLAY_LIMIT} (screenshot_limit_reached). An image the release " \
-        "already has, of either kind, returns that screenshot unchanged. The PNG must decode within the release system's " \
-        "size limits. Uses the game's image licence; grants no new rights.",
-      input: { upload_id: UPLOAD_ID, release_id: McpToolService::RELEASE_ID, kind: { type: "string", enum: Screenshot::KINDS } },
-      output: McpToolService.object_schema(properties: { release_id: { type: "string" }, screenshot: McpScreenshotToolsService::SCREENSHOT }),
-      annotations: { read_only_hint: false, destructive_hint: true, idempotent_hint: false }
+      description: "Publish a confirmed PNG for a game and system, with the release it came from and its licence. A duplicate returns the existing picture.",
+      input: { upload_id: UPLOAD_ID, release_id: ID, kind: { type: "string", enum: Picture::KINDS }, licence: TEXT, uploader: TEXT },
+      output: PICTURE, annotations: NEW
     },
     "upload_video" => {
-      description: "Publish a confirmed video upload on the release. Without video_id it adds a new video of the given kind " \
-        "(playthrough) after the kind's last one, with the required title, at most #{Video::LIMIT} per kind (video_limit_reached). " \
-        "With video_id it replaces that video's encoding instead: the video keeps its id, position, connections, compatibility " \
-        "attachments and, unless title is given, its title; its url changes, and the old encoding's files are deleted and purged " \
-        "from the CDN. Sending a video again without video_id adds a second video. The release's videos share one chapter budget, " \
-        "#{Video::CHAPTER_CUES} cues and #{Video::CHAPTER_BYTES / 1.megabyte} MiB of chapters.vtt in total (chapter_budget_exceeded). " \
-        "The release's public JSON links it for anyone to watch. source_sha1 is the captured medium's SHA-1 and must belong to the " \
-        "release, unless verification attests how it differs from a release medium.",
-      input: { upload_id: UPLOAD_ID, release_id: McpToolService::RELEASE_ID, kind: { type: "string", enum: Video::KINDS },
-               source_sha1: McpToolService::SHA1, capture: VideoService::CAPTURE, verification: VideoService::VERIFICATION,
-               title: McpVideoToolsService::TITLE.merge(description: "What the launcher shows for the video. Required without video_id."),
-               video_id: McpVideoToolsService::VIDEO_ID.merge(description: "The release's video, from list_videos, whose encoding this upload replaces.") },
-      optional: %w[verification title video_id],
-      output: McpToolService.object_schema(properties: { release_id: { type: "string" }, video: McpVideoToolsService::VIDEO }),
-      annotations: { read_only_hint: false, destructive_hint: true, idempotent_hint: false }
+      description: "Publish a confirmed video for the game and system of the exact recorded file. Include a title for a new video. " \
+        "Supply video_id to replace the encoding and keep its ID and position.",
+      input: { upload_id: UPLOAD_ID, sha1: SCHEMA::SHA1, kind: { type: "string", enum: Video::KINDS }, title: TEXT, video_id: TEXT,
+        uploader: TEXT }, optional: %w[title video_id], output: VIDEO, annotations: EDIT
+    },
+    "list_screenshots" => {
+      description: "List a game's pictures and their IDs in display order. Supply system to filter the list.",
+      input: { game_id: TEXT, system: TEXT }, optional: %w[system], output: SCHEMA.array(PICTURE), annotations: READ
+    },
+    "remove_screenshot" => {
+      description: "Remove a picture and queue deletion and cache purging of its PNG. If it is the cover, the first title screenshot becomes the fallback.",
+      input: { picture_id: ID, editor: EDITOR }, output: PICTURE, annotations: EDIT
+    },
+    "list_videos" => {
+      description: "List a game's videos and their IDs in display order. Supply system to filter the list.",
+      input: { game_id: TEXT, system: TEXT }, optional: %w[system], output: SCHEMA.array(VIDEO), annotations: READ
+    },
+    "update_video" => {
+      description: "Change a video's title or zero-based position among its game, system and kind.",
+      input: { video_id: TEXT, title: TEXT, position: { type: "integer", minimum: 0 }, editor: EDITOR }, optional: %w[title position],
+      output: VIDEO, annotations: EDIT.merge(idempotent_hint: true)
+    },
+    "remove_video" => {
+      description: "Remove a video and queue deletion and cache purging of its HLS files.",
+      input: { video_id: TEXT, editor: EDITOR }, output: VIDEO, annotations: EDIT
     }
   }.freeze
 
@@ -79,20 +75,35 @@ class McpUploadToolsService
   end
 
   def self.perform(tool:, arguments:, context:)
+    input = arguments.except(:editor)
     case tool
-    when "request_upload"
-      upload = UploadService.create(kind: arguments.fetch(:type))
-      UploadDecorator.decorate(upload).as_json.slice("upload_id", "type", "expires_at").merge(
-        "upload_url" => "#{context.fetch(:base_url)}/v1/uploads/#{upload.public_id}/files/", "limits" => upload.limits)
-    when "confirm_upload"
-      UploadDecorator.decorate(UploadService.confirm(**arguments)).as_json
-    when "upload_screenshot"
-      screenshot = ScreenshotService.create(**arguments)
-      { "release_id" => arguments.fetch(:release_id), "screenshot" => ScreenshotDecorator.decorate(screenshot).admin_json }
-    when "upload_video"
-      video = VideoService.create(**arguments, verifier: context.fetch(:admin))
-      { "release_id" => arguments.fetch(:release_id), "video" => VideoDecorator.decorate(video).internal_json }
+    when "request_upload" then start(type: input.fetch(:type), uploader: input.fetch(:uploader), base_url: context.fetch(:base_url))
+    when "confirm_upload" then UploadDecorator.decorate(UploadService.confirm(**input)).as_json
+    when "upload_screenshot" then PictureDecorator.admin(ScreenshotService.create(**input))
+    when "upload_video" then VideoDecorator.admin(VideoService.create(**input))
+    when "list_screenshots" then media(**input, association: :pictures, includes: :upload).map { |picture| PictureDecorator.admin(picture) }
+    when "remove_screenshot" then PictureDecorator.admin(ScreenshotService.remove(**input))
+    when "list_videos" then media(**input, association: :videos, includes: %i[file upload]).map { |video| VideoDecorator.admin(video) }
+    when "update_video" then VideoDecorator.admin(VideoService.update(**input))
+    when "remove_video" then VideoDecorator.admin(VideoService.remove(**input))
     end
   end
   private_class_method :perform
+
+  def self.start(type:, uploader:, base_url:)
+    upload = UploadService.create(kind: type, uploader: uploader)
+    UploadDecorator.decorate(upload).as_json.slice("upload_id", "type", "expires_at", "uploader").merge(
+      "upload_url" => "#{base_url}/v1/uploads/#{upload.public_id}/files/", "limits" => upload.limits
+    )
+  end
+  private_class_method :start
+
+  def self.media(game_id:, association:, includes:, system: nil)
+    game = Game.find_by(public_id: game_id)
+    raise Game::NotFound unless game
+
+    records = game.public_send(association).includes(includes)
+    system ? records.where(system: system) : records
+  end
+  private_class_method :media
 end

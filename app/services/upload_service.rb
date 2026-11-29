@@ -3,18 +3,18 @@ class UploadService
   CONTENT_RANGE = %r{\Abytes (\d{1,15})-(\d{1,15})/(\d{1,15})\z}
   HEAD_BYTES = 16
   CHUNK_BYTES = 1.megabyte
-  KEPT = %w[requested receiving checking confirmed].freeze
+  KEPT = %w[open checking confirmed].freeze
   Part = Data.define(:offset, :length, :total) do
     def last?
       offset + length == total
     end
   end
 
-  def self.create(kind:)
+  def self.create(kind:, uploader:)
     raise Upload::InvalidInput unless Upload::LIMITS.key?(kind)
 
     StorageConfigurationService.require_storage!
-    Upload.create!(kind: kind, state: "requested", expires_at: Upload::LIFETIME.from_now)
+    Upload.create!(kind: kind, state: "open", uploader: uploader, expires_at: Upload::LIFETIME.from_now)
   end
 
   def self.find_by(upload_id:)
@@ -27,7 +27,7 @@ class UploadService
 
   def self.receive(upload_id:, name:, io:, content_type:, content_length:, digest:, content_range: nil)
     upload = find_by(upload_id: upload_id)
-    raise Upload::Conflict unless Upload::RECEIVING.include?(upload.state)
+    raise Upload::Conflict unless upload.state == "open"
 
     sha256 = sha256(digest: digest)
     file_bytes = upload.limits.fetch(:file_bytes)[content_type]
@@ -39,10 +39,11 @@ class UploadService
     store(upload: upload, name: name, io: io, part: part, sha256: sha256, content_type: content_type)
   end
 
-  def self.confirm(upload_id:)
+  def self.confirm(upload_id:, uploader:)
     upload = find_by(upload_id: upload_id)
-    return upload if %w[checking confirmed rejected].include?(upload.state)
-    unless Upload.where(id: upload.id, state: "receiving").where.not(id: UploadFile.incomplete.select(:upload_id))
+    require_uploader!(upload: upload, uploader: uploader)
+    return upload if %w[checking confirmed rejected used].include?(upload.state)
+    unless Upload.where(id: upload.id, state: "open").where(id: UploadFile.select(:upload_id)).where.not(id: UploadFile.incomplete.select(:upload_id))
         .update_all(state: "checking", updated_at: Time.current) == 1
       raise upload.files.incomplete.exists? ? Upload::Incomplete : Upload::Conflict
     end
@@ -52,17 +53,19 @@ class UploadService
   end
 
   def self.check(upload:)
-    upload.update!(state: "confirmed", media: handler(upload: upload).check(upload: upload))
+    handler(upload: upload).check(upload: upload)
+    upload.update!(state: "confirmed")
   rescue Upload::Rejected => error
     UploadStorageService.delete(public_id: upload.public_id)
     upload.update!(state: "rejected", rejection_reason: error.message)
   rescue StandardError
-    upload.update!(state: "receiving")
+    upload.update!(state: "open")
     raise
   end
 
-  def self.use(upload_id:, kind:)
+  def self.use(upload_id:, kind:, uploader:)
     upload = find_by(upload_id: upload_id)
+    require_uploader!(upload: upload, uploader: uploader)
     unless upload.kind == kind && Upload.where(id: upload.id, state: "confirmed").update_all(state: "used", updated_at: Time.current) == 1
       raise Upload::Conflict
     end
@@ -78,14 +81,19 @@ class UploadService
   end
 
   def self.cleanup
-    orphans = UploadStorageService.directories
+    orphans = UploadStorageService.directories - Upload.pluck(:public_id)
     Upload.where(expires_at: ..Time.current).find_each do |upload|
       handler(upload: upload).expire(upload: upload)
       UploadStorageService.delete(public_id: upload.public_id)
-      upload.destroy!
+      upload.destroy! unless Picture.exists?(upload: upload) || Video.exists?(upload: upload)
     end
-    (orphans - Upload.pluck(:public_id)).each { |public_id| UploadStorageService.delete(public_id: public_id) }
+    orphans.each { |public_id| UploadStorageService.delete(public_id: public_id) }
   end
+
+  def self.require_uploader!(upload:, uploader:)
+    raise Upload::Conflict unless upload.uploader == uploader
+  end
+  private_class_method :require_uploader!
 
   def self.handler(upload:)
     { "screenshot" => ScreenshotService, "video" => VideoService }.fetch(upload.kind)
@@ -201,7 +209,7 @@ class UploadService
 
   def self.record(upload:, file:, name:, part:, sha256:, content_type:)
     Upload.transaction do
-      raise Upload::Conflict unless Upload.where(id: upload.id, state: Upload::RECEIVING).update_all(state: "receiving", updated_at: Time.current) == 1
+      raise Upload::Conflict unless Upload.where(id: upload.id, state: "open").update_all(updated_at: Time.current) == 1
 
       file ||= UploadFile.new(upload: upload, name: name, byte_size: part.total, content_type: content_type)
       file.update!(received_bytes: part.offset + part.length, sha256: sha256)

@@ -1,6 +1,14 @@
 require_relative "boot"
 
-require "rails/all"
+require "rails"
+require "active_model/railtie"
+require "active_job/railtie"
+require "active_record/railtie"
+require "action_controller/railtie"
+require "action_mailer/railtie"
+require "action_view/railtie"
+require "action_cable/engine"
+require "rails/test_unit/railtie"
 require_relative "../lib/middleware/private_service_authentication"
 
 # Require the gems listed in Gemfile, including any gems
@@ -22,9 +30,8 @@ module ArcadaryService
       paths: -> { Rails.application.config.x.private_service_paths }
 
     config.middleware.insert_before Rails::Rack::Logger, Rails::Rack::SilenceRequest,
-      path: %r{\A/+v1/+(lookup|releases|media)/+}
+      path: %r{\A/+v1/+(files|games)/+}
 
-    config.active_storage.draw_routes = false
     config.x.uploads_root = Rails.root.join("uploads")
     config.x.cdn_purge = false
 

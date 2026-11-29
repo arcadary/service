@@ -154,7 +154,6 @@ GEM
     hana (1.3.7)
     i18n (1.15.2)
       concurrent-ruby (~> 1.0)
-    image_processing (2.2.1)
     importmap-rails (2.2.3)
       actionpack (>= 6.0.0)
       activesupport (>= 6.0.0)
@@ -472,7 +471,6 @@ DEPENDENCIES
   capybara
   debug
   factory_bot_rails
-  image_processing (~> 2.2)
   importmap-rails
   jbuilder
   kamal

@@ -6,17 +6,17 @@ The Rails 8.1 application behind [Arcadary](https://github.com/arcadary/arcadary
 
 **Check the corpus before implementing anything.** Search it for what the change touches, and read the pages tagged `product-intent`, the decision records and the pages tagged `technical-reference` that cover it. A decision in force wins over anything here; when a change conflicts with one, stop and ask. When a change alters what a page describes, update the page in step with the change; read the pages tagged `guidance` before writing to the corpus. This file holds the technical and implementation rules.
 
-What the service does today, and where each part is described, is in the [README](README.md#what-it-does).
+What the service does today, and where each part is described, is in the [README](README.md#public-api).
 
 ## Rules
 
-- **Game files.** Never serve, link to or describe where to get a game file. Identify files by SHA-1 only; never accept a file name from a player's device. The only code path that may receive game-file bytes is the validation-request flow: private storage on the service host, downloads only for authenticated reviewers, no public route, preview, execution or unpacking.
-- **Media rights.** Every upload is public, served to anyone from the media bucket at `media.arcadary.org`: a video once confirmed, a screenshot once used, each linked from the release's public JSON when used. Title and gameplay screenshots and videos such as complete playthroughs are permitted; no box art or manuals. The one exception is a game file a player sends for review, which stays private (see Game files). Only the admin uploads. Removing or replacing a video or screenshot deletes its files and purges them from the CDN ([CDN purging](README.md#cdn-purging)). Honour takedown requests at `takedown@arcadary.org`. Use the recorded image licence for screenshots; the catalog licence covers neither images nor video. The Uploads technical reference in the corpus has the flow.
+- **Game files.** Identify game files by SHA-1. Never accept, serve, link to or describe where to get a game file. Never accept a file name from a player's device.
+- **Media rights.** The admin publishes checked screenshots and videos to `media.arcadary.org`. Screenshots carry the recorded image licence. The catalog licence excludes media. Removing or replacing media deletes its files and purges them from the CDN. Honour takedown requests at `takedown@arcadary.org`.
 - **Public reads are anonymous and caller-independent.** No account, cookie, session or personalised response on any public read: the same URL returns the same bytes, so a CDN can cache it. Comments, the logging policy and documents never claim reads are private: a read by checksum shows the service and the CDN which file a household has, with its IP address.
 - **Authenticated routes** (reviewer pages, admin tools) send `Cache-Control: no-store` on every response, errors included, and are never covered by a CDN cache rule.
-- **Logging and telemetry.** No IP address, stable device ID or file name in application logs or telemetry, and no checksum next to anything that could tie it to a household, unless the owner decides otherwise. Telemetry is internal and anonymised. Log nothing that is not needed. The lookup's protections and the deployment checks still outstanding are in [Privacy and logging](README.md#privacy-and-logging).
+- **Logging and telemetry.** No IP address, stable device ID or file name in application logs or telemetry, and no checksum next to anything that could tie it to a household, unless the owner decides otherwise. Telemetry is internal and anonymised. Log nothing that is not needed. The delivery and logging requirements are in [Privacy and logging](README.md#privacy-and-logging).
 - **No secrets in git.** Tools come from mise and secrets from fnox, which hands them to the application as environment variables. Rails encrypted credentials are not used: there is no `config/credentials.yml.enc` and no `config/master.key`, and `.env*` files and Kamal secrets stay out of the repository. `fnox.toml` holds the deploy secrets (the host's tailnet name `DEPLOY_HOST`, `SECRET_KEY_BASE`, `TUNNEL_TOKEN`, the shared admin login `VALIDATION_REVIEWER_USERNAME` and `VALIDATION_REVIEWER_PASSWORD`, the public R2 media bucket and its key `R2_PUBLIC_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, the CDN purge token and zone `CLOUDFLARE_PURGE_TOKEN` and `CLOUDFLARE_ZONE_ID`, and the catalog MCP client's header `ARCADARY_CATALOG_AUTHORIZATION`), encrypted with age, and is committed; the age key is not. Never decrypt, print or copy a value from it. Keep the host's public address out of the repository, issues and pull requests.
-- **`main` deploys itself; agents deploy by hand only when the owner confirms, and never provision or spend.** Every push to `main` reaches production once its CI passes: `bin/auto-deploy` runs on the owner's Mac (see [Automatic deploys](README.md#automatic-deploys)), so a merge into `main` is a release. An agent may run `fnox exec -- bin/kamal setup`, `fnox exec -- bin/kamal deploy` or `bin/auto-deploy retry` after the owner has explicitly confirmed that deploy in the conversation; a confirmation covers one deploy, not the next. Only the owner installs or uninstalls the automatic deploy. No push to an outside registry, no server, domain or account. `config/deploy.yml` deploys to the host the infrastructure repository creates (see [Deployment](README.md#deployment)).
+- **Agents deploy by hand only when the owner confirms, and never provision or spend.** An agent may run `fnox exec -- bin/kamal setup` or `fnox exec -- bin/kamal deploy` after the owner has explicitly confirmed that deploy in the conversation. A confirmation covers one deploy. No push to an outside registry, no server, domain or account. `config/deploy.yml` deploys to the host the infrastructure repository creates (see [Deployment](README.md#deployment)).
 - **Ask before downloading anything** other than the tools in `mise.toml` and the gems in `Gemfile.lock`.
 - **Keep it simple.** A normal Rails application: server-rendered HTML for the homepage and the reviewer pages, a versioned JSON API under `/v1`, no separate JavaScript frontend.
 - Commit only when asked. There are no GitHub issues: every change arrives as a pull request, built with the owner, whose description states its intent and acceptance criteria. Once it is open, add the `needs-review` label, and the loop reviews and merges it.
@@ -35,16 +35,16 @@ When a change does not fit them, say why in the pull request rather than working
 - **Small controllers.** A controller action calls a service and renders a decorator, nothing else:
 
   ```ruby
-  class ReleasesController < ActionController::API
+  class FilesController < ActionController::API
     def show
-      render json: ReleaseDecorator.decorate(@release)
+      render json: FileLookupDecorator.decorate(@file)
     end
   end
   ```
 
-- **Services** hold the logic, in `app/services/` (for example `ReleaseService.find_by(sha1:)`). They signal failure by raising an exception (`ReleaseNotFound`, `InvalidSha1`), never by returning `nil` or an error value. Controllers map those exceptions to responses with `rescue_from`.
+- **Services** hold the logic, in `app/services/` (for example `CatalogService.file(sha1:)`). They signal failure by raising an exception (`CatalogFile::NotFound`, `CatalogFile::InvalidSha1`), never by returning `nil` or an error value. Controllers map those exceptions to responses with `rescue_from`.
 - **Decorators** in `app/decorators/` shape the JSON a controller renders (`ReleaseDecorator.decorate(release)`), as plain Ruby classes.
-- **Before actions** do whatever they can: loading the record (`before_action :set_release`, which calls the service and sets `@release`), and conditional requests (a `before_action` that answers `304` from the ETag and returns early).
+- **Before actions** do whatever they can: loading the record (`before_action :set_game`, which calls the service and sets `@game`), and conditional requests (a `before_action` that answers `304` from the ETag and returns early).
 
 ## Decided, not built yet
 
@@ -54,7 +54,7 @@ These are the owner's technical choices. Do not replace them with something else
 - **Database:** SQLite, with short transactions and bounded writes. Reconsider only after measured contention.
 - **Pages:** Tailwind and ViewComponent for the public and reviewer pages.
 - **Deployment:** a Docker image deployed with Kamal to one small host (Hetzner preferred), behind Cloudflare's cache. Cache rules cover suitable public reads only, never authenticated or write routes.
-- **Protocol:** immutable revision URLs get long caching; manifest and latest lookups get short caching and ETags. Illustrative, not a final contract: `/v1/manifest.json`, `/v1/releases/sha1/{sha1}.json`, `/v1/games/{id}/revisions/{hash}.json`, `/v1/profiles/{hash}.json`, `/v1/reports`.
+- **Protocol:** the file lookup maps a SHA-1 to a game. The game document provides the entire page with a strong ETag. See [Public API](README.md#public-api).
 
 ## Setup
 
@@ -90,12 +90,11 @@ Work runs through [ub-agents](https://agents.uberblick.ai): `ub-agents.yaml` hol
 
 ## Where things are
 
-- `app/`, `config/`, `db/`, `spec/`: the Rails application, catalog and screenshot models, seeds and specs.
+- `app/`, `config/`, `db/`, `spec/`: the Rails application, catalog, media, uploads and specs.
 - `storage/`: SQLite databases, git-ignored.
 - `uploads/`: uploads waiting for confirmation, git-ignored; production keeps them in a Docker volume on the host's own disk.
 - `swagger/v1/swagger.yaml`: the OpenAPI document, generated from the request specs; never edited by hand.
 - `Dockerfile`: production image with Thruster request logging disabled.
 - `config/deploy.yml`, `.kamal/secrets`: the Kamal deploy to production, on `api.arcadary.org`, behind the Cloudflare Tunnel that the `cloudflared` accessory runs.
-- `bin/auto-deploy`: deploys every push to `main` once CI passes, from a launchd agent on the owner's Mac.
 - `fnox.toml`: the deploy secrets, encrypted with age.
 - `.uberblick.json`: the binding to the project's Uberblick workspace, the corpus.

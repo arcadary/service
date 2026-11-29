@@ -1,31 +1,32 @@
 class Game < ApplicationRecord
-  attr_accessor :selected_screenshot
+  class NotFound < StandardError; end
 
-  has_many :releases, dependent: :restrict_with_exception
-  has_many :game_identities, dependent: :restrict_with_exception
-  belongs_to :retired_into_game, class_name: "Game", optional: true
-  has_many :retired_games, class_name: "Game", foreign_key: :retired_into_game_id, dependent: :restrict_with_exception
+  PUBLIC_ID = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
 
-  validates :title, :public_id, presence: true
-  validates :public_id, uniqueness: true
-  validates :screenshot_licence, exclusion: { in: [ nil ] }
-  validate :public_id_is_stable, on: :update
-  validate :valid_title_aliases
+  belongs_to :cover_picture, class_name: "Picture", optional: true
+  has_many :releases, -> { order(:id) }, inverse_of: :game
+  has_many :pictures, -> { order(:system, :kind, :position) }, inverse_of: :game
+  has_many :videos, -> { order(:system, :kind, :position) }, inverse_of: :game
 
-  after_update :touch_releases
+  validates :public_id, format: { with: PUBLIC_ID }, uniqueness: true
+  validates :title, presence: true
+  validates :players, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  validates :about, length: { maximum: 300 }
+  validate :stable_public_id, on: :update
+  validate :own_cover_picture
+
+  after_commit :purge_document
 
   private
-    def valid_title_aliases
-      unless title_aliases.is_a?(Array) && title_aliases.all? { |title| title.is_a?(String) && title.present? } && title_aliases.uniq == title_aliases
-        errors.add(:title_aliases, "must be distinct nonblank titles")
-      end
+    def stable_public_id
+      errors.add(:public_id, :immutable) if will_save_change_to_public_id?
     end
 
-    def touch_releases
-      releases.touch_all
+    def own_cover_picture
+      errors.add(:cover_picture, :invalid) if cover_picture && cover_picture.game_id != id
     end
 
-    def public_id_is_stable
-      errors.add(:public_id, "cannot change") if public_id_changed?
+    def purge_document
+      CdnService.purge_later(files: [ CatalogService.game_url(public_id: public_id) ])
     end
 end
