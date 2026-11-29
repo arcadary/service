@@ -62,10 +62,7 @@ class VideoService
   private_class_method :next_position
 
   def self.place(records:, record:, position:)
-    others = records - [ record ]
-    raise Video::InvalidInput unless position.between?(0, others.size)
-
-    MediaOrderingService.arrange(records: others.insert(position, record))
+    MediaOrderingService.place(records: records, record: record, position: position, error: Video::InvalidInput)
   end
 
   def self.key(public_id:, name:)

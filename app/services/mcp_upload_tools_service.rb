@@ -21,7 +21,7 @@ class McpUploadToolsService
     expires_at: { type: "string", format: "date-time" }, rejection_reason: SCHEMA::NULL_TEXT, files: SCHEMA.array(FILE)).freeze
   PICTURE = SCHEMA.object(**SCHEMA::PICTURE.fetch(:properties).merge(id: ID, release_id: ID, uploader: SCHEMA::TEXT))
   VIDEO = SCHEMA.object(**SCHEMA::VIDEO.fetch(:properties).merge(sha1: SCHEMA::SHA1, uploader: SCHEMA::TEXT))
-  NEW = { read_only_hint: false, destructive_hint: false, idempotent_hint: false }.freeze
+  NEW = McpCatalogToolsService::NEW
   EDIT = { read_only_hint: false, destructive_hint: true, idempotent_hint: false }.freeze
   READ = { read_only_hint: true, idempotent_hint: true }.freeze
   TOOLS = {

@@ -125,21 +125,4 @@ RSpec.describe "Catalog curation over MCP", type: :request do
       expect(mcp_tool(name: "remove_release", release_id: release.id, editor: "Ben")).to eq("code" => "release_in_use")
     end
   end
-
-  it "requires an editor for every catalog write" do
-    release = create(:release)
-    sha1 = "a" * 40
-    inputs = {
-      create_game: { title: "Orbit Quest" },
-      create_release: { game_id: release.game.public_id, system: "nes", dat_name: "Orbit Quest (USA)", sha1: sha1, status: "unverified" },
-      edit_release: { id: release.id, region: "World" },
-      move_file: { sha1: sha1, release_id: release.id, note: "Equivalent copy" },
-      remove_file: { sha1: sha1 },
-      remove_release: { release_id: release.id }
-    }
-    inputs.each do |name, arguments|
-      result = mcp_rpc(method: "tools/call", params: { name: name.to_s, arguments: arguments }).fetch("result")
-      expect(result).to include("isError" => true, "content" => [ include("text" => "Missing required arguments: editor") ])
-    end
-  end
 end

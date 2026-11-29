@@ -66,12 +66,7 @@ class CatalogEditService
   def self.release(id:, attributes:)
     raise InvalidInput if attributes.empty?
 
-    Release.transaction do
-      CatalogService.release(id: id).tap do |release|
-        release.update!(attributes)
-        release.touch unless release.saved_changes?
-      end
-    end
+    CatalogService.release(id: id).tap { |release| release.update!(attributes) }
   end
 
   def self.add_file(release_id:, sha1:, status:, note:, size: nil)

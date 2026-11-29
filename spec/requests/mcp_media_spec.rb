@@ -69,9 +69,4 @@ RSpec.describe "Catalog media over MCP", type: :request do
     mcp_tool(name: "remove_screenshot", picture_id: gameplay.fetch("id"), editor: "Ben")
     expect(mcp_tool(**input, licence: "CC BY 4.0")).to include("position" => 1, "licence" => "CC BY 4.0")
   end
-
-  it "requires an editor to update a screenshot" do
-    result = mcp_rpc(method: "tools/call", params: { name: "update_screenshot", arguments: { picture_id: 1, position: 0 } }).fetch("result")
-    expect(result).to include("isError" => true, "content" => [ include("text" => "Missing required arguments: editor") ])
-  end
 end

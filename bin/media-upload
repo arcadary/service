@@ -129,10 +129,7 @@ class MediaUpload
     @http.start do
       grant = tool(name: "request_upload", type: type, uploader: @uploader)
       id = grant.fetch("upload_id")
-      raise Error, "The service returned an invalid upload ID." unless id.match?(/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/)
-
-      files_path = "/v1/uploads/#{id}/files/"
-      raise Error, "The service returned an unexpected upload URL." unless grant.fetch("upload_url") == "#{@origin.origin}#{files_path}"
+      files_path = URI.parse(grant.fetch("upload_url")).path
 
       limits = grant.fetch("limits")
       part_size = limits.fetch("part_bytes")

@@ -93,6 +93,8 @@ RSpec.describe "Authenticated catalog MCP", type: :request do
       list_screenshots update_screenshot remove_screenshot list_videos update_video remove_video])
     removals = discovered.select { |entry| %w[remove_file remove_release].include?(entry.fetch("name")) }
     expect(removals.map { |entry| entry.dig("annotations", "destructiveHint") }).to eq([ true, true ])
+    writes = discovered.reject { |entry| entry.dig("annotations", "readOnlyHint") || %w[request_upload confirm_upload upload_screenshot upload_video].include?(entry.fetch("name")) }
+    expect(writes.map { |entry| [ entry.fetch("name"), entry.dig("inputSchema", "required") ] }).to all(satisfy { |_, required| required.include?("editor") })
     expect(discovered.first.fetch("inputSchema")).to include("additionalProperties" => false)
     negotiated = mcp_rpc(method: "initialize", params: { protocolVersion: "2099-01-01", capabilities: {}, clientInfo: { name: "synthetic-spec", version: "1" } })
     expect(negotiated.dig("result", "protocolVersion")).to eq("2025-11-25")
