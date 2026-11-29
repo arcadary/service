@@ -58,12 +58,12 @@ runtime-args:
     - -c
     - 'mcp_servers.uberblick.env={ UB_HUB_URL = "https://hub.arcadary.org", UB_WORKSPACE_ID = "9370ef20-86bf-4dcd-b2a8-cca78f281ddb" }'
     - -c
-    - 'mcp_servers.uberblick.enabled_tools=["search", "get_doc", "find_decisions"]'
+    - 'mcp_servers.uberblick.enabled_tools=["get_memories", "list_docs", "search", "get_doc", "find_decisions"]'
     - -c
     - 'mcp_servers.uberblick.default_tools_approval_mode="approve"'
     - -c
     - mcp_servers.uberblick.required=false
-  claude: ["--permission-mode", "acceptEdits", "--permission-prompts", "none", "--allowedTools", "Bash(git *)", "Bash(gh *)", "Bash(mise *)", "Bash(bin/*)", "Bash(grep *)", "Bash(head *)", "Bash(tail *)", "Bash(wc *)", "Bash(sort *)", "Bash(uniq *)", "Bash(cut *)", "Bash(diff *)", "Bash(jq *)", "Bash(ls *)", "Bash(cat *)", "Bash({report_command} report *)", "Bash({report_command} read *)", "Bash({report_command} retrospective *)", "mcp__uberblick__search", "mcp__uberblick__get_doc", "mcp__uberblick__find_decisions", "--add-dir", "{scratch}"]
+  claude: ["--permission-mode", "acceptEdits", "--permission-prompts", "none", "--allowedTools", "Bash(git *)", "Bash(gh *)", "Bash(mise *)", "Bash(bin/*)", "Bash(grep *)", "Bash(head *)", "Bash(tail *)", "Bash(wc *)", "Bash(sort *)", "Bash(uniq *)", "Bash(cut *)", "Bash(diff *)", "Bash(jq *)", "Bash(ls *)", "Bash(cat *)", "Bash({report_command} report *)", "Bash({report_command} read *)", "Bash({report_command} retrospective *)", "mcp__arcadary-corpus__get_memories", "mcp__arcadary-corpus__list_docs", "mcp__arcadary-corpus__search", "mcp__arcadary-corpus__get_doc", "mcp__arcadary-corpus__find_decisions", "--add-dir", "{scratch}"]
 # An agent's runtime-args list or mapping replaces these defaults entirely.
 # Omit the agent key to inherit; an empty list or mapping disables the defaults.
 
