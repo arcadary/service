@@ -21,7 +21,9 @@ authenticated upload URLs for binary content. A tool returns either
 Catalog edits take `editor`. Verification states are `works`, `attention`,
 `does_not_work` and `unknown`. A played result takes `core_version` and
 an ISO 8601 `tested_at` with time zone. Attention also needs a short public
-`reason`. Recording unknown withdraws the previous result for that layer.
+`reason`. Recording unknown withdraws the previous result for that layer. The result
+applies to equivalent files registered on the release. File status remains
+specific to the SHA-1.
 Editor names are accepted as text. Uploads retain their uploader.
 
 ## Uploads and media

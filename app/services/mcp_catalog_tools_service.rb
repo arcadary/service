@@ -58,7 +58,8 @@ class McpCatalogToolsService
     },
     "set_verification" => {
       description: "Replace the current result for one verification layer. Identify the file you played by sha1. Attention requires a public reason. " \
-        "A played result requires core_version and tested_at with a time zone. Unknown withdraws the current result.",
+        "A played result requires core_version and tested_at with a time zone and applies to equivalent files on the same release. " \
+        "Unknown withdraws the current result.",
       input: { release_id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1, layer: { type: "string", enum: Release::VERIFICATION_LAYERS.keys.map(&:to_s) },
         status: { type: "string", enum: Release::VERIFICATION_STATUSES }, reason: TEXT, core_version: TEXT,
         tested_at: { type: "string", format: "date-time" }, editor: EDITOR },

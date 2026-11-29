@@ -192,6 +192,9 @@ RSpec.describe "Authenticated catalog MCP", type: :request do
     result = mcp_tool(name: "set_verification", **input, reason: "Slow in one area")
     expect(result.dig("verification", "steam_machine")).to include("status" => "attention", "reason" => "Slow in one area")
     expect(result.dig("verification", "steam_deck", "status")).to eq("unknown")
+    from_other_file = mcp_tool(name: "get_release", sha1: file.sha1)
+    expect(from_other_file.dig("verification", "steam_machine")).to eq(result.dig("verification", "steam_machine"))
+    expect(from_other_file.fetch("files").map { |entry| entry.fetch("status") }).to eq(%w[verified unverified])
     withdrawn = mcp_tool(name: "set_verification", **input.merge(status: "unknown"))
     expect(withdrawn.dig("verification", "steam_machine")).to include("status" => "unknown", "reason" => nil, "tested_at" => nil)
   end

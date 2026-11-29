@@ -36,8 +36,9 @@ apply per image. The catalog licence grants no video rights. See
 
 Both use `max-age=0` in the browser. A file can be known without being a good
 copy or having been played. Verification is current per release and layer:
-emulator, Steam Machine or Steam Deck. A retest overwrites one layer. The
-launcher shows the result for its current device.
+emulator, Steam Machine or Steam Deck. A retest overwrites one layer. A play
+test applies to equivalent files registered on the same release. Each file
+keeps its own known-copy status. The launcher shows its current device layer.
 
 Pictures and videos apply to all releases of the game on their system. The
 cover defaults to the first title screenshot. Videos are stand-alone and
