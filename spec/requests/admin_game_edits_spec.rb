@@ -31,7 +31,7 @@ RSpec.describe "Admin game publishing", type: :request do
     get admin_game_path(game.public_id), headers: headers
     expect(response).to have_http_status(:ok)
     expect(response.headers["Cache-Control"]).to eq("no-store")
-    expect(response.body).to include("Launcher preview", "Star Quest (USA)")
+    expect(response.body).to include("Launcher preview", "Star Quest (USA)", "Reviewer name")
 
     get admin_game_path("missing-game"), headers: headers
     expect(response).to have_http_status(:not_found)
@@ -71,6 +71,17 @@ RSpec.describe "Admin game publishing", type: :request do
     post admin_publish_game_path(game.public_id), params: { review_token: reviewed }, headers: headers
     expect(response).to have_http_status(:conflict)
     expect(game.reload.title).to eq("Concurrent title")
+  end
+
+  it "requires the reviewing login to publish a reviewed edit" do
+    review(facts: { title: "Reviewed title" })
+    reviewed = token
+    allow(ENV).to receive(:[]).with("VALIDATION_REVIEWER_USERNAME").and_return("replacement-admin")
+    authorization = ActionController::HttpAuthentication::Basic.encode_credentials("replacement-admin", "test-password")
+
+    post admin_publish_game_path(game.public_id), params: { review_token: reviewed }, headers: { "Authorization" => authorization }
+    expect(response).to have_http_status(:conflict)
+    expect(game.reload.title).to eq("Star Quest")
   end
 
   it "shows the owner of a conflicting SHA-1 and only moves it after review" do

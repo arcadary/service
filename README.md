@@ -22,17 +22,17 @@ Development and tests use separate NES v1 SQLite files. Run `mise exec -- bin/ra
 Open `/admin` and enter the shared Basic credentials set by
 `VALIDATION_REVIEWER_USERNAME` and `VALIDATION_REVIEWER_PASSWORD`. For local
 development, set each to a disposable value before starting the server. The
-same Basic login authenticates catalog edits in the admin UI and MCP. The
-admin game editor asks for the individual reviewer's name when recording a
-first-hand play test.
+same Basic login authenticates catalog edits in the admin UI and MCP. Review
+and publish an admin edit under the same login. The admin game editor asks
+for the individual reviewer's name when recording a first-hand play test.
 
 Create a game with a permanent slug and title. Add its NES release with a distinct
 catalog entry name. Register an equivalent file by the SHA-1 of the ROM without
 its 16-byte iNES header, and record why it belongs to the release. Review the
 game's proposed changes and publish them together. Use the Uploads page to
 attach checked screenshots and videos from MCP under the login that started
-the upload. The game editor shows a cache
-purge failure and can retry the purge after publication.
+the upload. The game editor shows a cache purge failure and can retry the purge
+after publication.
 
 The [catalog MCP](docs/mcp.md#catalog) can create games and NES releases,
 edit release metadata, and add, move or remove checksums. It can also remove

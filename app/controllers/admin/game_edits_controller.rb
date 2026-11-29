@@ -24,12 +24,12 @@ module Admin
     end
 
     def review
-      @review = GameEditorService.review(game: @game, draft: @draft, version: params[:version].to_s)
+      @review = GameEditorService.review(game: @game, draft: @draft, version: params[:version].to_s, actor: authenticated_actor)
       render :show
     end
 
     def publish
-      result = GameEditorService.publish(game: @game, token: params[:review_token].to_s)
+      result = GameEditorService.publish(game: @game, token: params[:review_token].to_s, actor: authenticated_actor)
       redirect_to admin_game_path(result.game_id, purge: result.purge_receipt), status: :see_other, notice: "Changes published"
     end
 

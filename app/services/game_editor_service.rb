@@ -15,17 +15,17 @@ class GameEditorService
     game.persisted? ? game.updated_at.utc.iso8601(6) : "new"
   end
 
-  def self.review(game:, draft:, version:)
+  def self.review(game:, draft:, version:, actor:)
     editor = new(game: game, draft: draft, version: version)
     Game.transaction(requires_new: true) do
       editor.apply
       raise ActiveRecord::Rollback
     end
-    editor.build_review
+    editor.build_review(actor: actor)
   end
 
-  def self.publish(game:, token:)
-    id, version, draft, expected = verifier.verify(token, purpose: "catalog-review")
+  def self.publish(game:, token:, actor:)
+    id, version, draft, expected = verifier.verify(token, purpose: review_purpose(actor: actor))
     raise StaleDraft unless id == game.public_id
 
     editor = new(game: game, draft: draft.deep_symbolize_keys, version: version)
@@ -41,6 +41,10 @@ class GameEditorService
 
   def self.verifier
     Rails.application.message_verifier(:admin_catalog)
+  end
+
+  def self.review_purpose(actor:)
+    "catalog-review:#{Digest::SHA256.hexdigest(actor)}"
   end
 
   def initialize(game:, draft:, version:)
@@ -82,9 +86,9 @@ class GameEditorService
     Digest::SHA256.hexdigest([ @changes.map(&:to_h), urls ].to_json)
   end
 
-  def build_review
+  def build_review(actor:)
     token = self.class.verifier.generate([ @game.public_id, @version, @draft.deep_stringify_keys, fingerprint ],
-      purpose: "catalog-review", expires_in: 1.hour)
+      purpose: self.class.review_purpose(actor: actor), expires_in: 1.hour)
     Review.new(changes: @changes, urls: urls, token: token)
   end
 
