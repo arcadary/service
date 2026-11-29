@@ -83,3 +83,27 @@ MPEG-TS or fragmented MP4 files, and optional `chapters.vtt`. Paths are
 relative to the package. Chapters are checked against the timeline and
 published as start times in seconds and titles. A screenshot upload accepts
 one PNG that decodes successfully inside the NES size limit.
+
+### Upload local media
+
+Set `ARCADARY_CATALOG_UPLOADER` to the uploader's name and supply the Basic
+header through `ARCADARY_CATALOG_AUTHORIZATION`. Use `ARCADARY_CATALOG_BASE_URL`
+to override the default origin `https://api.arcadary.org`, for example
+`http://localhost:3000` with local credentials.
+
+```sh
+fnox exec -- bin/media-upload screenshot title.png
+fnox exec -- bin/media-upload video recording.mp4 --chapters chapters.txt
+```
+
+Capture screenshots at native 256×240 without scaling or filters. The helper
+sends the PNG bytes as captured. For video, the helper uses installed `ffmpeg`
+to encode an HLS VOD package locally. Write the UTF-8 chapters file with one
+`seconds | title` per line, such as `0 | Start` and `45.250 | Stage 2`. Start
+times must increase and fall inside the video.
+
+The helper creates a lease, sends each file with its part digests, checks the
+received offset after a transfer interruption, and polls for confirmation.
+It prints the upload ID on stdout and exits unsuccessfully if the service
+rejects it. To publish a confirmed upload, pass its ID and the same uploader
+name to `upload_screenshot` or `upload_video`.

@@ -75,6 +75,10 @@ ranges with `Content-Range: bytes FIRST-LAST/TOTAL`. Offsets are zero-based
 and inclusive. Query `GET /v1/uploads/{upload_id}.json` for each file's
 `received` offset before resuming. Then confirm and publish through MCP.
 
+Use [`bin/media-upload`](docs/mcp.md#upload-local-media) to stage a native NES
+PNG or package and stage a local playthrough recording. Use
+`update_screenshot` to change a published screenshot's kind, order or licence.
+
 ## Privacy and logging
 
 A checksum request reveals the file's checksum and caller's IP address to the
