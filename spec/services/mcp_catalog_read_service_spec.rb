@@ -1,8 +1,12 @@
 require "rails_helper"
+require "json_schemer"
 
 RSpec.describe McpCatalogReadService do
   def read(tool:, **arguments)
-    described_class.call(tool: tool, **arguments)
+    described_class.call(tool: tool, **arguments).tap do |value|
+      schema = JSONSchemer.schema(McpCatalogToolsService.output_schema(name: tool).deep_stringify_keys)
+      expect(schema.validate({ "data" => value }).map { |error| error.fetch("error") }).to eq([])
+    end
   end
 
   def next_page(tool:, page:)
