@@ -46,7 +46,7 @@ ci_result() {
 }
 
 deploy() {
-  git -C "$CHECKOUT" checkout --quiet --force --detach "$1" &&
+  git -C "$CHECKOUT" checkout --quiet --force -B main "$1" &&
     cd "$CHECKOUT" &&
     mise trust --quiet mise.toml &&
     { mise exec -- bundle check >/dev/null || mise exec -- bundle install --quiet; } &&
