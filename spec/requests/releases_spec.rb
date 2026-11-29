@@ -65,21 +65,20 @@ RSpec.describe "Release", type: :request do
         end
 
         context "with two connected clips, as the launcher's fixture has it" do
-          let(:game) { create(:game, public_id: "snes-chrono-trigger-ce426050ef8f6695aac27df053b5b1d78f8bfacd81c895de5bcb7c9304a3759d", title: "Chrono Trigger") }
+          let(:game) { create(:game, public_id: "chrono-trigger", title: "Chrono Trigger") }
           let!(:release) do
             travel_to(Time.utc(2026, 11, 29, 12)) do
-              create(:media_file, sha1: "de5822f4f2f7a55acb8926d4c0eaa63d5d989312", size: 4_194_304, format: "sfc")
-              chrono = create(:release, game: game, public_id: "40a9476d-b6e9-41fc-b9b2-f72ca90dad0d", sha1: "de5822f4f2f7a55acb8926d4c0eaa63d5d989312",
-                system: "snes", region: "USA")
-              gate = create(:video, release: chrono, public_id: "1b20f0d4-066f-4276-baa3-a89b6d468f9a", encoding_id: "a189c90d-925a-47ab-992a-c9d80d1cf27f",
-                title: "First Time Gate preview", media: { "format" => "fmp4", "audio" => nil, "duration" => 292.884, "chapters" => [
-                  { "start" => 0.0, "end" => 41.5, "title" => "New game" }, { "start" => 41.5, "end" => 132.25, "title" => "Millennial Fair" },
-                  { "start" => 132.25, "end" => 238.0, "title" => "Lucca's Telepod" }, { "start" => 238.0, "end" => 292.884, "title" => "The first Time Gate" }
+              cartridge = create(:media_file, sha1: "de5822f4f2f7a55acb8926d4c0eaa63d5d989312", size: 4_194_304, format: "smc")
+              chrono = create(:release, game: game, public_id: "754b1e4e-091a-4566-979c-b874bb4cfcc0", sha1: cartridge.sha1, system: "snes", region: "USA",
+                release_media: [ build(:release_medium, release: nil, media_file: cartridge, key: "medium-1", position: 1, label: nil) ])
+              gate = create(:video, release: chrono, public_id: "6324f606-4cbf-40bf-816f-1787e221df1a", encoding_id: "6324f606-4cbf-40bf-816f-1787e221df1a",
+                title: "First Time Gate preview", media: { "format" => "fmp4", "audio" => nil, "duration" => 292.884325, "chapters" => [
+                  { "start" => 0.0, "end" => 42.247, "title" => "Millennial Fair" }, { "start" => 42.247, "end" => 292.884, "title" => "Lucca's Telepod" }
                 ] })
               castle = create(:video, release: chrono, public_id: "67a3c8ce-64ff-43eb-b2ec-af5d89e8948c", encoding_id: "f0c547a9-fc28-4338-a8ba-f2dc0ec60aff",
-                title: "Guardia Castle preview", media: { "format" => "fmp4", "audio" => nil, "duration" => 305.198, "chapters" => [
-                  { "start" => 0.0, "end" => 74.75, "title" => "Truce Canyon, 600 AD" }, { "start" => 74.75, "end" => 190.5, "title" => "Guardia Forest" },
-                  { "start" => 190.5, "end" => 305.198, "title" => "Guardia Castle" }
+                title: "Guardia Castle preview", media: { "format" => "fmp4", "audio" => nil, "duration" => 305.197, "chapters" => [
+                  { "start" => 0.0, "end" => 108.655, "title" => "Truce Canyon" }, { "start" => 108.655, "end" => 251.47, "title" => "Guardia Forest" },
+                  { "start" => 251.47, "end" => 305.197, "title" => "Guardia Castle" }
                 ] })
               create(:video_connection, source_video: gate, target_video: castle, label: "Continue to Guardia Castle")
               chrono

@@ -357,7 +357,7 @@ paths:
                       system: snes
                       region: USA
                       revision:
-                      id: 40a9476d-b6e9-41fc-b9b2-f72ca90dad0d
+                      id: 754b1e4e-091a-4566-979c-b874bb4cfcc0
                       sha1: de5822f4f2f7a55acb8926d4c0eaa63d5d989312
                       screenshots: []
                       compatibility:
@@ -366,24 +366,18 @@ paths:
                         steam_deck:
                           status: unknown
                       videos:
-                      - id: 1b20f0d4-066f-4276-baa3-a89b6d468f9a
+                      - id: 6324f606-4cbf-40bf-816f-1787e221df1a
                         kind: playthrough
                         title: First Time Gate preview
-                        url: https://media.arcadary.org/videos/a189c90d-925a-47ab-992a-c9d80d1cf27f/index.m3u8
-                        duration: 292.884
+                        url: https://media.arcadary.org/videos/6324f606-4cbf-40bf-816f-1787e221df1a/index.m3u8
+                        duration: 292.884325
                         chapters:
                         - start: 0.0
-                          end: 41.5
-                          title: New game
-                        - start: 41.5
-                          end: 132.25
+                          end: 42.247
                           title: Millennial Fair
-                        - start: 132.25
-                          end: 238.0
-                          title: Lucca's Telepod
-                        - start: 238.0
+                        - start: 42.247
                           end: 292.884
-                          title: The first Time Gate
+                          title: Lucca's Telepod
                         next:
                         - video_id: 67a3c8ce-64ff-43eb-b2ec-af5d89e8948c
                           label: Continue to Guardia Castle
@@ -391,35 +385,35 @@ paths:
                         kind: playthrough
                         title: Guardia Castle preview
                         url: https://media.arcadary.org/videos/f0c547a9-fc28-4338-a8ba-f2dc0ec60aff/index.m3u8
-                        duration: 305.198
+                        duration: 305.197
                         chapters:
                         - start: 0.0
-                          end: 74.75
-                          title: Truce Canyon, 600 AD
-                        - start: 74.75
-                          end: 190.5
+                          end: 108.655
+                          title: Truce Canyon
+                        - start: 108.655
+                          end: 251.47
                           title: Guardia Forest
-                        - start: 190.5
-                          end: 305.198
+                        - start: 251.47
+                          end: 305.197
                           title: Guardia Castle
                       lights: []
                     game:
-                      id: snes-chrono-trigger-ce426050ef8f6695aac27df053b5b1d78f8bfacd81c895de5bcb7c9304a3759d
+                      id: chrono-trigger
                       title: Chrono Trigger
                       screenshot:
                     media:
-                    - key: main
+                    - key: medium-1
                       position: 1
                       label:
                       role: game
                       sha1: de5822f4f2f7a55acb8926d4c0eaa63d5d989312
                       size: 4194304
-                      format: sfc
+                      format: smc
                     startup:
                       schema: 1
-                      boot: main
+                      boot: medium-1
                       drives: {}
-                      revision: 6928c039049de845795ac78c60a77b236892b62bc9c68a77feee883da58ed1cc
+                      revision: 491d8dcc66cadc812251ce4e401067585c90479fe906db86618147abd6bb96ac
                   summary: Chrono Trigger (USA) with two connected clips
                   description: 'The launcher''s fixture: the entry clip offers its
                     continuation when it ends.'
