@@ -23,7 +23,7 @@ RSpec.describe "Uploads", type: :request do
 
   path "/v1/uploads/{upload_id}/files/{name}" do
     put "Store one file of an upload" do
-      consumes "image/png", "application/vnd.apple.mpegurl", "video/mp2t", "video/mp4", "text/vtt"
+      consumes "image/png", "application/vnd.apple.mpegurl", "video/mp2t", "video/mp4", "text/vtt", "video/ogg"
       produces "application/json"
       security [ private_service_basic: [] ]
       description "Stores one file, exactly as sent, on the service host's own disk until the upload is confirmed, used or expires 24 hours after request_upload. The upload_id comes from the MCP tool request_upload, whose limits apply; name is the file's package-relative path. Send the file's Content-Type and its SHA-256 in Content-Digest (sha-256=:BASE64:). A file over limits.part_bytes goes in parts with Content-Range, as https://github.com/arcadary/service/blob/main/README.md#large-files-in-parts describes. Sending a complete file again whole with the same digest changes nothing."
@@ -125,6 +125,17 @@ RSpec.describe "Uploads", type: :request do
     put_file(digest: "")
     expect(response).to have_http_status(:unprocessable_content)
     expect(upload.files.reload).to be_empty
+  end
+
+  it "accepts Ogg chapter bytes for a video upload and rejects a file without the Ogg header" do
+    video = UploadService.create(kind: "video", uploader: "Uploader")
+    put_file(id: video.public_id, name: "chapter-001.ogv", bytes: "not Ogg", content_type: "video/ogg")
+    expect(response).to have_http_status(:unprocessable_content)
+
+    bytes = "OggSsynthetic chapter"
+    put_file(id: video.public_id, name: "chapter-001.ogv", bytes: bytes, content_type: "video/ogg")
+    expect(response).to have_http_status(:ok)
+    expect(UploadStorageService.read(upload: video, name: "chapter-001.ogv")).to eq(bytes)
   end
 
   it "keeps a second screenshot file out of a screenshot upload" do

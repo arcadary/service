@@ -1,4 +1,6 @@
 class VideoService
+  OGG_HEADER = "OggS"
+
   def self.create(upload_id:, sha1:, kind:, uploader:, title: nil, video_id: nil, position: nil)
     raise Video::InvalidInput unless Video::KINDS.include?(kind) && (video_id || title.present?)
 
@@ -75,6 +77,7 @@ class VideoService
     when "video/mp2t" then (size % 188).zero? && head.getbyte(0) == 0x47
     when "video/mp4" then [ "ftyp", *VideoHlsService::FRAGMENT_STARTS ].include?(head.byteslice(4, 4))
     when "text/vtt" then head.start_with?("WEBVTT", "\xEF\xBB\xBFWEBVTT".b)
+    when "video/ogg" then head.start_with?(OGG_HEADER)
     else false
     end
   end
