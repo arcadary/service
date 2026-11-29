@@ -34,6 +34,9 @@
 !/uploads/.keep
 
 /public/assets
+/app/assets/builds/*
+!/app/assets/builds/.keep
+/build/
 
 # Ignore key files for decrypting credentials and more.
 /config/*.key

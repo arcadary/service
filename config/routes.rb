@@ -1,4 +1,8 @@
 Rails.application.routes.draw do
+  namespace :admin do
+    root to: "dashboard#show"
+  end
+
   mount ->(env) { McpTransportService.call(env: env) }, at: "/mcp"
 
   scope "v1", module: "v1", format: false, defaults: { format: :json } do
