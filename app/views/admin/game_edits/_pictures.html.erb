@@ -1,7 +1,12 @@
 <div class="space-y-4" data-controller="picture-order">
-  <div>
-    <h2>Pictures</h2>
-    <p class="text-muted">Order screenshots within each kind. Removing a screenshot also removes its public file.</p>
+  <div class="page-head">
+    <div>
+      <h2>Pictures</h2>
+      <p class="text-muted">Order screenshots within each kind. Removing a screenshot also removes its public file.</p>
+    </div>
+    <% if @game.persisted? %>
+      <%= render ButtonComponent.new(href: admin_uploads_path(game: @game.public_id), variant: "outline") do %>Attach from uploads<% end %>
+    <% end %>
   </div>
   <% if @game.pictures.empty? %>
     <%= render EmptyStateComponent.new(title: "No pictures yet", message: "Attach a checked screenshot to a release to show it in the launcher.") %>

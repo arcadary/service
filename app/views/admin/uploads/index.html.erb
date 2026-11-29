@@ -1,0 +1,45 @@
+<% content_for :title, "Uploads" %>
+<header class="page-head">
+  <div>
+    <h1>Uploads</h1>
+    <p class="text-muted">Attach checked screenshots and videos from MCP to publish them on a game.</p>
+  </div>
+</header>
+
+<% if @error && !@upload %><p class="alert" role="alert"><%= @error %></p><% end %>
+
+<div class="flex flex-wrap items-end justify-between gap-3">
+  <%= render TabsComponent.new(label: "Upload status") do %>
+    <% AdminUploadsService::TABS.each do |tab| %>
+      <% label = tab == "waiting" ? "Waiting (#{@page.waiting})" : tab.humanize %>
+      <%= link_to label, admin_uploads_path(state: tab, query: @query.presence, game: @game_query.presence),
+        class: "tab", aria: { current: ("page" if @tab == tab) } %>
+    <% end %>
+  <% end %>
+  <%= form_with url: admin_uploads_path, method: :get, class: "flex flex-wrap items-end gap-2" do %>
+    <%= hidden_field_tag :state, @tab, id: nil %>
+    <%= hidden_field_tag :game, @game_query.presence, id: nil %>
+    <%= render FieldComponent.new(label: "Filter by uploader or ID", id: "upload-query") do %>
+      <%= search_field_tag :query, @query, id: "upload-query", class: "input", autocomplete: "off" %>
+    <% end %>
+    <%= render ButtonComponent.new(type: "submit", variant: "outline") do %>Filter<% end %>
+  <% end %>
+</div>
+
+<% if @tab == "expired" %><p class="text-sm text-muted">Expired uploads appear here until the staging cleanup removes them.</p><% end %>
+
+<% if @page.uploads.empty? %>
+  <% message = @tab == "waiting" ? "Use the MCP upload tools to send and confirm a screenshot or video." : "There are no uploads in this state." %>
+  <% message = "Try a different uploader or upload ID." if @query.present? %>
+  <%= render EmptyStateComponent.new(title: "No #{@tab} uploads", message: message) %>
+<% else %>
+  <%= render "table" %>
+  <% if @page.previous || @page.next %>
+    <% options = { state: @tab, query: @query.presence, game: @game_query.presence } %>
+    <%= render PaginationComponent.new(summary: "#{number_with_delimiter(@page.total)} uploads · Page #{@page.number}",
+      previous_path: (admin_uploads_path(**options, page: @page.previous) if @page.previous),
+      next_path: (admin_uploads_path(**options, page: @page.next) if @page.next)) %>
+  <% end %>
+<% end %>
+
+<%= render "attach_sheet" if @upload %>

@@ -14,6 +14,7 @@
     <nav class="mt-4 flex gap-3 border-t border-border pt-3 text-sm" aria-label="Catalog pages">
       <%= link_to "Dashboard", admin_root_path, class: "text-link" %>
       <%= link_to "Games", admin_games_path, class: "text-link" %>
+      <%= link_to "Uploads", admin_uploads_path, class: "text-link" %>
       <%= render ButtonComponent.new(variant: "ghost", small: true, class: "ml-auto", data: { action: "overlay#close" }) do %>Close<% end %>
     </nav>
   <% end %>

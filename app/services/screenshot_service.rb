@@ -1,26 +1,29 @@
 class ScreenshotService
-  def self.create(upload_id:, release_id:, kind:, licence:, uploader:)
+  def self.create(upload_id:, release_id:, kind:, licence:, uploader:, cover: false)
+    raise Upload::InvalidInput unless Picture::KINDS.include?(kind) && licence.present?
+
     release = CatalogService.release(id: release_id)
     UploadService.use(upload_id: upload_id, kind: "screenshot", uploader: uploader) do |upload|
       png = decode(upload: upload, system: release.system)
       existing = release.game.pictures.find_by(sha256: png.fetch(:sha256))
-      next existing if existing
+      next select_cover(picture: existing, cover: cover) if existing
 
       key = "screenshots/#{release.game.public_id}/#{png.fetch(:sha256)}.png"
       store(key: key, bytes: png.fetch(:bytes))
-      place(upload: upload, release: release, kind: kind, licence: licence, key: key, png: png)
+      place(upload: upload, release: release, kind: kind, licence: licence, key: key, png: png, cover: cover)
     end
   end
 
-  def self.place(upload:, release:, kind:, licence:, key:, png:)
+  def self.place(upload:, release:, kind:, licence:, key:, png:, cover:)
     Picture.transaction do
       pictures = release.game.pictures.where(system: release.system, kind: kind)
       position = pictures.maximum(:position).to_i + (pictures.exists? ? 1 : 0)
-      pictures.create!(png.except(:bytes).merge(release: release, upload: upload, position: position, licence: licence, storage_key: key))
+      picture = pictures.create!(png.except(:bytes).merge(release: release, upload: upload, position: position, licence: licence, storage_key: key))
+      select_cover(picture: picture, cover: cover)
     end
   rescue ActiveRecord::RecordNotUnique
     existing = release.game.pictures.find_by(sha256: png.fetch(:sha256))
-    return existing if existing
+    return select_cover(picture: existing, cover: cover) if existing
 
     PictureCleanupJob.perform_later(key)
     raise
@@ -29,6 +32,16 @@ class ScreenshotService
     raise
   end
   private_class_method :place
+
+  def self.select_cover(picture:, cover:)
+    picture.game.update!(cover_picture: picture) if cover
+    picture
+  end
+  private_class_method :select_cover
+
+  def self.preview(upload:)
+    decode(upload: upload, system: "nes").fetch(:bytes)
+  end
 
   def self.remove(picture_id:, cleanup: true)
     picture = Picture.find_by(id: picture_id)

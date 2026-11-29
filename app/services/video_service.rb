@@ -1,5 +1,5 @@
 class VideoService
-  def self.create(upload_id:, sha1:, kind:, uploader:, title: nil, video_id: nil)
+  def self.create(upload_id:, sha1:, kind:, uploader:, title: nil, video_id: nil, position: nil)
     raise Video::InvalidInput unless Video::KINDS.include?(kind) && (video_id || title.present?)
 
     file = CatalogService.file(sha1: sha1)
@@ -16,6 +16,10 @@ class VideoService
         target.update!(file: file, upload: upload, title: title || target.title,
           storage_key: key(public_id: upload.public_id, name: "index.m3u8"), duration: media.fetch("duration").ceil,
           chapters: media.fetch("chapters").map { |chapter| chapter.slice("start", "title") })
+        if position && position != target.position
+          place(records: group.to_a, record: target, position: position)
+          target.reload
+        end
         target
       end
     end

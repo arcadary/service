@@ -1,10 +1,19 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static values = { auto: Boolean }
+  static values = { auto: Boolean, closeUrl: String }
 
   connect() {
-    if (this.autoValue) this.element.querySelector("dialog").showModal()
+    if (!this.autoValue) return
+
+    const dialog = this.element.querySelector("dialog")
+    if (this.hasCloseUrlValue) {
+      dialog.addEventListener("cancel", (event) => {
+        event.preventDefault()
+        window.location.assign(this.closeUrlValue)
+      }, { once: true })
+    }
+    dialog.showModal()
   }
 
   open(event) {

@@ -10,6 +10,10 @@ Rails.application.routes.draw do
     post "games/:game_id/publish", to: "game_edits#publish", as: :publish_game
     get "games/:game_id/purge/:receipt", to: "game_purges#show", as: :game_purge
     post "games/:game_id/purge/:receipt", to: "game_purges#create"
+    resources :uploads, only: :index, param: :upload_id
+    get "uploads/:upload_id/attach", to: "uploads#show", as: :attach_upload
+    post "uploads/:upload_id/attach", to: "uploads#attach"
+    get "uploads/:upload_id/preview", to: "uploads#preview", as: :upload_preview
   end
 
   mount ->(env) { McpTransportService.call(env: env) }, at: "/mcp"
@@ -23,6 +27,8 @@ Rails.application.routes.draw do
 
   mount Rswag::Ui::Engine => "/api-docs"
   mount Rswag::Api::Engine => "/api-docs"
+
+  root to: "home#show"
 
   get "up" => "rails/health#show", as: :rails_health_check
 end

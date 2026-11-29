@@ -1,7 +1,12 @@
 <div class="space-y-4">
-  <div>
-    <h2>Playthrough videos</h2>
-    <p class="text-muted">Position 0 plays first. Chapter times are in seconds.</p>
+  <div class="page-head">
+    <div>
+      <h2>Playthrough videos</h2>
+      <p class="text-muted">Position 0 plays first. Chapter times are in seconds.</p>
+    </div>
+    <% if @game.persisted? %>
+      <%= render ButtonComponent.new(href: admin_uploads_path(game: @game.public_id), variant: "outline") do %>Attach from uploads<% end %>
+    <% end %>
   </div>
   <% if @game.videos.empty? %>
     <%= render EmptyStateComponent.new(title: "No videos yet", message: "Attach a checked video to show a Playthrough tab in the launcher.") %>
