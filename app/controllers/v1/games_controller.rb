@@ -12,6 +12,7 @@ module V1
     private
       def set_game
         @game = CatalogService.game(public_id: params[:public_id].to_s)
+        response.set_header("Cache-Tag", GameCachePurgeService.tag(game_id: @game.public_id))
       end
   end
 end

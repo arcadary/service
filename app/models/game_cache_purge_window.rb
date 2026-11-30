@@ -1,0 +1,2 @@
+class GameCachePurgeWindow < ApplicationRecord
+end

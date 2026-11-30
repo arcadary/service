@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_123000) do
   create_table "files", force: :cascade do |t|
     t.text "sha1", null: false
     t.integer "release_id", null: false
@@ -26,6 +26,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_120100) do
     t.check_constraint "source != 'admin' OR length(trim(coalesce(note, ''))) > 0", name: "files_admin_note"
     t.check_constraint "source IN ('dat', 'admin')", name: "files_source"
     t.check_constraint "status IN ('verified', 'unverified')", name: "files_status"
+  end
+
+  create_table "game_cache_purge_windows", force: :cascade do |t|
+    t.datetime "next_request_at"
+    t.string "reservation"
+  end
+
+  create_table "game_cache_purges", force: :cascade do |t|
+    t.string "game_id", null: false
+    t.string "generation", null: false
+    t.datetime "created_at", null: false
+    t.index ["game_id"], name: "index_game_cache_purges_on_game_id", unique: true
   end
 
   create_table "games", force: :cascade do |t|

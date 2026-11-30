@@ -16,6 +16,9 @@ class Game < ApplicationRecord
   validate :own_cover_picture
 
   after_commit :purge_document
+  after_save :mark_cache_purge
+  after_touch :mark_cache_purge
+  after_destroy :mark_cache_purge
 
   def cover
     cover_picture || pictures.find { |picture| picture.kind == "title" }
@@ -26,6 +29,10 @@ class Game < ApplicationRecord
   end
 
   private
+    def mark_cache_purge
+      GameCachePurgeService.mark(game_id: public_id)
+    end
+
     def stable_public_id
       errors.add(:public_id, :immutable) if will_save_change_to_public_id?
     end

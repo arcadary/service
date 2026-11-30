@@ -13,6 +13,7 @@ module V1
     private
       def set_file
         @file = CatalogService.file(sha1: params[:sha1].to_s)
+        response.set_header("Cache-Tag", GameCachePurgeService.tag(game_id: @file.release.game.public_id))
       end
 
       def file_not_found

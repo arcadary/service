@@ -2,7 +2,7 @@
 <header class="page-head">
   <div>
     <h1>Screenshot review</h1>
-    <p class="text-muted">Review published screenshots and covers one at a time.</p>
+    <p class="text-muted">Review published screenshots and covers one at a time. Review decisions leave the published images in place.</p>
   </div>
 </header>
 
@@ -28,7 +28,10 @@
         <% end %>
         <p class="text-sm text-muted"><%= picture.width %> × <%= picture.height %> · <%= picture.licence %></p>
         <% if @status == "pending" %>
-          <%= button_to "Approve screenshot", approve_admin_screenshot_review_path(picture, page: @page.number), class: "button" %>
+          <div class="flex flex-wrap gap-2">
+            <%= button_to "Approve screenshot", approve_admin_screenshot_review_path(picture, page: @page.number), class: "button" %>
+            <%= button_to "Reject screenshot", reject_admin_screenshot_review_path(picture, page: @page.number), class: "button button-danger" %>
+          </div>
         <% end %>
       </article>
     <% end %>

@@ -12,6 +12,7 @@ Rails.application.routes.draw do
     post "games/:game_id/purge/:receipt", to: "game_purges#create"
     resources :screenshot_reviews, path: "screenshot-review", only: :index do
       post :approve, on: :member
+      post :reject, on: :member
     end
     resources :uploads, only: :index, param: :upload_id
     get "uploads/:upload_id/attach", to: "uploads#show", as: :attach_upload
@@ -25,6 +26,7 @@ Rails.application.routes.draw do
     get "uploads/:upload_id.json", to: "uploads#show", constraints: { upload_id: %r{[^/]+} }
     put "uploads/:upload_id/files/*name", to: "uploads#update", constraints: { upload_id: %r{[^/]+}, name: /.+/ }
     get "files/:sha1.json", to: "files#show", constraints: { sha1: %r{[^/]+} }
+    get "video-uploads/:upload_id.json", to: "video_uploads#show"
     get "games/:public_id.json", to: "games#show", constraints: { public_id: %r{[^/]+} }
   end
 
