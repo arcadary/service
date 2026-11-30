@@ -12,6 +12,7 @@ Rails.application.routes.draw do
     post "games/:game_id/purge/:receipt", to: "game_purges#create"
     resources :screenshot_reviews, path: "screenshot-review", only: :index do
       post :approve, on: :member
+      post :reject, on: :member
     end
     resources :uploads, only: :index, param: :upload_id
     get "uploads/:upload_id/attach", to: "uploads#show", as: :attach_upload

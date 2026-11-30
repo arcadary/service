@@ -11,5 +11,10 @@ module Admin
       ScreenshotReviewService.approve(picture_id: params[:id])
       redirect_to admin_screenshot_reviews_path(page: params[:page].presence), status: :see_other, notice: "Screenshot approved"
     end
+
+    def reject
+      ScreenshotReviewService.reject(picture_id: params[:id])
+      redirect_to admin_screenshot_reviews_path(page: params[:page].presence), status: :see_other, notice: "Screenshot rejected. The published image remains in place."
+    end
   end
 end
