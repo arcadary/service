@@ -49,4 +49,12 @@ RSpec.describe CdnService do
     expect { described_class.purge(files: files) }.to raise_error(CdnService::PurgeRefused, "Cloudflare answered 403")
     expect(http).to have_received(:post).exactly(3).times
   end
+
+  it "sends multiple game tags in one purge request" do
+    tags = %w[game-castlevania-iii game-the-legend-of-zelda]
+    described_class.purge(tags: tags)
+
+    expect(http).to have_received(:post).with("/client/v4/zones/test-zone/purge_cache", { tags: tags }.to_json,
+      hash_including("Content-Type" => "application/json")).once
+  end
 end

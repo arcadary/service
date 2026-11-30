@@ -50,6 +50,8 @@ apply per image. The catalog licence grants no video rights. See
 | `GET /v1/files/{sha1}.json` | Checksum, file status, game ID, system, region and revision | Seven days for a known checksum, one hour for a 404 |
 | `GET /v1/games/{public_id}.json` | Game facts and text, earliest known release year, cover, releases and their files and verification, pictures and videos | One day. Strong ETag and Last-Modified support conditional GET |
 
+At the origin, known game and checksum responses carry a Cloudflare `Cache-Tag` built from the stable public game ID. Cloudflare consumes the header at the edge. Catalog changes record the game ID with the database update, and one Solid Queue worker batches and purges the tags. The first batch can collect changes for ten seconds. Cloudflare requests from this job wait at least twenty seconds after the previous request finishes. Old URL and prefix purges still cover untagged cache entries and cached unknown checksums. The media host needs its own support for the same tag before tag purges can evict images and video there.
+
 Both use `max-age=0` in the browser. A file can be known without being a good
 copy or having been played. Verification is current per release and layer:
 emulator, Steam Machine or Steam Deck. A retest overwrites one layer. A play

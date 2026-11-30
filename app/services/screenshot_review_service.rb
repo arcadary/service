@@ -8,6 +8,9 @@ class ScreenshotReviewService
     picture = Picture.find_by(id: picture_id, review_status: Picture::REVIEW_STATUSES)
     raise Picture::NotFound unless picture
 
-    Picture.where(id: picture.id, review_status: "pending").update_all(review_status: "approved")
+    Picture.transaction do
+      updated = Picture.where(id: picture.id, review_status: "pending").update_all(review_status: "approved")
+      GameCachePurgeService.mark(game_id: picture.game.public_id) if updated == 1
+    end
   end
 end

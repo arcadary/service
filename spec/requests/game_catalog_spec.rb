@@ -44,6 +44,7 @@ RSpec.describe "Public game catalog", type: :request do
           expect(response.parsed_body).to eq("sha1" => file.sha1, "status" => "verified", "game_id" => game.public_id,
             "system" => "nes", "region" => "USA", "revision" => nil)
           expect(response.headers["Cache-Control"].split(", ").sort).to eq(%w[max-age=0 public s-maxage=604800])
+          expect(response.headers["Cache-Tag"]).to eq("game-#{game.public_id}")
           expect(response.headers["Set-Cookie"]).to be_nil
         end
       end
@@ -52,7 +53,10 @@ RSpec.describe "Public game catalog", type: :request do
         let(:sha1) { "0" * 40 }
         schema error.call("not_found")
         header "Cache-Control", schema: cache.call(3600)
-        run_test! { expect(response.headers["Cache-Control"]).to match(/s-maxage=3600/) }
+        run_test! do
+          expect(response.headers["Cache-Control"]).to match(/s-maxage=3600/)
+          expect(response.headers["Cache-Tag"]).to be_nil
+        end
       end
 
       response "400", "invalid checksum" do
@@ -88,6 +92,7 @@ RSpec.describe "Public game catalog", type: :request do
           expect(response.headers["ETag"]).to match(/\A"[^"]+"\z/)
           expect(response.headers["Last-Modified"]).to eq(game.reload.updated_at.httpdate)
           expect(response.headers["Cache-Control"].split(", ").sort).to eq(%w[max-age=0 public s-maxage=86400])
+          expect(response.headers["Cache-Tag"]).to eq("game-#{public_id}")
           expect(response.headers["Set-Cookie"]).to be_nil
         end
       end
@@ -99,7 +104,10 @@ RSpec.describe "Public game catalog", type: :request do
         end
         header "Cache-Control", schema: cache.call(86400)
         header "ETag", schema: { type: :string }
-        run_test! { expect(response.body).to be_empty }
+        run_test! do
+          expect(response.body).to be_empty
+          expect(response.headers["Cache-Tag"]).to eq("game-#{public_id}")
+        end
       end
 
       response "404", "unknown game" do
