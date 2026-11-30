@@ -80,6 +80,15 @@ the new kind by default. An out-of-range screenshot position returns
 media and queue storage deletion and CDN invalidation. Recording file identity
 and uploader are only in admin responses.
 
+Find a screenshot or cover by `id` and `review_status` in `list_screenshots`.
+Use `pending` to identify a picture awaiting review. A null status means the
+picture is outside the review queue. Pass its ID as `picture_id` to
+`approve_screenshot` using the catalog admin login. It returns the picture with
+`review_status: approved`, including on repeat calls. A picture that is missing
+or ineligible for approval returns `not_found`.
+Approval records the review result for that picture without changing its
+publication, cover selection, or gallery position.
+
 ### Video packages
 
 Send `chapters.vtt` as `text/vtt` with 1 to 256 titled, non-overlapping cues
@@ -115,8 +124,7 @@ Capture gallery screenshots at native 256×240 without scaling or filters.
 The helper also accepts a 2:3 PNG up to 960 pixels high for a Library cover.
 Attach a confirmed portrait as a gameplay screenshot and select its ID with
 `edit_game` and `cover_picture_id`. Keep the original gallery images.
-Uploaded screenshots appear under Screenshot review in the admin. Approving a
-screenshot records the review status without changing where the image appears.
+Uploaded screenshots can be reviewed in the admin or with `approve_screenshot`.
 
 For video, the helper reads the recording's
 duration with `ffprobe` and encodes each chapter locally with `ffmpeg`.
