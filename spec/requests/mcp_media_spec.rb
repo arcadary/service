@@ -1,8 +1,10 @@
 require "rails_helper"
+require "aws-sdk-s3"
 require_relative "../support/screenshot_helpers"
 require_relative "../support/video_package_helpers"
 
 RSpec.describe "Catalog media over MCP", type: :request do
+  include ActiveJob::TestHelper
   include ScreenshotHelpers
   include VideoPackageHelpers
 
@@ -29,6 +31,47 @@ RSpec.describe "Catalog media over MCP", type: :request do
     expect(response.parsed_body.fetch("pictures").sole.keys).not_to include("uploader", "release_id")
     expect(response.body).not_to include(admin_username)
     expect(response.parsed_body.fetch("releases").size).to eq(2)
+  end
+
+  it "uploads and publishes a WebM package through R2 when no local media directory is configured" do
+    allow(ENV).to receive(:fetch).and_call_original
+    unset_media_root = Rails::Application::Configuration::Custom.new.local_media_root
+    allow(Rails.application.config.x).to receive(:local_media_root).and_return(unset_media_root)
+    {
+      "R2_PUBLIC_BUCKET" => "test-media", "R2_ENDPOINT" => "https://r2.example",
+      "R2_ACCESS_KEY_ID" => "test-key", "R2_SECRET_ACCESS_KEY" => "test-secret"
+    }.each do |key, value|
+      allow(ENV).to receive(:[]).with(key).and_return(value)
+      allow(ENV).to receive(:fetch).with(key).and_return(value)
+    end
+    s3 = Aws::S3::Client.new(stub_responses: true)
+    allow(Aws::S3::Client).to receive(:new).and_return(s3)
+
+    file = create(:catalog_file)
+    package = video_package_files
+    upload_id = mcp_tool(name: "request_upload", type: "video").fetch("upload_id")
+    package.each do |name, (bytes, content_type)|
+      put_upload_file("/v1/uploads/#{upload_id}/files/#{name}", bytes: bytes, content_type: content_type)
+      expect(response).to have_http_status(:ok)
+    end
+
+    expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "checking")
+    perform_enqueued_jobs(only: UploadCheckJob)
+    expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "confirmed")
+
+    prefix = "videos/#{upload_id}/"
+    writes = s3.api_requests.map { |request| [ request.fetch(:operation_name), *request.fetch(:params).values_at(:bucket, :key, :content_type) ] }
+    expect(writes).to match_array(package.map { |name, (_, content_type)| [ :put_object, "test-media", prefix + name, content_type ] })
+
+    video = mcp_tool(name: "upload_video", upload_id: upload_id, sha1: file.sha1, kind: "playthrough", title: "First ending")
+    get "/v1/games/#{file.release.game.public_id}.json"
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("videos").sole).to include(
+      "id" => video.fetch("id"), "title" => "First ending", "chapters" => [
+        { "start" => 0, "title" => "First chapter", "url" => "https://media.example/#{prefix}chapter-001.webm" },
+        { "start" => 1.25, "title" => "Second chapter", "url" => "https://media.example/#{prefix}chapter-002.webm" }
+      ]
+    )
   end
 
   it "publishes and re-encodes a video, keeping its ID and removing its old files" do
