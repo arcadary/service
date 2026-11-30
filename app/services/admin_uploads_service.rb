@@ -44,20 +44,20 @@ class AdminUploadsService
     releases.order("games.title", :dat_name).includes(:game, :files).limit(TARGET_LIMIT)
   end
 
-  def self.attach(upload_id:, release_id:, kind:, licence:, cover:, sha1:, title:, position:)
+  def self.attach(upload_id:, actor:, release_id:, kind:, licence:, cover:, sha1:, title:, position:)
     upload = ready(upload_id: upload_id)
     if upload.kind == "screenshot"
       release = CatalogService.release(id: release_id)
       raise InvalidTarget unless release.system == "nes"
 
       ScreenshotService.create(upload_id: upload.public_id, release_id: release.id, kind: kind,
-        licence: licence, uploader: upload.uploader, cover: cover)
+        licence: licence, uploader: actor, cover: cover)
     else
       file = CatalogService.file(sha1: sha1.downcase)
       raise InvalidTarget unless file.release.system == "nes"
 
       VideoService.create(upload_id: upload.public_id, sha1: file.sha1, kind: "playthrough",
-        title: title, position: position_number(position), uploader: upload.uploader)
+        title: title, position: position_number(position), uploader: actor)
     end
   end
 

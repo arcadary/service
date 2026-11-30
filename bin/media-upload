@@ -145,9 +145,7 @@ class MediaUpload
     end
 
     @authorization = ENV.fetch("ARCADARY_CATALOG_AUTHORIZATION", "")
-    @uploader = ENV.fetch("ARCADARY_CATALOG_UPLOADER", "").strip
     raise Error, "Set ARCADARY_CATALOG_AUTHORIZATION to the Basic authorization header." unless @authorization.match?(/\ABasic [A-Za-z0-9+\/=]+\z/i)
-    raise Error, "Set ARCADARY_CATALOG_UPLOADER to the uploader's name." if @uploader.empty?
 
     @http = Net::HTTP.new(@origin.hostname, @origin.port, nil)
     @http.use_ssl = @origin.scheme == "https"
@@ -160,7 +158,7 @@ class MediaUpload
 
   def upload(type:, files:)
     @http.start do
-      grant = tool(name: "request_upload", type: type, uploader: @uploader)
+      grant = tool(name: "request_upload", type: type)
       id = grant.fetch("upload_id")
       files_path = URI.parse(grant.fetch("upload_url")).path
 
@@ -220,7 +218,7 @@ class MediaUpload
     retries = 0
     while Time.now < expires_at
       begin
-        state = tool(name: "confirm_upload", upload_id: id, uploader: @uploader).fetch("state")
+        state = tool(name: "confirm_upload", upload_id: id).fetch("state")
         return state if %w[confirmed rejected].include?(state)
         raise Error, "The upload entered an unexpected state." unless %w[checking open].include?(state)
 

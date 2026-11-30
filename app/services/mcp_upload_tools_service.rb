@@ -2,7 +2,6 @@ class McpUploadToolsService
   SCHEMA = CatalogDocumentSchema
   TEXT = McpToolService::TEXT
   ID = McpCatalogToolsService::POSITIVE_INTEGER
-  EDITOR = McpCatalogToolsService::EDITOR
   ERRORS = {
     Upload::InvalidInput => "invalid_input", Upload::NotFound => "not_found", Game::NotFound => "not_found",
     Release::NotFound => "not_found", CatalogFile::NotFound => "not_found", Picture::NotFound => "not_found", Video::NotFound => "not_found",
@@ -28,25 +27,25 @@ class McpUploadToolsService
     "request_upload" => {
       description: "Start a 24-hour upload for a PNG screenshot or a video package with HLS and Ogg chapter files. PUT each file to upload_url followed by its package-relative name. " \
         "Use Content-Digest for each request and Content-Range for files sent in parts.",
-      input: { type: { type: "string", enum: Upload::LIMITS.keys }, uploader: TEXT },
+      input: { type: { type: "string", enum: Upload::LIMITS.keys } },
       output: SCHEMA.object(**UPLOAD.fetch(:properties).slice(:upload_id, :type, :expires_at, :uploader),
         upload_url: { type: "string", format: "uri" }, limits: { type: "object" }), annotations: NEW
     },
     "confirm_upload" => {
       description: "Stop file transfers and check the complete upload in the background. Call again until confirmed or rejected. " \
         "An upload_incomplete error means there are still parts to send.",
-      input: { upload_id: UPLOAD_ID, uploader: TEXT }, output: UPLOAD, annotations: NEW.merge(idempotent_hint: true)
+      input: { upload_id: UPLOAD_ID }, output: UPLOAD, annotations: NEW.merge(idempotent_hint: true)
     },
     "upload_screenshot" => {
       description: "Publish a confirmed PNG for a game and system, with the release it came from and its licence. A duplicate returns the existing picture.",
-      input: { upload_id: UPLOAD_ID, release_id: ID, kind: { type: "string", enum: Picture::KINDS }, licence: TEXT, uploader: TEXT },
+      input: { upload_id: UPLOAD_ID, release_id: ID, kind: { type: "string", enum: Picture::KINDS }, licence: TEXT },
       output: PICTURE, annotations: NEW
     },
     "upload_video" => {
       description: "Publish a confirmed video for the game and system of the exact recorded file. Include a title for a new video. " \
         "Supply video_id to replace the encoding and keep its ID and position.",
-      input: { upload_id: UPLOAD_ID, sha1: SCHEMA::SHA1, kind: { type: "string", enum: Video::KINDS }, title: TEXT, video_id: TEXT,
-        uploader: TEXT }, optional: %w[title video_id], output: VIDEO, annotations: EDIT
+      input: { upload_id: UPLOAD_ID, sha1: SCHEMA::SHA1, kind: { type: "string", enum: Video::KINDS }, title: TEXT, video_id: TEXT },
+      optional: %w[title video_id], output: VIDEO, annotations: EDIT
     },
     "list_screenshots" => {
       description: "List a game's pictures and their IDs in display order. Supply system to filter the list.",
@@ -54,12 +53,12 @@ class McpUploadToolsService
     },
     "update_screenshot" => {
       description: "Change a screenshot's licence, kind or zero-based position within its game, system and kind. A new kind defaults to its last slot.",
-      input: { picture_id: ID, kind: { type: "string", enum: Picture::KINDS }, position: { type: "integer", minimum: 0 }, licence: TEXT,
-        editor: EDITOR }, optional: %w[kind position licence], output: PICTURE, annotations: EDIT.merge(idempotent_hint: true)
+      input: { picture_id: ID, kind: { type: "string", enum: Picture::KINDS }, position: { type: "integer", minimum: 0 }, licence: TEXT },
+      optional: %w[kind position licence], output: PICTURE, annotations: EDIT.merge(idempotent_hint: true)
     },
     "remove_screenshot" => {
       description: "Remove a picture and queue deletion and cache purging of its PNG. If it is the cover, the first title screenshot becomes the fallback.",
-      input: { picture_id: ID, editor: EDITOR }, output: PICTURE, annotations: EDIT
+      input: { picture_id: ID }, output: PICTURE, annotations: EDIT
     },
     "list_videos" => {
       description: "List a game's videos and their IDs in display order. Supply system to filter the list.",
@@ -67,26 +66,26 @@ class McpUploadToolsService
     },
     "update_video" => {
       description: "Change a video's title or zero-based position among its game, system and kind.",
-      input: { video_id: TEXT, title: TEXT, position: { type: "integer", minimum: 0 }, editor: EDITOR }, optional: %w[title position],
+      input: { video_id: TEXT, title: TEXT, position: { type: "integer", minimum: 0 } }, optional: %w[title position],
       output: VIDEO, annotations: EDIT.merge(idempotent_hint: true)
     },
     "remove_video" => {
       description: "Remove a video and queue deletion and cache purging of its HLS and Ogg chapter files.",
-      input: { video_id: TEXT, editor: EDITOR }, output: VIDEO, annotations: EDIT
+      input: { video_id: TEXT }, output: VIDEO, annotations: EDIT
     }
   }.freeze
 
   def self.tools
-    McpToolService.tools(definitions: TOOLS, errors: ERRORS) { |name, arguments, context| perform(tool: name, arguments: arguments, context: context) }
+    McpToolService.tools(definitions: TOOLS, errors: ERRORS) { |name, input, context| perform(tool: name, input: input, context: context) }
   end
 
-  def self.perform(tool:, arguments:, context:)
-    input = arguments.except(:editor)
+  def self.perform(tool:, input:, context:)
+    actor = context.fetch(:actor)
     case tool
-    when "request_upload" then start(type: input.fetch(:type), uploader: input.fetch(:uploader), base_url: context.fetch(:base_url))
-    when "confirm_upload" then UploadDecorator.decorate(UploadService.confirm(**input)).as_json
-    when "upload_screenshot" then PictureDecorator.admin(ScreenshotService.create(**input))
-    when "upload_video" then VideoDecorator.admin(VideoService.create(**input))
+    when "request_upload" then start(type: input.fetch(:type), uploader: actor, base_url: context.fetch(:base_url))
+    when "confirm_upload" then UploadDecorator.decorate(UploadService.confirm(**input, uploader: actor)).as_json
+    when "upload_screenshot" then PictureDecorator.admin(ScreenshotService.create(**input, uploader: actor))
+    when "upload_video" then VideoDecorator.admin(VideoService.create(**input, uploader: actor))
     when "list_screenshots" then media(**input, association: :pictures, includes: :upload).map { |picture| PictureDecorator.admin(picture) }
     when "update_screenshot" then PictureDecorator.admin(ScreenshotService.update(**input))
     when "remove_screenshot" then PictureDecorator.admin(ScreenshotService.remove(**input))

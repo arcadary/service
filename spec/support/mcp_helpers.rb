@@ -1,12 +1,16 @@
 module McpHelpers
   def stub_admin_credentials
     allow(ENV).to receive(:[]).and_call_original
-    allow(ENV).to receive(:[]).with("VALIDATION_REVIEWER_USERNAME").and_return("synthetic-admin")
+    allow(ENV).to receive(:[]).with("VALIDATION_REVIEWER_USERNAME").and_return(admin_username)
     allow(ENV).to receive(:[]).with("VALIDATION_REVIEWER_PASSWORD").and_return("synthetic-password")
   end
 
+  def admin_username
+    "synthetic-admin"
+  end
+
   def admin_authorization
-    ActionController::HttpAuthentication::Basic.encode_credentials("synthetic-admin", "synthetic-password")
+    ActionController::HttpAuthentication::Basic.encode_credentials(admin_username, "synthetic-password")
   end
 
   def mcp_headers

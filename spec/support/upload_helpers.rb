@@ -13,10 +13,10 @@ module UploadHelpers
       content_length: body.bytesize, digest: content_digest(body), content_range: range && "bytes #{range.begin}-#{range.end}/#{bytes.bytesize}")
   end
 
-  def confirmed_upload(kind:, files:)
-    upload = UploadService.create(kind: kind, uploader: "Uploader")
+  def confirmed_upload(kind:, files:, uploader: admin_username)
+    upload = UploadService.create(kind: kind, uploader: uploader)
     files.each { |name, (bytes, content_type)| receive_file(upload: upload, name: name, bytes: bytes, content_type: content_type) }
-    UploadService.confirm(upload_id: upload.public_id, uploader: "Uploader")
+    UploadService.confirm(upload_id: upload.public_id, uploader: uploader)
     UploadCheckJob.perform_now(upload.id)
     upload.reload
   end

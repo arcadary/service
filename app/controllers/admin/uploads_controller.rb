@@ -27,7 +27,7 @@ module Admin
     end
 
     def attach
-      media = AdminUploadsService.attach(upload_id: params[:upload_id].to_s, **attachment)
+      media = AdminUploadsService.attach(upload_id: params[:upload_id].to_s, actor: authenticated_actor, **attachment)
       redirect_to admin_game_path(media.game.public_id, anchor: media.is_a?(Picture) ? "pictures" : "videos"),
         status: :see_other, notice: "Upload attached and published"
     end

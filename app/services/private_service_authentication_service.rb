@@ -13,6 +13,6 @@ class PrivateServiceAuthenticationService
       Digest::SHA256.digest(password.to_s), Digest::SHA256.digest(configured_password))
     raise InvalidCredentials unless username_matches & password_matches
 
-    true
+    configured_username
   end
 end
