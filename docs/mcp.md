@@ -81,10 +81,11 @@ media and queue storage deletion and CDN invalidation. Recording file identity
 and uploader are only in admin responses.
 
 Find a screenshot or cover by `id` and `review_status` in `list_screenshots`.
-The status is `pending`, `approved`, or null for a picture outside the review
-queue. Pass the ID as `picture_id` to `approve_screenshot` using the catalog
-admin login. It returns the picture with `review_status: approved`, including
-on repeat calls. A missing picture or one outside the queue returns `not_found`.
+Use `pending` to identify a picture awaiting review. A null status means the
+picture is outside the review queue. Pass its ID as `picture_id` to
+`approve_screenshot` using the catalog admin login. It returns the picture with
+`review_status: approved`, including on repeat calls. A picture that is missing
+or ineligible for approval returns `not_found`.
 Approval records the review result for that picture without changing its
 publication, cover selection, or gallery position.
 
