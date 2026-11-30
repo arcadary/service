@@ -1,8 +1,6 @@
 class ScreenshotReviewService
   def self.reject(picture_id:)
-    pictures = Picture.where(id: picture_id)
-    pictures.where(review_status: "pending").update_all(review_status: "rejected")
-    pictures.find_by(review_status: "rejected") || raise(Picture::NotFound)
+    transition(picture_id: picture_id, status: "rejected")
   end
 
   def self.list(status:, page:)
@@ -11,8 +9,17 @@ class ScreenshotReviewService
   end
 
   def self.approve(picture_id:)
-    pictures = Picture.where(id: picture_id)
-    pictures.where(review_status: "pending").update_all(review_status: "approved")
-    pictures.find_by(review_status: "approved") || raise(Picture::NotFound)
+    transition(picture_id: picture_id, status: "approved")
   end
+
+  def self.transition(picture_id:, status:)
+    Picture.transaction do
+      pictures = Picture.where(id: picture_id)
+      updated = pictures.where(review_status: "pending").update_all(review_status: status)
+      picture = pictures.find_by(review_status: status) || raise(Picture::NotFound)
+      GameCachePurgeService.mark(game_id: picture.game.public_id) if updated == 1
+      picture
+    end
+  end
+  private_class_method :transition
 end

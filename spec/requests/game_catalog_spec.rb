@@ -44,6 +44,7 @@ RSpec.describe "Public game catalog", type: :request do
           expect(response.parsed_body).to eq("sha1" => file.sha1, "status" => "verified", "game_id" => game.public_id,
             "system" => "nes", "region" => "USA", "revision" => nil)
           expect(response.headers["Cache-Control"].split(", ").sort).to eq(%w[max-age=0 public s-maxage=604800])
+          expect(response.headers["Cache-Tag"]).to eq("game-#{game.public_id}")
           expect(response.headers["Set-Cookie"]).to be_nil
         end
       end
@@ -52,7 +53,10 @@ RSpec.describe "Public game catalog", type: :request do
         let(:sha1) { "0" * 40 }
         schema error.call("not_found")
         header "Cache-Control", schema: cache.call(3600)
-        run_test! { expect(response.headers["Cache-Control"]).to match(/s-maxage=3600/) }
+        run_test! do
+          expect(response.headers["Cache-Control"]).to match(/s-maxage=3600/)
+          expect(response.headers["Cache-Tag"]).to be_nil
+        end
       end
 
       response "400", "invalid checksum" do
@@ -88,6 +92,7 @@ RSpec.describe "Public game catalog", type: :request do
           expect(response.headers["ETag"]).to match(/\A"[^"]+"\z/)
           expect(response.headers["Last-Modified"]).to eq(game.reload.updated_at.httpdate)
           expect(response.headers["Cache-Control"].split(", ").sort).to eq(%w[max-age=0 public s-maxage=86400])
+          expect(response.headers["Cache-Tag"]).to eq("game-#{public_id}")
           expect(response.headers["Set-Cookie"]).to be_nil
         end
       end
@@ -99,13 +104,43 @@ RSpec.describe "Public game catalog", type: :request do
         end
         header "Cache-Control", schema: cache.call(86400)
         header "ETag", schema: { type: :string }
-        run_test! { expect(response.body).to be_empty }
+        run_test! do
+          expect(response.body).to be_empty
+          expect(response.headers["Cache-Tag"]).to eq("game-#{public_id}")
+        end
       end
 
       response "404", "unknown game" do
         let(:public_id) { "unknown" }
         schema error.call("not_found")
         run_test!
+      end
+    end
+  end
+
+  path "/v1/video-uploads/{upload_id}.json" do
+    get "Find the game for a published video package" do
+      produces "application/json"
+      parameter name: :upload_id, in: :path, schema: { type: :string, format: :uuid }, required: true
+      let(:upload) { confirmed_upload(kind: "video", files: video_package_files) }
+      let(:upload_id) { upload.public_id }
+
+      response "200", "published video package" do
+        before do
+          VideoService.create(upload_id: upload_id, sha1: file.sha1, kind: "playthrough", uploader: upload.uploader, title: "Full run")
+        end
+        schema openapi(CatalogDocumentSchema.object(game_id: { type: "string" }))
+        header "Cache-Control", schema: cache.call(86400)
+        run_test! do
+          expect(response.parsed_body).to eq("game_id" => game.public_id)
+          expect(response.headers["Cache-Tag"]).to eq("game-#{game.public_id}")
+          expect(response.headers["Cache-Control"]).to match(/s-maxage=86400/)
+        end
+      end
+
+      response "404", "unpublished video package" do
+        schema error.call("not_found")
+        run_test! { expect(response.headers["Cache-Control"]).to eq("no-store") }
       end
     end
   end

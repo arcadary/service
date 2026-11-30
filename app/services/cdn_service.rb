@@ -17,11 +17,12 @@ class CdnService
     [ zone_id, token ]
   end
 
-  def self.purge(files: [], prefixes: [])
+  def self.purge(files: [], prefixes: [], tags: [])
     zone_id, token = secrets
     bodies = []
     bodies << { files: files } if files.any?
     bodies << { prefixes: prefixes } if prefixes.any?
+    bodies << { tags: tags } if tags.any?
     post(path: "/client/v4/zones/#{zone_id}/purge_cache", token: token, bodies: bodies)
   end
 
