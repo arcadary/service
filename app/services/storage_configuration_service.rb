@@ -23,7 +23,7 @@ class StorageConfigurationService
   end
 
   def self.local_root
-    Rails.application.config.x.local_media_root
+    Rails.application.config.x.local_media_root.presence
   end
   private_class_method :local_root
 
