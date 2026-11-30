@@ -5,9 +5,7 @@ class VideoDecorator
       key = "#{directory}/#{VideoChaptersService.filename(number: number)}"
       chapter.slice("start", "title").merge("url" => StorageConfigurationService.media_url(key: key))
     end
-    video.slice(:system, :kind, :title, :position, :duration).merge(
-      "id" => video.public_id, "chapters" => chapters
-    )
+    video.slice(:system, :kind, :title, :position, :duration).merge("id" => video.public_id, "chapters" => chapters)
   end
 
   def self.admin(video)

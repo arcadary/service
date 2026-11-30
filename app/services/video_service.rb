@@ -75,7 +75,7 @@ class VideoService
   def self.file_type?(content_type:, head:, size:)
     case content_type
     when "text/vtt" then head.start_with?("WEBVTT", "\xEF\xBB\xBFWEBVTT".b)
-    when "video/webm" then size >= WEBM_HEADER.bytesize && head.start_with?(WEBM_HEADER)
+    when "video/webm" then head.start_with?(WEBM_HEADER)
     else false
     end
   end
@@ -109,10 +109,8 @@ class VideoService
     raise Upload::Rejected, "invalid_chapter_files" unless files.map(&:name).sort == names
 
     files.each do |file|
-      raise Upload::Rejected, "invalid_chapter_files" unless file.content_type == "video/webm" && file.byte_size >= WEBM_HEADER.bytesize
-
       head = UploadStorageService.read(upload: upload, name: file.name, length: WEBM_HEADER.bytesize)
-      raise Upload::Rejected, "invalid_chapter_files" unless head == WEBM_HEADER
+      raise Upload::Rejected, "invalid_chapter_files" unless file_type?(content_type: file.content_type, head: head.to_s, size: file.byte_size)
     end
   end
   private_class_method :validate_chapter_files
@@ -123,7 +121,7 @@ class VideoService
 
   def self.purge(public_id:)
     prefix = key(public_id: public_id, name: "")
-    return if Video.exists?(storage_key: "#{prefix}#{CHAPTERS_FILE}")
+    return if Video.exists?(storage_key: key(public_id: public_id, name: CHAPTERS_FILE))
 
     StorageConfigurationService.media_service.delete_prefixed(prefix)
     CdnService.purge_later(prefixes: [ StorageConfigurationService.media_url(key: prefix).delete_prefix("https://") ])
