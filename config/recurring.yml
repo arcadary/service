@@ -10,7 +10,7 @@
 #     schedule: at 5am every day
 
 production:
-  recover_game_cache_purges:
+  purge_changed_game_caches:
     class: GameCachePurgeJob
     schedule: every minute
   cleanup_uploads:

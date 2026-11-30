@@ -2,6 +2,14 @@ class VideoService
   CHAPTERS_FILE = "chapters.vtt"
   WEBM_HEADER = "\x1A\x45\xDF\xA3".b.freeze
 
+  UPLOAD_ID = /\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/
+
+  def self.game_id_for_upload(upload_id:)
+    raise Video::NotFound unless UPLOAD_ID.match?(upload_id)
+
+    Video.joins(:game, :upload).where(uploads: { public_id: upload_id }).pick("games.public_id") || raise(Video::NotFound)
+  end
+
   def self.create(upload_id:, sha1:, kind:, uploader:, title: nil, video_id: nil, position: nil)
     raise Video::InvalidInput unless Video::KINDS.include?(kind) && (video_id || title.present?)
 

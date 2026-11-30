@@ -118,6 +118,33 @@ RSpec.describe "Public game catalog", type: :request do
     end
   end
 
+  path "/v1/video-uploads/{upload_id}.json" do
+    get "Find the game for a published video package" do
+      produces "application/json"
+      parameter name: :upload_id, in: :path, schema: { type: :string, format: :uuid }, required: true
+      let(:upload) { confirmed_upload(kind: "video", files: video_package_files) }
+      let(:upload_id) { upload.public_id }
+
+      response "200", "published video package" do
+        before do
+          VideoService.create(upload_id: upload_id, sha1: file.sha1, kind: "playthrough", uploader: upload.uploader, title: "Full run")
+        end
+        schema openapi(CatalogDocumentSchema.object(game_id: { type: "string" }))
+        header "Cache-Control", schema: cache.call(86400)
+        run_test! do
+          expect(response.parsed_body).to eq("game_id" => game.public_id)
+          expect(response.headers["Cache-Tag"]).to eq("game-#{game.public_id}")
+          expect(response.headers["Cache-Control"]).to match(/s-maxage=86400/)
+        end
+      end
+
+      response "404", "unpublished video package" do
+        schema error.call("not_found")
+        run_test! { expect(response.headers["Cache-Control"]).to eq("no-store") }
+      end
+    end
+  end
+
   it "changes the game validator after a file changes, without logging the lookup" do
     get "/v1/games/#{game.public_id}.json"
     old_etag = response.headers.fetch("ETag")

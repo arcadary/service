@@ -10,16 +10,16 @@ RSpec.describe GameCachePurgeService do
   before do
     travel_to started_at
     allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
-    allow(described_class).to receive(:sleep) { |delay| travel delay.seconds }
     allow(CdnService).to receive(:purge) do |tags:|
       requests << [ Time.current, tags ]
     end
   end
 
-  it "records a cover-related catalog update separately from the wake-up job" do
+  it "records a catalog update for the scheduled job and rolls it back with the write" do
     game = create(:game)
     GameCachePurge.delete_all
-    expect { game.touch }.to have_enqueued_job(GameCachePurgeJob)
+
+    expect { game.touch }.not_to have_enqueued_job(GameCachePurgeJob)
     expect(GameCachePurge.pluck(:game_id)).to eq([ game.public_id ])
     generation = GameCachePurge.sole.generation
 
@@ -30,9 +30,8 @@ RSpec.describe GameCachePurgeService do
     expect(GameCachePurge.sole.generation).to eq(generation)
   end
 
-  it "coalesces game tags and holds the cooldown for updates received in flight" do
+  it "coalesces game tags and keeps updates received during a purge for the next run" do
     described_class.mark(game_id: "castlevania-iii")
-    travel 4.seconds
     described_class.mark(game_id: "castlevania-iii")
     described_class.mark(game_id: "the-legend-of-zelda")
     allow(CdnService).to receive(:purge) do |tags:|
@@ -40,21 +39,24 @@ RSpec.describe GameCachePurgeService do
       if requests.one?
         described_class.mark(game_id: "castlevania-iii")
         described_class.mark(game_id: "mega-man-2")
-        travel 2.seconds
       end
     end
 
     described_class.flush
+    travel 30.seconds
+    described_class.flush
+    travel 30.seconds
+    described_class.flush
 
     expect(requests).to eq([
-      [ started_at + 10.seconds, %w[game-castlevania-iii game-the-legend-of-zelda] ],
-      [ started_at + 32.seconds, %w[game-castlevania-iii game-mega-man-2] ]
+      [ started_at, %w[game-castlevania-iii game-the-legend-of-zelda] ],
+      [ started_at + 1.minute, %w[game-castlevania-iii game-mega-man-2] ]
     ])
     expect(GameCachePurge).not_to exist
-    expect(Time.current).to eq(started_at + 52.seconds)
   end
 
-  it "retains tags on failure and obeys the persisted cooldown on a later execution" do
+  it "retains tags on failure and keeps the spacing across a minute boundary" do
+    travel 55.seconds
     described_class.mark(game_id: "castlevania-iii")
     allow(CdnService).to receive(:purge) do |tags:|
       requests << [ Time.current, tags ]
@@ -63,19 +65,26 @@ RSpec.describe GameCachePurgeService do
 
     expect { described_class.flush }.to raise_error(CdnService::PurgeFailed)
     expect(GameCachePurge.pluck(:game_id)).to eq([ "castlevania-iii" ])
+    travel 5.seconds
+    described_class.flush
+    travel 1.minute
     described_class.flush
 
-    expect(requests.map(&:first)).to eq([ started_at + 10.seconds, started_at + 30.seconds ])
+    expect(requests.map(&:first)).to eq([ started_at + 55.seconds, started_at + 2.minutes ])
     expect(GameCachePurge).not_to exist
   end
 
-  it "splits a bulk catalog edit at Cloudflare's per-request limit" do
+  it "limits each run to 100 tags and skips requests when no tags are pending" do
+    described_class.flush
     101.times { |index| described_class.mark(game_id: "game-#{index}") }
 
     described_class.flush
+    expect(GameCachePurge.count).to eq(1)
+    travel 1.minute
+    described_class.flush
 
     expect(requests.map { |time, tags| [ time, tags.size ] }).to eq([
-      [ started_at + 10.seconds, 100 ], [ started_at + 30.seconds, 1 ]
+      [ started_at, 100 ], [ started_at + 1.minute, 1 ]
     ])
     expect(GameCachePurge).not_to exist
   end

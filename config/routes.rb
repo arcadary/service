@@ -25,6 +25,7 @@ Rails.application.routes.draw do
     get "uploads/:upload_id.json", to: "uploads#show", constraints: { upload_id: %r{[^/]+} }
     put "uploads/:upload_id/files/*name", to: "uploads#update", constraints: { upload_id: %r{[^/]+}, name: /.+/ }
     get "files/:sha1.json", to: "files#show", constraints: { sha1: %r{[^/]+} }
+    get "video-uploads/:upload_id.json", to: "video_uploads#show"
     get "games/:public_id.json", to: "games#show", constraints: { public_id: %r{[^/]+} }
   end
 

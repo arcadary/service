@@ -429,6 +429,49 @@ paths:
                     type: string
                     enum:
                     - not_found
+  "/v1/video-uploads/{upload_id}.json":
+    get:
+      summary: Find the game for a published video package
+      parameters:
+      - name: upload_id
+        in: path
+        schema:
+          type: string
+          format: uuid
+        required: true
+      responses:
+        '200':
+          description: published video package
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - public, max-age=0, s-maxage=86400
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - game_id
+                properties:
+                  game_id:
+                    type: string
+        '404':
+          description: unpublished video package
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - error
+                properties:
+                  error:
+                    type: string
+                    enum:
+                    - not_found
   "/mcp":
     post:
       summary: Authenticated stateless MCP Streamable HTTP
