@@ -15,7 +15,6 @@ RSpec.describe "Local media upload helper", type: :request do
     allow(ENV).to receive(:fetch).and_call_original
     allow(ENV).to receive(:fetch).with("ARCADARY_CATALOG_BASE_URL", MediaUpload::ORIGIN).and_return("http://localhost")
     allow(ENV).to receive(:fetch).with("ARCADARY_CATALOG_AUTHORIZATION", "").and_return(admin_authorization)
-    allow(ENV).to receive(:fetch).with("ARCADARY_CATALOG_UPLOADER", "").and_return("Uploader")
     stub_const("MediaUpload::POLL_INTERVAL", 0)
   end
 
@@ -63,6 +62,7 @@ RSpec.describe "Local media upload helper", type: :request do
       id, state = MediaUpload.run([ "screenshot", path ])
       expect(state).to eq("confirmed")
       upload = Upload.find_by!(public_id: id)
+      expect(upload.uploader).to eq(admin_username)
       expect(UploadStorageService.read(upload: upload, name: "screenshot.png")).to eq(bytes)
       expect(sequence).to eq(%w[request_upload PUT GET PUT confirm_upload confirm_upload])
     end
