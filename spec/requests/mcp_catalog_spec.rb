@@ -83,7 +83,7 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     create(:catalog_file, release: release)
     upload = UploadService.create(kind: "video", uploader: "Ben")
     release.game.videos.create!(file: file, upload: upload, kind: "playthrough", system: release.system, position: 0,
-      title: "Playthrough", duration: 6, chapters: [], storage_key: "videos/example/index.m3u8")
+      title: "Playthrough", duration: 6, chapters: [], storage_key: "videos/example/chapters.vtt")
     [ create(:release), create(:release, game: release.game, system: "snes") ].each do |target|
       expect(mcp_tool(name: "move_file", sha1: file.sha1, release_id: target.id, note: "Equivalent copy"))
         .to eq("code" => "target_mismatch")

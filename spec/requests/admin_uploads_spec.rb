@@ -1,10 +1,10 @@
 require "rails_helper"
 require_relative "../support/screenshot_helpers"
-require_relative "../support/video_hls_helpers"
+require_relative "../support/video_package_helpers"
 
 RSpec.describe "Admin uploads", type: :request do
   include ScreenshotHelpers
-  include VideoHlsHelpers
+  include VideoPackageHelpers
 
   let(:headers) { { "Authorization" => admin_authorization } }
 
@@ -58,7 +58,7 @@ RSpec.describe "Admin uploads", type: :request do
 
   it "uses only a checked video and positions it on the recorded file's game" do
     file = create(:catalog_file)
-    files = video_package_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
+    files = video_package_files
     first = confirmed_upload(kind: "video", files: files)
     VideoService.create(upload_id: first.public_id, sha1: file.sha1, kind: "playthrough", uploader: first.uploader, title: "Existing")
     video_upload = confirmed_upload(kind: "video", files: files)
@@ -90,11 +90,11 @@ RSpec.describe "Admin uploads", type: :request do
     expect(release.pictures).to be_empty
   end
 
-  it "refuses to attach a confirmed video whose chapter file no longer has an Ogg header" do
+  it "refuses to attach a confirmed video whose chapter file no longer has the WebM header" do
     file = create(:catalog_file)
-    files = video_package_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
+    files = video_package_files
     upload = confirmed_upload(kind: "video", files: files)
-    UploadStorageService.path(upload: upload, name: "chapter-002.ogv").binwrite("not Ogg")
+    UploadStorageService.path(upload: upload, name: "chapter-002.webm").binwrite("not WebM")
 
     post admin_attach_upload_path(upload.public_id), params: { sha1: file.sha1, title: "Run" }, headers: headers
     expect(response).to have_http_status(:unprocessable_content)

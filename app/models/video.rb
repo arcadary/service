@@ -1,7 +1,7 @@
 class Video < ApplicationRecord
   class NotFound < StandardError; end
   class InvalidInput < StandardError; end
-  class InvalidHls < StandardError; end
+  class InvalidChapters < StandardError; end
   class StorageUnavailable < StandardError; end
   class TargetMismatch < StandardError; end
 

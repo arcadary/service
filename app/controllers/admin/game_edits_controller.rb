@@ -10,7 +10,7 @@ module Admin
     rescue_from ActiveRecord::RecordNotUnique, with: -> { show_error("That catalog entry already exists.", status: :conflict) }
     rescue_from Video::TargetMismatch, with: -> { show_error("This SHA-1 has a video on its current game and cannot move to another game or system.") }
     rescue_from Video::InvalidInput, with: -> { show_error("The video position must be within the list.") }
-    rescue_from Video::InvalidHls, with: -> { show_error("Chapters need increasing start times within the video and a title on each line.") }
+    rescue_from Video::InvalidChapters, with: -> { show_error("Chapters need increasing start times within the video and a title on each line.") }
     rescue_from CatalogEditService::InvalidInput, with: -> { show_error("Check the verification file, core version and test time.") }
     rescue_from CatalogFile::InvalidSha1, with: -> { show_error("Enter a 40-digit hexadecimal SHA-1.") }
     rescue_from Release::NotFound, CatalogFile::NotFound, Picture::NotFound, Video::NotFound,

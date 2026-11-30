@@ -1,13 +1,13 @@
 require "rails_helper"
 require_relative "../support/screenshot_helpers"
-require_relative "../support/video_hls_helpers"
+require_relative "../support/video_package_helpers"
 
 load Rails.root.join("bin/media-upload")
 
 RSpec.describe "Local media upload helper", type: :request do
   include ActiveJob::TestHelper
   include ScreenshotHelpers
-  include VideoHlsHelpers
+  include VideoPackageHelpers
 
   before do
     host! "localhost"
@@ -68,21 +68,27 @@ RSpec.describe "Local media upload helper", type: :request do
     end
   end
 
-  it "sends HLS, WebVTT and an Ogg file cut at each chapter start" do
-    files = hls_fmp4_files(parts: [ { name: "segment00000.m4s", init: "init.mp4" } ])
-    allow(MediaUpload).to receive(:require_chapter_encoders)
+  def stub_video_tools(encoders: " V....D libsvtav1 AV1\n A....D libopus Opus\n", duration: "2.500000\n")
+    ffmpeg = "/opt/homebrew/bin/ffmpeg"
+    ffprobe = "/opt/homebrew/bin/ffprobe"
+    allow(MediaUpload).to receive(:ffmpeg_path).and_return(ffmpeg)
+    allow(IO).to receive(:popen).and_call_original
+    allow(IO).to receive(:popen).with(MediaUpload::FFMPEG_ENV, [ ffmpeg, "-hide_banner", "-encoders" ], err: File::NULL).and_return(encoders)
+    allow(IO).to receive(:popen).with(MediaUpload::FFMPEG_ENV, [ ffprobe, "-v", "error", "-protocol_whitelist", "file", "-show_entries",
+      "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", end_with("/recording.mp4") ], err: File::NULL).and_return(duration)
+    allow(Process).to receive(:last_status).and_return(instance_double(Process::Status, success?: true))
+  end
+
+  it "sends WebVTT and an AV1 + Opus WebM file cut at each chapter start" do
+    stub_video_tools
     cuts = []
     allow(MediaUpload).to receive(:system) do |environment, _ffmpeg, *args, chdir:, **|
       expect(environment).to include("ARCADARY_CATALOG_AUTHORIZATION" => nil)
-      if args.last == "index.m3u8"
-        files.each { |name, bytes| File.binwrite(File.join(chdir, name), bytes) }
-      else
-        expect(args).to include("libtheora", "libvorbis")
-        offset = args.fetch(args.index("-ss") + 1)
-        length = args[args.index("-t") + 1] if args.include?("-t")
-        cuts << [ args.last, offset, length ]
-        File.binwrite(File.join(chdir, args.last), "OggSsynthetic chapter")
-      end
+      expect(args).to include("libsvtav1", "libopus", "40", "6", "64k", "yuv420p", "keyint=10s")
+      offset = args.fetch(args.index("-ss") + 1)
+      length = args[args.index("-t") + 1] if args.include?("-t")
+      cuts << [ args.last, offset, length ]
+      File.binwrite(File.join(chdir, args.last), webm_bytes)
       true
     end
     fake_http { |request| dispatch(request) }
@@ -95,9 +101,9 @@ RSpec.describe "Local media upload helper", type: :request do
       id, state = MediaUpload.run([ "video", recording, "--chapters", chapters ])
       expect(state).to eq("confirmed")
       upload = Upload.find_by!(public_id: id)
-      expect(cuts).to eq([ [ "chapter-001.ogv", "00:00:00.000", "00:00:01.250" ], [ "chapter-002.ogv", "00:00:01.250", nil ] ])
-      expect(upload.files.map(&:name)).to contain_exactly(*files.keys, "chapters.vtt", "chapter-001.ogv", "chapter-002.ogv")
-      expect(upload.files.where(content_type: "video/ogg").pluck(:name)).to eq(%w[chapter-001.ogv chapter-002.ogv])
+      expect(cuts).to eq([ [ "chapter-001.webm", "00:00:00.000", "00:00:01.250" ], [ "chapter-002.webm", "00:00:01.250", nil ] ])
+      expect(upload.files.pluck(:name, :content_type)).to contain_exactly(
+        [ "chapters.vtt", "text/vtt" ], [ "chapter-001.webm", "video/webm" ], [ "chapter-002.webm", "video/webm" ])
       expect(UploadStorageService.read(upload: upload, name: "chapters.vtt")).to eq(<<~VTT)
         WEBVTT
 
@@ -111,11 +117,22 @@ RSpec.describe "Local media upload helper", type: :request do
   end
 
   it "names the missing encoder before encoding the recording" do
-    allow(IO).to receive(:popen).and_return(" A....D libvorbis libvorbis\n")
-    allow(Process).to receive(:last_status).and_return(instance_double(Process::Status, success?: true))
+    stub_video_tools(encoders: " A....D libopus Opus\n")
     expect(MediaUpload).not_to receive(:system)
 
     expect { MediaUpload.package(path: "recording.mp4", chapters: "chapters.txt", folder: ".") }
-      .to raise_error(MediaUpload::Error, "ffmpeg is missing required encoders: libtheora.")
+      .to raise_error(MediaUpload::Error, "ffmpeg is missing required encoders: libsvtav1.")
+  end
+
+  it "rejects a chapter that starts at the recording duration before encoding" do
+    stub_video_tools
+    expect(MediaUpload).not_to receive(:system)
+
+    Dir.mktmpdir do |folder|
+      chapters = File.join(folder, "chapters.txt")
+      File.write(chapters, "0 | Start\n2.5 | Too late\n")
+      expect { MediaUpload.package(path: "recording.mp4", chapters: chapters, folder: folder) }
+        .to raise_error(MediaUpload::Error, "Chapter starts must increase and fall within the recording.")
+    end
   end
 end

@@ -1,10 +1,12 @@
 require "swagger_helper"
 require_relative "../support/log_helpers"
 require_relative "../support/screenshot_helpers"
+require_relative "../support/video_package_helpers"
 
 RSpec.describe "Uploads", type: :request do
   include LogHelpers
   include ScreenshotHelpers
+  include VideoPackageHelpers
   include ActiveSupport::Testing::TimeHelpers
 
   let(:Authorization) { admin_authorization }
@@ -23,7 +25,7 @@ RSpec.describe "Uploads", type: :request do
 
   path "/v1/uploads/{upload_id}/files/{name}" do
     put "Store one file of an upload" do
-      consumes "image/png", "application/vnd.apple.mpegurl", "video/mp2t", "video/mp4", "text/vtt", "video/ogg"
+      consumes "image/png", "text/vtt", "video/webm"
       produces "application/json"
       security [ private_service_basic: [] ]
       description "Stores one file, exactly as sent, on the service host's own disk until the upload is confirmed, used or expires 24 hours after request_upload. The upload_id comes from the MCP tool request_upload, whose limits apply; name is the file's package-relative path. Send the file's Content-Type and its SHA-256 in Content-Digest (sha-256=:BASE64:). A file over limits.part_bytes goes in parts with Content-Range, as https://github.com/arcadary/service/blob/main/README.md#large-files-in-parts describes. Sending a complete file again whole with the same digest changes nothing."
@@ -103,20 +105,16 @@ RSpec.describe "Uploads", type: :request do
     end
   end
 
-  it "accepts the same file again, keeps nested video paths and refuses a different file under a stored name" do
+  it "accepts the same file again and refuses a different file under a stored name" do
     put_file
     put_file
     expect(response).to have_http_status(:ok)
     put_file(bytes: png(pixel: "\xff\0\0\xff".b))
     expect(response).to have_http_status(:conflict)
-    video = UploadService.create(kind: "video", uploader: "Uploader")
-    put_file(id: video.public_id, name: "low/index.m3u8", bytes: "#EXTM3U\n", content_type: "application/vnd.apple.mpegurl")
-    expect(response.parsed_body.fetch("name")).to eq("low/index.m3u8")
-    expect(UploadStorageService.read(upload: video, name: "low/index.m3u8")).to eq("#EXTM3U\n")
   end
 
   it "rejects files of the wrong type for the upload, malformed names and missing digests before storing anything" do
-    put_file(content_type: "video/mp2t")
+    put_file(content_type: "video/webm")
     expect(response).to have_http_status(:unprocessable_content)
     put_file(bytes: "not a PNG")
     expect(response).to have_http_status(:unprocessable_content)
@@ -127,15 +125,15 @@ RSpec.describe "Uploads", type: :request do
     expect(upload.files.reload).to be_empty
   end
 
-  it "accepts Ogg chapter bytes for a video upload and rejects a file without the Ogg header" do
+  it "accepts WebM chapter bytes for a video upload and rejects a file without the WebM header" do
     video = UploadService.create(kind: "video", uploader: "Uploader")
-    put_file(id: video.public_id, name: "chapter-001.ogv", bytes: "not Ogg", content_type: "video/ogg")
+    put_file(id: video.public_id, name: "chapter-001.webm", bytes: "not WebM", content_type: "video/webm")
     expect(response).to have_http_status(:unprocessable_content)
 
-    bytes = "OggSsynthetic chapter"
-    put_file(id: video.public_id, name: "chapter-001.ogv", bytes: bytes, content_type: "video/ogg")
+    bytes = webm_bytes
+    put_file(id: video.public_id, name: "chapter-001.webm", bytes: bytes, content_type: "video/webm")
     expect(response).to have_http_status(:ok)
-    expect(UploadStorageService.read(upload: video, name: "chapter-001.ogv")).to eq(bytes)
+    expect(UploadStorageService.read(upload: video, name: "chapter-001.webm")).to eq(bytes)
   end
 
   it "keeps a second screenshot file out of a screenshot upload" do
@@ -157,9 +155,9 @@ RSpec.describe "Uploads", type: :request do
 
   describe "a file in parts" do
     let(:video) { UploadService.create(kind: "video", uploader: "Uploader") }
-    let(:segment) { ("\x47".b + "\0".b * 187) * 6 }
+    let(:chapter) { webm_bytes.ljust(1128, "\0") }
 
-    def put_part(range, bytes: segment, name: "media.ts", content_type: "video/mp2t", total: bytes.bytesize, body: bytes[range],
+    def put_part(range, bytes: chapter, name: "chapter-001.webm", content_type: "video/webm", total: bytes.bytesize, body: bytes[range],
       digest: content_digest(bytes[range]))
       put_upload_file("/v1/uploads/#{video.public_id}/files/#{name}", bytes: body, content_type: content_type, digest: digest,
         headers: { "Content-Range" => "bytes #{range.begin}-#{range.end}/#{total}" })
@@ -172,35 +170,35 @@ RSpec.describe "Uploads", type: :request do
 
     it "assembles the parts in order and lists the file's progress until its last byte arrives" do
       put_part(0..375)
-      progress = { "name" => "media.ts", "size" => 1128, "received" => 376, "complete" => false, "sha256" => nil }
+      progress = { "name" => "chapter-001.webm", "size" => 1128, "received" => 376, "complete" => false, "sha256" => nil }
       expect(response.parsed_body).to eq(progress)
       expect(listed).to eq([ progress ])
       put_part(376..751)
       put_part(752..1127)
-      expect(response.parsed_body).to include("received" => 1128, "complete" => true, "sha256" => Digest::SHA256.hexdigest(segment))
-      expect(UploadStorageService.read(upload: video, name: "media.ts")).to eq(segment)
+      expect(response.parsed_body).to include("received" => 1128, "complete" => true, "sha256" => Digest::SHA256.hexdigest(chapter))
+      expect(UploadStorageService.read(upload: video, name: "chapter-001.webm")).to eq(chapter)
     end
 
     it "resumes from the received bytes after a part was cut off or a restart left bytes behind" do
       put_part(0..375)
-      cut = StringIO.new(segment[376..751])
+      cut = StringIO.new(chapter[376..751])
       allow(cut).to receive(:read).and_wrap_original { |read, length, buffer| cut.pos.zero? ? read.call(100, buffer) : raise(Errno::ECONNRESET) }
       put_part(376..751, body: cut)
       expect(response.parsed_body).to eq("error" => "interrupted_transfer")
       expect(listed.sole).to include("received" => 376, "complete" => false)
-      UploadStorageService.path(upload: video, name: "media.ts").open("ab") { |file| file.write("left behind") }
+      UploadStorageService.path(upload: video, name: "chapter-001.webm").open("ab") { |file| file.write("left behind") }
 
       put_part(376..751)
       put_part(752..1127)
-      expect(response.parsed_body).to include("complete" => true, "sha256" => Digest::SHA256.hexdigest(segment))
-      expect(UploadStorageService.read(upload: video, name: "media.ts")).to eq(segment)
+      expect(response.parsed_body).to include("complete" => true, "sha256" => Digest::SHA256.hexdigest(chapter))
+      expect(UploadStorageService.read(upload: video, name: "chapter-001.webm")).to eq(chapter)
     end
 
     it "refuses a part that skips ahead, changes the total or races another, and a whole file over an incomplete one" do
       put_part(0..375)
       [ -> { put_part(752..1127) }, -> { put_part(376..751, total: 2000) },
-        -> { put_upload_file("/v1/uploads/#{video.public_id}/files/media.ts", bytes: segment, content_type: "video/mp2t") },
-        -> { UploadStorageService.lock(upload: video, name: "media.ts") { put_part(376..751) } } ].each do |request|
+        -> { put_upload_file("/v1/uploads/#{video.public_id}/files/chapter-001.webm", bytes: chapter, content_type: "video/webm") },
+        -> { UploadStorageService.lock(upload: video, name: "chapter-001.webm") { put_part(376..751) } } ].each do |request|
         request.call
         expect(response.parsed_body).to eq("error" => "upload_conflict")
       end
@@ -209,19 +207,19 @@ RSpec.describe "Uploads", type: :request do
 
     it "refuses a part when the stored file is shorter than the bytes it claims" do
       put_part(0..375)
-      UploadStorageService.path(upload: video, name: "media.ts").truncate(100)
+      UploadStorageService.path(upload: video, name: "chapter-001.webm").truncate(100)
       put_part(376..751)
       expect(response.parsed_body).to eq("error" => "storage_unavailable")
     end
 
     it "keeps each content type within its own cap and each body within the part size" do
-      put_part(0..375, total: 8.megabytes + 1)
+      put_part(0..375, total: 480.megabytes + 1)
       expect(response.parsed_body).to eq("error" => "upload_too_large")
-      playlist = "#EXTM3U\n".ljust(16, "#")
-      put_part(0..15, bytes: playlist, name: "index.m3u8", content_type: "application/vnd.apple.mpegurl", total: 1.megabyte + 1)
+      vtt = "WEBVTT\n\n".ljust(16)
+      put_part(0..15, bytes: vtt, name: "chapters.vtt", content_type: "text/vtt", total: 1.megabyte + 1)
       expect(response.parsed_body).to eq("error" => "upload_too_large")
       stub_const("Upload::PART_BYTES", 188)
-      put_upload_file("/v1/uploads/#{video.public_id}/files/media.ts", bytes: segment, content_type: "video/mp2t")
+      put_upload_file("/v1/uploads/#{video.public_id}/files/chapter-001.webm", bytes: chapter, content_type: "video/webm")
       expect(response.parsed_body).to eq("error" => "upload_too_large")
       put_part(0..187)
       expect(response.parsed_body).to include("received" => 188)
@@ -237,9 +235,9 @@ RSpec.describe "Uploads", type: :request do
       expect(response.parsed_body).to eq("error" => "upload_rejected")
       expect(listed.sole).to include("received" => 376)
 
-      put_part(0..187, bytes: "not a transport stream".b.ljust(376, "!"), name: "text.ts")
+      put_part(0..187, bytes: "not WebM".b.ljust(376, "!"), name: "chapter-002.webm")
       expect(response.parsed_body).to eq("error" => "upload_rejected")
-      expect(listed.map { |file| file.fetch("name") }).to eq([ "media.ts" ])
+      expect(listed.map { |file| file.fetch("name") }).to eq([ "chapter-001.webm" ])
     end
 
     it "tells the client the part size and refuses to confirm until every file is complete" do

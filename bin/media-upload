@@ -22,12 +22,9 @@ class MediaUpload
   ORIGIN = "https://api.arcadary.org"
   POLL_INTERVAL = 1
   FFMPEG_ENV = { "ARCADARY_CATALOG_AUTHORIZATION" => nil }.freeze
-  CHAPTER_ENCODERS = %w[libtheora libvorbis].freeze
+  CHAPTER_ENCODERS = %w[libsvtav1 libopus].freeze
   TRANSIENT_HTTP_STATUSES = [ 408, 409, 429, 500, 502, 503, 504 ].freeze
-  TYPES = {
-    ".m3u8" => "application/vnd.apple.mpegurl", ".mp4" => "video/mp4", ".m4s" => "video/mp4", ".vtt" => "text/vtt",
-    ".ogv" => "video/ogg"
-  }.freeze
+  TYPES = { ".vtt" => "text/vtt", ".webm" => "video/webm" }.freeze
   PackageFile = Data.define(:path, :name, :type) do
     def size
       File.size(path)
@@ -55,24 +52,41 @@ class MediaUpload
   end
 
   def self.package(path:, chapters:, folder:)
-    ffmpeg = File.executable?("/opt/homebrew/bin/ffmpeg") ? "/opt/homebrew/bin/ffmpeg" : "ffmpeg"
+    ffmpeg = ffmpeg_path
     require_chapter_encoders(ffmpeg: ffmpeg)
-    encoded = system(FFMPEG_ENV, ffmpeg, "-nostdin", "-loglevel", "error",
-      "-protocol_whitelist", "file", "-i", File.absolute_path(path), "-map", "0:v:0", "-map", "0:a:0?",
-      "-map_metadata", "-1", "-map_chapters", "-1", "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
-      "-force_key_frames", "expr:gte(t,n_forced*6)", "-c:a", "aac", "-f", "hls", "-hls_time", "6", "-hls_playlist_type", "vod",
-      "-hls_segment_type", "fmp4", "-hls_segment_filename", "segment%05d.m4s", "index.m3u8", chdir: folder, out: File::NULL, err: File::NULL)
-    raise Error, "ffmpeg is required." if encoded.nil?
-    raise Error, "ffmpeg could not encode the recording." unless encoded
 
-    durations = File.readlines(File.join(folder, "index.m3u8")).filter_map { |line| line[/\A#EXTINF:([\d.]+),/, 1] }
-    duration = (durations.sum { |value| BigDecimal(value) } * 1000).floor
+    ffprobe = File.join(File.dirname(ffmpeg), "ffprobe")
+    duration = recording_duration(ffprobe: ffprobe, path: path)
     cues = parse_chapters(text: File.read(chapters, encoding: "UTF-8"), duration: duration)
-    encode_chapters(ffmpeg: ffmpeg, path: path, cues: cues, folder: folder)
-    File.write(File.join(folder, "chapters.vtt"), webvtt(cues: cues, duration: duration))
-    Dir.children(folder).sort.map do |name|
+    vtt = webvtt(cues: cues, duration: duration)
+    names = encode_chapters(ffmpeg: ffmpeg, path: path, cues: cues, folder: folder)
+    File.write(File.join(folder, "chapters.vtt"), vtt)
+    [ "chapters.vtt", *names ].map do |name|
       PackageFile.new(path: File.join(folder, name), name: name, type: TYPES.fetch(File.extname(name)))
     end
+  end
+
+  def self.ffmpeg_path
+    directories = [ "/opt/homebrew/bin", *ENV.fetch("PATH", "").split(File::PATH_SEPARATOR) ]
+    directories.each do |directory|
+      path = File.absolute_path("ffmpeg", directory)
+      return path if File.file?(path) && File.executable?(path)
+    end
+
+    raise Error, "ffmpeg is required."
+  end
+
+  def self.recording_duration(ffprobe:, path:)
+    output = IO.popen(FFMPEG_ENV, [ ffprobe, "-v", "error", "-protocol_whitelist", "file", "-show_entries", "format=duration",
+      "-of", "default=noprint_wrappers=1:nokey=1", File.absolute_path(path) ], err: File::NULL, &:read)
+    duration = BigDecimal(output.strip, exception: false)
+    unless Process.last_status.success? && duration&.finite? && duration >= BigDecimal("0.001")
+      raise Error, "ffprobe could not read the recording duration."
+    end
+
+    (duration * 1000).floor
+  rescue Errno::ENOENT
+    raise Error, "ffprobe is required alongside ffmpeg."
   end
 
   def self.require_chapter_encoders(ffmpeg:)
@@ -86,16 +100,18 @@ class MediaUpload
   end
 
   def self.encode_chapters(ffmpeg:, path:, cues:, folder:)
-    cues.each_with_index do |(start, _title), index|
+    cues.each_with_index.map do |(start, _title), index|
       finish = cues[index + 1]&.first
       length = finish ? [ "-t", timestamp(finish - start) ] : []
-      name = format("chapter-%03d.ogv", index + 1)
+      name = format("chapter-%03d.webm", index + 1)
       encoded = system(FFMPEG_ENV, ffmpeg, "-nostdin", "-loglevel", "error", "-protocol_whitelist", "file",
         "-ss", timestamp(start), "-i", File.absolute_path(path), *length, "-map", "0:v:0", "-map", "0:a:0",
-        "-map_metadata", "-1", "-map_chapters", "-1", "-c:v", "libtheora", "-q:v", "8", "-pix_fmt", "yuv420p",
-        "-fps_mode", "passthrough", "-c:a", "libvorbis", "-q:a", "4", "-abort_on", "empty_output_stream",
+        "-map_metadata", "-1", "-map_chapters", "-1", "-c:v", "libsvtav1", "-preset", "6", "-crf", "40", "-pix_fmt", "yuv420p",
+        "-svtav1-params", "keyint=10s", "-fps_mode", "passthrough", "-c:a", "libopus", "-b:a", "64k", "-abort_on", "empty_output_stream",
         name, chdir: folder, out: File::NULL, err: File::NULL)
       raise Error, "ffmpeg could not encode #{name}. Use a recording with a video and audio track." unless encoded
+
+      name
     end
   end
 
@@ -113,7 +129,7 @@ class MediaUpload
       end
 
       start = (BigDecimal(seconds) * 1000).to_i
-      raise Error, "Chapter starts must increase and fit the HLS timeline." unless start > previous && start < duration
+      raise Error, "Chapter starts must increase and fall within the recording." unless start > previous && start < duration
 
       previous = start
       [ start, title ]

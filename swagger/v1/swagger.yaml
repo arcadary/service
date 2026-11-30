@@ -372,7 +372,6 @@ paths:
                       - title
                       - position
                       - duration
-                      - url
                       - chapters
                       properties:
                         id:
@@ -389,8 +388,6 @@ paths:
                           type: integer
                         duration:
                           type: integer
-                        url:
-                          type: string
                         chapters:
                           type: array
                           items:
@@ -815,23 +812,11 @@ paths:
             schema:
               type: string
               format: binary
-          application/vnd.apple.mpegurl:
-            schema:
-              type: string
-              format: binary
-          video/mp2t:
-            schema:
-              type: string
-              format: binary
-          video/mp4:
-            schema:
-              type: string
-              format: binary
           text/vtt:
             schema:
               type: string
               format: binary
-          video/ogg:
+          video/webm:
             schema:
               type: string
               format: binary

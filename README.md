@@ -58,10 +58,11 @@ keeps its own known-copy status. The launcher shows its current device layer.
 
 Pictures and videos apply to all releases of the game on their system. The
 cover defaults to the first title screenshot. Videos are stand-alone and
-ordered within their system and kind. The video `url` points to the HLS
-playlist. Each chapter has a `start` in seconds, a `title` and a `url` for
-the Ogg Theora file the launcher downloads and plays locally. A re-encode
-keeps its video ID and gives the playlist and chapters fresh media URLs.
+ordered within their system and kind. Each chapter has a `start` in seconds,
+a `title` and a `url` for the AV1 + Opus WebM file the launcher downloads
+and plays locally. The video `duration` is the end of the last WebVTT cue,
+rounded up to whole seconds. A re-encode keeps its video ID and gives the
+chapters fresh media URLs.
 
 Child changes touch the game and invalidate its document. A file change or a
 change to release fields in the lookup invalidates affected checksum URLs,
@@ -84,8 +85,8 @@ and inclusive. Query `GET /v1/uploads/{upload_id}.json` for each file's
 same login.
 
 Use [`bin/media-upload`](docs/mcp.md#upload-local-media) to stage a native NES
-PNG or package a local playthrough recording as HLS VOD with one Ogg Theora
-playback file per chapter. Both formats travel in the same upload. Use
+PNG or package a local playthrough recording with one AV1 + Opus WebM file
+per chapter and a `chapters.vtt` file. Use
 `update_screenshot` to change a published screenshot's kind, order or licence.
 
 ## Privacy and logging

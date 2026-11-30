@@ -1,5 +1,6 @@
 class VideoService
-  OGG_HEADER = "OggS"
+  CHAPTERS_FILE = "chapters.vtt"
+  WEBM_HEADER = "\x1A\x45\xDF\xA3".b.freeze
 
   def self.create(upload_id:, sha1:, kind:, uploader:, title: nil, video_id: nil, position: nil)
     raise Video::InvalidInput unless Video::KINDS.include?(kind) && (video_id || title.present?)
@@ -8,7 +9,7 @@ class VideoService
     release = file.release
     replaced_upload_id = nil
     video = UploadService.use(upload_id: upload_id, kind: "video", uploader: uploader) do |upload|
-      media = validate(upload: upload)
+      chapters = validate(upload: upload)
       Video.transaction do
         group = release.game.videos.where(system: release.system, kind: kind)
         target = video_id ? find(video_id: video_id) : group.new(position: next_position(group: group))
@@ -16,8 +17,8 @@ class VideoService
 
         replaced_upload_id = target.upload&.public_id
         target.update!(file: file, upload: upload, title: title || target.title,
-          storage_key: key(public_id: upload.public_id, name: "index.m3u8"), duration: media.fetch("duration").ceil,
-          chapters: media.fetch("chapters").map { |chapter| chapter.slice("start", "title") })
+          storage_key: key(public_id: upload.public_id, name: CHAPTERS_FILE), duration: chapters.last.fetch("end").ceil,
+          chapters: chapters.map { |chapter| chapter.slice("start", "title") })
         if position && position != target.position
           place(records: group.to_a, record: target, position: position)
           target.reload
@@ -73,11 +74,8 @@ class VideoService
 
   def self.file_type?(content_type:, head:, size:)
     case content_type
-    when "application/vnd.apple.mpegurl" then head.start_with?("#EXTM3U")
-    when "video/mp2t" then (size % 188).zero? && head.getbyte(0) == 0x47
-    when "video/mp4" then [ "ftyp", *VideoHlsService::FRAGMENT_STARTS ].include?(head.byteslice(4, 4))
     when "text/vtt" then head.start_with?("WEBVTT", "\xEF\xBB\xBFWEBVTT".b)
-    when "video/ogg" then head.start_with?(OGG_HEADER)
+    when "video/webm" then head.start_with?(WEBM_HEADER)
     else false
     end
   end
@@ -95,25 +93,24 @@ class VideoService
   end
 
   def self.validate(upload:)
-    reader = ->(path:, range: nil) { UploadStorageService.read(upload: upload, name: path, range: range) }
-    chapter_files, hls_files = upload.files.partition { |file| file.content_type == "video/ogg" || file.name.end_with?(".ogv") }
-    media = VideoHlsService.validate(files: hls_files, reader: reader)
-    validate_chapter_files(files: chapter_files, count: media.fetch("chapters").length, reader: reader)
-    media
-  rescue Video::InvalidHls
-    raise Upload::Rejected, "invalid_hls"
+    manifests, chapter_files = upload.files.partition { |file| file.name == CHAPTERS_FILE }
+    raise Upload::Rejected, "invalid_chapter_files" unless manifests.first&.content_type == "text/vtt"
+
+    chapters = VideoChaptersService.parse(bytes: UploadStorageService.read(upload: upload, name: CHAPTERS_FILE))
+    validate_chapter_files(upload: upload, files: chapter_files, count: chapters.length)
+    chapters
+  rescue Video::InvalidChapters => error
+    raise Upload::Rejected, error.message
   end
   private_class_method :validate
 
-  def self.validate_chapter_files(files:, count:, reader:)
+  def self.validate_chapter_files(upload:, files:, count:)
     names = (1..count).map { |number| VideoChaptersService.filename(number: number) }
-    header = 0...OGG_HEADER.bytesize
     raise Upload::Rejected, "invalid_chapter_files" unless files.map(&:name).sort == names
 
     files.each do |file|
-      unless file.content_type == "video/ogg" && file.byte_size >= header.size && reader.call(path: file.name, range: header) == OGG_HEADER
-        raise Upload::Rejected, "invalid_chapter_files"
-      end
+      head = UploadStorageService.read(upload: upload, name: file.name, length: WEBM_HEADER.bytesize)
+      raise Upload::Rejected, "invalid_chapter_files" unless file_type?(content_type: file.content_type, head: head.to_s, size: file.byte_size)
     end
   end
   private_class_method :validate_chapter_files
@@ -124,7 +121,7 @@ class VideoService
 
   def self.purge(public_id:)
     prefix = key(public_id: public_id, name: "")
-    return if Video.exists?(storage_key: "#{prefix}index.m3u8")
+    return if Video.exists?(storage_key: key(public_id: public_id, name: CHAPTERS_FILE))
 
     StorageConfigurationService.media_service.delete_prefixed(prefix)
     CdnService.purge_later(prefixes: [ StorageConfigurationService.media_url(key: prefix).delete_prefix("https://") ])

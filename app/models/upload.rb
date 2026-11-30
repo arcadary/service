@@ -17,9 +17,8 @@ class Upload < ApplicationRecord
   STATES = %w[open checking confirmed rejected used].freeze
   LIMITS = {
     "screenshot" => { file_bytes: { "image/png" => 1.megabyte }, upload_bytes: 1.megabyte, files: 1 },
-    "video" => { file_bytes: { "application/vnd.apple.mpegurl" => 1.megabyte, "video/mp2t" => 8.megabytes, "video/mp4" => 480.megabytes,
-                               "text/vtt" => 1.megabyte, "video/ogg" => 480.megabytes },
-                 upload_bytes: 2.gigabytes, files: 4096 + Video::CHAPTER_CUES }
+    "video" => { file_bytes: { "text/vtt" => 1.megabyte, "video/webm" => 480.megabytes },
+                 upload_bytes: 2.gigabytes, files: 1 + Video::CHAPTER_CUES }
   }.freeze
 
   has_many :files, -> { order(:name) }, class_name: "UploadFile", dependent: :delete_all, inverse_of: :upload
