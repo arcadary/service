@@ -33,6 +33,49 @@ RSpec.describe "Catalog media over MCP", type: :request do
     expect(response.parsed_body.fetch("releases").size).to eq(2)
   end
 
+  it "approves the selected cover by picture ID without changing public media or another picture" do
+    release = create(:release)
+    screenshot = upload_screenshot(release: release, kind: "title", bytes: red_png)
+    cover = upload_screenshot(release: release, bytes: png(width: 4, height: 6))
+    game = release.game
+    game.update!(cover_picture: cover)
+    public_path = "/v1/games/#{game.public_id}.json"
+
+    get public_path
+    before_review = response.parsed_body
+    etag = response.headers.fetch("ETag")
+    expect(before_review.fetch("cover_picture")).not_to have_key("review_status")
+
+    list = { name: "list_screenshots", game_id: game.public_id }
+    expect(mcp_tool(**list)).to include(a_hash_including("id" => cover.id, "review_status" => "pending"))
+    approval = { name: "approve_screenshot", picture_id: cover.id }
+    mcp_rpc(method: "tools/call", params: { name: "approve_screenshot", arguments: { picture_id: cover.id } },
+      headers: { "Authorization" => nil })
+    expect(response).to have_http_status(:unauthorized)
+    expect(cover.reload.review_status).to eq("pending")
+
+    approved = mcp_tool(**approval)
+    expect(approved).to include("id" => cover.id, "review_status" => "approved")
+    expect(mcp_tool(**approval)).to eq(approved)
+    expect(mcp_tool(**list)).to include(approved, a_hash_including("id" => screenshot.id, "review_status" => "pending"))
+    expect(mcp_tool(name: "approve_screenshot", picture_id: screenshot.id)).to include("review_status" => "approved")
+
+    get public_path
+    expect(response.parsed_body).to eq(before_review)
+    expect(response.headers.fetch("ETag")).to eq(etag)
+  end
+
+  it "returns not_found for missing pictures and legacy pictures outside the review queue" do
+    release = create(:release)
+    picture = upload_screenshot(release: release)
+    picture.update!(review_status: nil)
+
+    expect(mcp_tool(name: "list_screenshots", game_id: release.game.public_id).sole).to include("review_status" => nil)
+    expect(mcp_tool(name: "approve_screenshot", picture_id: picture.id)).to eq("code" => "not_found")
+    expect(picture.reload.review_status).to be_nil
+    expect(mcp_tool(name: "approve_screenshot", picture_id: picture.id + 1)).to eq("code" => "not_found")
+  end
+
   it "uploads and publishes a WebM package through R2 when no local media directory is configured" do
     allow(ENV).to receive(:fetch).and_call_original
     unset_media_root = Rails::Application::Configuration::Custom.new.local_media_root

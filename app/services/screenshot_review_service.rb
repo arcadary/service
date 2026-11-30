@@ -5,9 +5,8 @@ class ScreenshotReviewService
   end
 
   def self.approve(picture_id:)
-    picture = Picture.find_by(id: picture_id, review_status: Picture::REVIEW_STATUSES)
-    raise Picture::NotFound unless picture
-
-    Picture.where(id: picture.id, review_status: "pending").update_all(review_status: "approved")
+    pictures = Picture.where(id: picture_id)
+    pictures.where(review_status: "pending").update_all(review_status: "approved")
+    pictures.find_by(review_status: "approved") || raise(Picture::NotFound)
   end
 end

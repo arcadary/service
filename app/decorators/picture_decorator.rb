@@ -4,6 +4,7 @@ class PictureDecorator
   end
 
   def self.admin(picture)
-    decorate(picture).merge("id" => picture.id, "release_id" => picture.release_id, "uploader" => picture.upload.uploader)
+    decorate(picture).merge("id" => picture.id, "release_id" => picture.release_id, "uploader" => picture.upload.uploader,
+      "review_status" => picture.review_status)
   end
 end
