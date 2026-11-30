@@ -40,6 +40,8 @@ RSpec.describe "Catalog media over MCP", type: :request do
     inputs = { kind: "playthrough", sha1: file.sha1 }
     video = mcp_tool(name: "upload_video", **inputs, upload_id: first.public_id, title: "First ending")
     expect(video).to include("title" => "First ending")
+    VideoFileCleanupJob.perform_now(first.public_id)
+    expect(StorageConfigurationService.media_service.exist?("videos/#{first.public_id}/chapters.vtt")).to be(true)
     replacement = mcp_tool(name: "upload_video", **inputs, upload_id: second.public_id, video_id: video.fetch("id"))
     expect(replacement).to include("id" => video.fetch("id"), "position" => 0, "title" => "First ending")
     expect(replacement.dig("chapters", 0, "url")).not_to eq(video.dig("chapters", 0, "url"))
@@ -96,12 +98,11 @@ RSpec.describe "Catalog media over MCP", type: :request do
   it "rejects a staged chapter with bad magic during confirmation" do
     upload = UploadService.create(kind: "video", uploader: admin_username)
     video_package_files.each { |name, (bytes, type)| receive_file(upload: upload, name: name, bytes: bytes, content_type: type) }
-    UploadStorageService.path(upload: upload, name: "chapter-002.webm").binwrite("not WebM")
+    UploadStorageService.path(upload: upload, name: "chapter-002.webm").truncate(0)
 
     expect(mcp_tool(name: "confirm_upload", upload_id: upload.public_id)).to include("state" => "checking")
     UploadCheckJob.perform_now(upload.id)
-    upload.reload
-    expect(upload).to have_attributes(state: "rejected", rejection_reason: "invalid_chapter_files")
+    expect(upload.reload).to have_attributes(state: "rejected", rejection_reason: "invalid_chapter_files")
   end
 
   def expect_video_package_purged(upload)

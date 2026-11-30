@@ -1,8 +1,12 @@
 require "swagger_helper"
 require_relative "../support/log_helpers"
+require_relative "../support/upload_helpers"
+require_relative "../support/video_package_helpers"
 
 RSpec.describe "Public game catalog", type: :request do
   include LogHelpers
+  include UploadHelpers
+  include VideoPackageHelpers
   include ActiveSupport::Testing::TimeHelpers
 
   let(:file) { create(:catalog_file) }
@@ -70,6 +74,8 @@ RSpec.describe "Public game catalog", type: :request do
         before do
           file.release.update!(year: 1990)
           create(:release, game: game, year: 1988, machine_status: "works")
+          upload = confirmed_upload(kind: "video", files: video_package_files)
+          VideoService.create(upload_id: upload.public_id, sha1: file.sha1, kind: "playthrough", uploader: upload.uploader, title: "Full run")
         end
         schema openapi(CatalogDocumentSchema::GAME)
         header "Cache-Control", schema: cache.call(86400)
@@ -78,6 +84,7 @@ RSpec.describe "Public game catalog", type: :request do
         run_test! do
           expect(response.parsed_body).to include("year" => 1988, "cover_picture" => nil)
           expect(response.parsed_body.dig("releases", 1, "verification", "steam_machine", "status")).to eq("works")
+          expect(response.parsed_body.fetch("videos").sole).to include("title" => "Full run", "duration" => 3)
           expect(response.headers["ETag"]).to match(/\A"[^"]+"\z/)
           expect(response.headers["Last-Modified"]).to eq(game.reload.updated_at.httpdate)
           expect(response.headers["Cache-Control"].split(", ").sort).to eq(%w[max-age=0 public s-maxage=86400])

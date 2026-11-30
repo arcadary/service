@@ -111,7 +111,7 @@ class VideoService
     files.each do |file|
       raise Upload::Rejected, "invalid_chapter_files" unless file.content_type == "video/webm" && file.byte_size >= WEBM_HEADER.bytesize
 
-      head = UploadStorageService.read(upload: upload, name: file.name, range: 0...WEBM_HEADER.bytesize)
+      head = UploadStorageService.read(upload: upload, name: file.name, length: WEBM_HEADER.bytesize)
       raise Upload::Rejected, "invalid_chapter_files" unless head == WEBM_HEADER
     end
   end

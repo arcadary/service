@@ -82,18 +82,20 @@ and uploader are only in admin responses.
 
 ### Video packages
 
-Send `index.m3u8` with its referenced HLS VOD playlists and MPEG-TS or
-fragmented MP4 files. Paths are relative to the package. If you include
-`chapters.vtt`, send one `video/ogg` playback file per cue next to
-`index.m3u8`, numbered `chapter-001.ogv`, `chapter-002.ogv` and so on in
-cue order, with no gaps or extras. Each file can be up to 480 MiB, within
-the 2 GiB upload limit. The service checks the cues against the HLS timeline
-and checks each chapter file for the `OggS` header.
+Send `chapters.vtt` as `text/vtt` with 1 to 256 titled, non-overlapping cues
+in chronological order. Send one AV1 + Opus `video/webm` file per cue,
+numbered `chapter-001.webm`, `chapter-002.webm` and so on in cue order, with
+no gaps or extra files. `chapters.vtt` can be up to 1 MiB and each chapter
+file up to 480 MiB, within the 2 GiB upload limit. The service checks the
+cues and the four-byte EBML header of each chapter file. Confirmation rejects
+an invalid file set, content type or chapter header with
+`invalid_chapter_files`, and invalid cues with `invalid_chapters`.
 
-Videos expose the HLS playlist as `url` and chapters as `{start, title, url}`.
-Each chapter `start` is in seconds, and its `url` points to the Ogg file.
-Replace the package to change chapter starts or count. Replacement and
-removal delete and purge the old HLS and Ogg files together.
+Videos expose chapters as `{start, title, url}`. Each `start` is in seconds
+and each `url` points to the WebM file. Video duration is the end of the last
+cue rounded up to whole seconds. Replace the package to change chapter starts
+or count. Replacement and removal delete the old package and purge its cached
+files.
 
 A screenshot upload accepts one PNG that decodes successfully inside the NES
 size limit.
@@ -110,10 +112,12 @@ fnox exec -- bin/media-upload video recording.mp4 --chapters chapters.txt
 ```
 
 Capture screenshots at native 256×240 without scaling or filters. The helper
-sends the PNG bytes as captured. For video, the helper uses installed `ffmpeg`
-with `libtheora` and `libvorbis` to encode the HLS VOD and Ogg chapter files
-locally from a recording with an audio track. The Ogg files keep the source
-resolution and frame rate. Write the UTF-8 chapters file with one
+sends the PNG bytes as captured. For video, the helper reads the recording's
+duration with `ffprobe` and encodes each chapter locally with `ffmpeg`.
+It requires `ffprobe` alongside `ffmpeg` and the `libsvtav1` and `libopus`
+encoders. The WebM files keep the source resolution and frame rate, using
+AV1 at CRF 40, preset 6 and `yuv420p`, with Opus at 64 kbit/s. The recording
+must have an audio track. Write the UTF-8 chapters file with one
 `seconds | title` per line, such as `0 | Start` and `45.250 | Stage 2`. Start
 times must increase and fall inside the video. Each file runs from its chapter
 start to the next start or the end of the recording.

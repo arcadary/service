@@ -18,10 +18,9 @@ class UploadStorageService
     file.seek(offset)
   end
 
-  def self.read(upload:, name:, range: nil)
-    path = path(upload: upload, name: name)
-    range ? path.open("rb") { |file| file.pread(range.size, range.begin) } : path.binread
-  rescue SystemCallError, EOFError
+  def self.read(upload:, name:, length: nil)
+    path(upload: upload, name: name).binread(length)
+  rescue SystemCallError
     raise Upload::StorageUnavailable
   end
 
