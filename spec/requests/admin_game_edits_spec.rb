@@ -1,11 +1,11 @@
 require "rails_helper"
 require_relative "../support/screenshot_helpers"
-require_relative "../support/video_hls_helpers"
+require_relative "../support/video_package_helpers"
 
 RSpec.describe "Admin game publishing", type: :request do
   include ActiveJob::TestHelper
   include ScreenshotHelpers
-  include VideoHlsHelpers
+  include VideoPackageHelpers
 
   let(:headers) { { "Authorization" => ActionController::HttpAuthentication::Basic.encode_credentials("test-admin", "test-password") } }
   let!(:game) { create(:game, title: "Star Quest", about: "Find the stars.") }
@@ -151,7 +151,7 @@ RSpec.describe "Admin game publishing", type: :request do
   end
 
   it "publishes chapter title edits while keeping the cuts aligned with their playback files" do
-    files = video_package_files.to_h { |name, bytes| [ name, [ bytes, hls_content_type(name) ] ] }
+    files = video_package_files
     upload = confirmed_upload(kind: "video", files: files)
     video = VideoService.create(upload_id: upload.public_id, sha1: file.sha1, kind: "playthrough", uploader: upload.uploader, title: "Run")
 

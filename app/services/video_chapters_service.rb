@@ -3,10 +3,10 @@ class VideoChaptersService
   TIMING = /\A(#{TIMESTAMP}) --> (#{TIMESTAMP})\z/
 
   def self.filename(number:)
-    format("chapter-%03d.ogv", number)
+    format("chapter-%03d.webm", number)
   end
 
-  def self.parse(bytes:, duration:)
+  def self.parse(bytes:)
     text = bytes.dup.force_encoding(Encoding::UTF_8)
     invalid! unless text.valid_encoding?
     text = text.delete_prefix("\uFEFF").gsub(/\r\n?/, "\n")
@@ -22,7 +22,7 @@ class VideoChaptersService
       invalid! unless timing && title.present? && !title.match?(/<|&|-->/) && (lines.empty? || lines.first == "")
       start_time = seconds(timestamp: timing[1])
       end_time = seconds(timestamp: timing[2])
-      invalid! unless start_time >= previous_end && start_time < end_time && end_time <= duration
+      invalid! unless start_time >= previous_end && start_time < end_time
       cues << { "start" => start_time.to_f, "end" => end_time.to_f, "title" => title }
       invalid! if cues.length > Video::CHAPTER_CUES
       previous_end = end_time
@@ -58,7 +58,7 @@ class VideoChaptersService
   private_class_method :seconds
 
   def self.invalid!
-    raise Video::InvalidHls, "invalid_hls"
+    raise Video::InvalidChapters, "invalid_chapters"
   end
   private_class_method :invalid!
 end

@@ -6,7 +6,7 @@ class VideoDecorator
       chapter.slice("start", "title").merge("url" => StorageConfigurationService.media_url(key: key))
     end
     video.slice(:system, :kind, :title, :position, :duration).merge(
-      "id" => video.public_id, "url" => StorageConfigurationService.media_url(key: video.storage_key), "chapters" => chapters
+      "id" => video.public_id, "chapters" => chapters
     )
   end
 
