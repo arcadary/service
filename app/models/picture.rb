@@ -5,7 +5,7 @@ class Picture < ApplicationRecord
   class StorageUnavailable < StandardError; end
 
   KINDS = %w[title gameplay].freeze
-  REVIEW_STATUSES = %w[pending approved].freeze
+  REVIEW_STATUSES = %w[pending approved rejected].freeze
 
   belongs_to :game, touch: true
   belongs_to :release

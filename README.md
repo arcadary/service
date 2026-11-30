@@ -89,6 +89,10 @@ PNG or package a local playthrough recording with one AV1 + Opus WebM file
 per chapter and a `chapters.vtt` file. Use
 `update_screenshot` to change a published screenshot's kind, order or licence.
 
+In Admin Screenshot review, use Approve or Reject on a pending screenshot or
+cover. The Approved and Rejected filters show recorded decisions. Both actions
+preserve the selected cover, gallery and public image files.
+
 ## Privacy and logging
 
 A checksum request reveals the file's checksum and caller's IP address to the
