@@ -111,8 +111,14 @@ fnox exec -- bin/media-upload screenshot title.png
 fnox exec -- bin/media-upload video recording.mp4 --chapters chapters.txt
 ```
 
-Capture screenshots at native 256×240 without scaling or filters. The helper
-sends the PNG bytes as captured. For video, the helper reads the recording's
+Capture gallery screenshots at native 256×240 without scaling or filters.
+The helper also accepts a 2:3 PNG up to 960 pixels high for a Library cover.
+Attach a confirmed portrait as a gameplay screenshot and select its ID with
+`edit_game` and `cover_picture_id`. Keep the original gallery images.
+Uploaded screenshots appear under Screenshot review in the admin. Approving a
+screenshot records the review status without changing where the image appears.
+
+For video, the helper reads the recording's
 duration with `ffprobe` and encodes each chapter locally with `ffmpeg`.
 It requires `ffprobe` alongside `ffmpeg` and the `libsvtav1` and `libopus`
 encoders. The WebM files keep the source resolution and frame rate, using

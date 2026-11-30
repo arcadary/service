@@ -20,6 +20,7 @@
           <p class="nav-label">Catalog</p>
           <%= link_to "Dashboard", admin_root_path, class: "nav-link", aria: { current: ("page" if controller_name == "dashboard") } %>
           <%= link_to "Games", admin_games_path, class: "nav-link", aria: { current: ("page" if %w[games game_edits].include?(controller_name)) } %>
+          <%= link_to "Screenshot review", admin_screenshot_reviews_path, class: "nav-link", aria: { current: ("page" if controller_name == "screenshot_reviews") } %>
           <%= link_to "Uploads", admin_uploads_path, class: "nav-link", aria: { current: ("page" if controller_name == "uploads") } %>
         </nav>
         <nav aria-label="Public">

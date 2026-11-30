@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_120100) do
   create_table "files", force: :cascade do |t|
     t.text "sha1", null: false
     t.integer "release_id", null: false
@@ -57,8 +57,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_120000) do
     t.text "licence", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "review_status"
     t.index ["game_id", "sha256"], name: "index_pictures_on_game_id_and_sha256", unique: true
     t.index ["game_id", "system", "kind", "position"], name: "index_pictures_on_game_id_and_system_and_kind_and_position", unique: true
+    t.index ["review_status", "id"], name: "index_pictures_on_review_status_and_id"
     t.index ["storage_key"], name: "index_pictures_on_storage_key", unique: true
     t.check_constraint "kind IN ('title', 'gameplay')", name: "pictures_kind"
   end
