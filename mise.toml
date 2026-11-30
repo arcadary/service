@@ -1,25 +1,21 @@
 # Shown when a shell with `mise activate` enters this folder.
 [hooks]
-enter = """
-echo ''
-echo '🕹️  Arcadary service'
-echo '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'
-echo ''
-echo '  Quick start:'
-echo '    mise install         Ruby and fnox, once'
-echo '    mise run setup       Install gems and prepare the databases'
-echo '    mise run dev         Start the server at http://localhost:3000'
-echo ''
-echo '  Common commands:'
-echo '    mise run ci          Every check, as before handing work over'
-echo '    mise run test        Run the tests'
-echo '    mise run lint        RuboCop'
-echo '    mise run console     Rails console'
-echo '    mise run openapi     Regenerate the OpenAPI document from the specs'
-echo ''
-echo '  Run mise tasks for all available commands'
-echo ''
-"""
+enter = '''
+cat <<'MISE_COMMANDS'
+
+Arcadary service
+  mise install         Install Ruby and fnox
+  mise run setup       Install gems and prepare databases
+  mise run dev         Start the server at http://localhost:3000
+  mise run ci          Run all checks
+  mise run test        Run specs
+  mise run lint        Run RuboCop
+  mise run console     Open the Rails console
+  mise run openapi     Regenerate the OpenAPI document
+  mise tasks           List all tasks
+
+MISE_COMMANDS
+'''
 
 [tools]
 ruby = "3.4.13"
