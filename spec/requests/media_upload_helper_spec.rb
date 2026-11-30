@@ -68,6 +68,21 @@ RSpec.describe "Local media upload helper", type: :request do
     end
   end
 
+  it "uploads a 2:3 cover PNG unchanged through confirmation" do
+    bytes = png(width: 640, height: 960)
+    fake_http { |request| dispatch(request) }
+
+    Dir.mktmpdir do |folder|
+      path = File.join(folder, "cover.png")
+      File.binwrite(path, bytes)
+      id, state = MediaUpload.run([ "screenshot", path ])
+
+      expect(state).to eq("confirmed")
+      upload = Upload.find_by!(public_id: id)
+      expect(UploadStorageService.read(upload: upload, name: "screenshot.png")).to eq(bytes)
+    end
+  end
+
   def stub_video_tools(encoders: " V....D libsvtav1 AV1\n A....D libopus Opus\n", duration: "2.500000\n")
     ffmpeg = "/opt/homebrew/bin/ffmpeg"
     ffprobe = "/opt/homebrew/bin/ffprobe"

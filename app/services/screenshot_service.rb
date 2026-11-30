@@ -18,7 +18,7 @@ class ScreenshotService
     Picture.transaction do
       pictures = release.game.pictures.where(system: release.system, kind: kind)
       position = pictures.maximum(:position).to_i + (pictures.exists? ? 1 : 0)
-      picture = pictures.create!(png.except(:bytes).merge(release: release, upload: upload, position: position, licence: licence, storage_key: key))
+      picture = pictures.create!(png.except(:bytes).merge(release: release, upload: upload, position: position, licence: licence, storage_key: key, review_status: "pending"))
       select_cover(picture: picture, cover: cover)
     end
   rescue ActiveRecord::RecordNotUnique
