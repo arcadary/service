@@ -6,8 +6,15 @@
       <%= admin_sort_heading(label: "Year", column: "year") %>
       <%= admin_sort_heading(label: "Releases", column: "releases") %>
       <%= admin_sort_heading(label: "SHA-1s", column: "files") %>
-      <%= admin_sort_heading(label: "Steam Machine", column: "machine") %>
-      <%= admin_sort_heading(label: "Steam Deck", column: "deck") %>
+      <th scope="col" aria-sort="<%= admin_sort_state(*GameBrowserService::DEVICES.keys) %>">
+        Devices
+        <span class="flex items-center gap-2">
+          <% GameBrowserService::DEVICES.each do |device, label| %>
+            <%= admin_sort_link(label: label, column: device, icon: "admin/#{device}.svg") %>
+          <% end %>
+        </span>
+      </th>
+      <th scope="col">Media</th>
       <th scope="col">Texts</th>
       <%= admin_sort_heading(label: "Updated", column: "updated") %>
     </tr>
@@ -29,9 +36,19 @@
         <td><%= game.year || "—" %></td>
         <td><%= game.release_count %></td>
         <td><%= game.file_count %></td>
-        <% GameBrowserService::DEVICES.each_key do |device| %>
-          <td><%= render StatusBadgeComponent.new(status: game.status(device: device)) %></td>
-        <% end %>
+        <td>
+          <span class="inline-flex items-center gap-3 whitespace-nowrap">
+            <% GameBrowserService::DEVICES.each_key do |device| %>
+              <%= admin_device_status(device: device, status: game.status(device: device)) %>
+            <% end %>
+          </span>
+        </td>
+        <td>
+          <span class="inline-flex items-center gap-3 whitespace-nowrap tabular-nums">
+            <%= admin_media_count(type: "picture", count: game.picture_count) %>
+            <%= admin_media_count(type: "video", count: game.video_count) %>
+          </span>
+        </td>
         <td class="whitespace-nowrap">
           <%= render BadgeComponent.new(variant: game.about? ? "secondary" : "dashed") do %><%= game.about? ? "About" : "No About" %><% end %>
           <%= render BadgeComponent.new(variant: game.significance? ? "secondary" : "dashed") do %><%= game.significance? ? "Why" : "No Why" %><% end %>
