@@ -20,6 +20,14 @@ class AdminGameSummaryDecorator
     game.releases.sum { |release| release.files.size }
   end
 
+  def picture_count
+    game.pictures.size
+  end
+
+  def video_count
+    game.videos.size
+  end
+
   def status(device:)
     statuses = game.releases.map { |release| release.public_send("#{device}_status") }.uniq
     statuses.size > 1 ? "mixed" : statuses.first || "unknown"

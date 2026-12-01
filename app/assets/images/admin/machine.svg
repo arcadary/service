@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+  <title>Steam Machine</title>
+  <rect x="1.5" y="1.75" width="17" height="16.5" rx="1" fill="#fafafa" stroke="#a1a1aa"/>
+  <circle cx="10" cy="10" r="5.6" fill="#111"/>
+  <circle cx="10" cy="10" r="4.4" fill="#1496f3"/>
+</svg>

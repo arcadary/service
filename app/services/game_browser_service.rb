@@ -27,7 +27,7 @@ class GameBrowserService
     games = with_missing(games, field: missing)
     order = SORTS.fetch(sort, SORTS.fetch("title"))
     direction = direction == "desc" ? "DESC" : "ASC"
-    PageService.paginate(relation: games.order(Arel.sql("#{order} #{direction}"), :id).includes(:cover_picture, :pictures, releases: :files), page: page)
+    PageService.paginate(relation: games.order(Arel.sql("#{order} #{direction}"), :id).includes(:cover_picture, :pictures, :videos, releases: :files), page: page)
   rescue ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout
     raise Unavailable
   end

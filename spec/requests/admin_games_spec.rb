@@ -33,6 +33,28 @@ RSpec.describe "Admin games", type: :request do
     expect(response.body).not_to include(game.title)
   end
 
+  it "shows both device statuses and attached media counts for each game" do
+    release.update!(deck_status: "attention", deck_reason: "Text is hard to read.")
+    create(:release, game: other, machine_status: "does_not_work")
+    upload = Upload.create!(kind: "screenshot", state: "used", uploader: "test-admin", expires_at: 1.hour.from_now)
+    game.pictures.create!(release: release, upload: upload, system: "nes", kind: "title", position: 0,
+      width: 256, height: 240, sha256: "1" * 64, licence: "permission", storage_key: "pictures/example.png")
+    video_upload = Upload.create!(kind: "video", state: "used", uploader: "test-admin", expires_at: 1.hour.from_now)
+    game.videos.create!(file: file, upload: video_upload, system: "nes", kind: "playthrough", position: 0,
+      title: "Playthrough", duration: 30, chapters: [ { "title" => "Opening", "start" => 0 } ], storage_key: "videos/example/chapters.vtt")
+
+    get admin_games_path, headers: headers
+
+    html = Nokogiri::HTML(response.body)
+    headings = html.css("table th").map { |header| header.text.strip }
+    expect(headings).to include(a_string_starting_with("Devices"), "Media")
+    expect(html.css("th a[title^='Sort by']").map { |link| link["title"] }).to eq([ "Sort by Steam Machine", "Sort by Steam Deck" ])
+    game_row = html.css("tbody tr").find { |row| row.text.include?(game.title) }
+    other_row = html.css("tbody tr").find { |row| row.text.include?(other.title) }
+    expect(game_row.text).to include("✓Steam Machine: Works", "!Steam Deck: Needs attention", "1 picture", "1 video")
+    expect(other_row.text).to include("±Steam Machine: Mixed", "±Steam Deck: Mixed", "0 pictures", "0 videos")
+  end
+
   it "sorts by earliest release year and offers a way to clear an empty result" do
     get admin_games_path, params: { query: "example", sort: "year", direction: "desc" }, headers: headers
     expect(response.body.index(other.title)).to be < response.body.index(game.title)
