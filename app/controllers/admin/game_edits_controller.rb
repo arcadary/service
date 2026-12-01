@@ -1,7 +1,6 @@
 module Admin
   class GameEditsController < BaseController
     ADD_FILE = %i[sha1 status note size move_conflict].freeze
-    VERIFICATION = %i[status reason core_version tested_at played_sha1 first_hand].freeze
 
     rescue_from Game::NotFound, with: :show_not_found
     rescue_from GameEditorService::StaleDraft, with: :show_stale_draft
@@ -11,7 +10,6 @@ module Admin
     rescue_from Video::TargetMismatch, with: -> { show_error("This SHA-1 has a video on its current game and cannot move to another game or system.") }
     rescue_from Video::InvalidInput, with: -> { show_error("The video position must be within the list.") }
     rescue_from Video::InvalidChapters, with: -> { show_error("Chapters need increasing start times within the video and a title on each line.") }
-    rescue_from CatalogEditService::InvalidInput, with: -> { show_error("Check the verification file, core version and test time.") }
     rescue_from CatalogFile::InvalidSha1, with: -> { show_error("Enter a 40-digit hexadecimal SHA-1.") }
     rescue_from Release::NotFound, CatalogFile::NotFound, Picture::NotFound, Video::NotFound,
       with: -> { show_error("A selected release, SHA-1, picture or video could not be found.") }
@@ -42,13 +40,10 @@ module Admin
 
       def set_draft
         @draft = params.fetch(:draft, ActionController::Parameters.new).permit(
-          :public_id, :reviewer, :cover_picture_id,
+          :public_id, :cover_picture_id,
           facts: GameEditorService::FACTS,
           new_release: [ *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE } ],
-          releases: [ *GameEditorService::RELEASE_FIELDS, {
-            add_file: ADD_FILE, verification: Release::VERIFICATION_LAYERS.keys.index_with { VERIFICATION },
-            moves: [ :destination ]
-          } ],
+          releases: [ *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE, moves: [ :destination ] } ],
           pictures: [ :position, :remove ],
           videos: [ :title, :position, :chapters ]
         ).to_h.deep_symbolize_keys

@@ -31,19 +31,16 @@ RSpec.describe "Admin game publishing", type: :request do
     get admin_game_path(game.public_id), headers: headers
     expect(response).to have_http_status(:ok)
     expect(response.headers["Cache-Control"]).to eq("no-store")
-    expect(response.body).to include("Launcher preview", "Star Quest (USA)", "Reviewer name")
+    expect(response.body).to include("Launcher preview", "Star Quest (USA)")
 
     get admin_game_path("missing-game"), headers: headers
     expect(response).to have_http_status(:not_found)
     expect(response.body).to include("Game not found")
   end
 
-  it "reviews and publishes facts, release metadata and a test together in one purge batch" do
+  it "reviews and publishes facts and release metadata together in one purge batch" do
     allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
-    review(facts: { about: "Explore a new world." }, reviewer: "Named reviewer",
-      releases: { release.id.to_s => { region: "Europe", verification: {
-        steam_machine: { status: "works", core_version: "1.2", tested_at: "2026-11-29T20:30:00Z", played_sha1: file.sha1, first_hand: "1" }
-      } } })
+    review(facts: { about: "Explore a new world." }, releases: { release.id.to_s => { region: "Europe" } })
     expect(response).to have_http_status(:ok)
     expect(response.body).to include(game.about, "Explore a new world.", "/v1/files/#{file.sha1}.json")
     expect(release.reload.region).to eq("USA")
@@ -55,9 +52,50 @@ RSpec.describe "Admin game publishing", type: :request do
     }.to have_enqueued_job(CatalogPublishPurgeJob).once
     expect(response).to have_http_status(:see_other)
     expect(game.reload.about).to eq("Explore a new world.")
-    expect(release.reload).to have_attributes(region: "Europe", machine_status: "works", deck_status: "unknown")
+    expect(release.reload.region).to eq("Europe")
     follow_redirect!(headers: headers)
     expect(response.body).to include("Changes published")
+  end
+
+  it "autosaves one platform at a time and keeps the editor version current" do
+    other = create(:release, game: game, dat_name: "Star Quest (Europe)")
+    get admin_game_path(game.public_id, tab: "releases"), headers: headers
+    editor = Nokogiri::HTML(response.body)
+    rows = editor.css('table[aria-label="Release verification"] tbody tr')
+    expect(rows.map { |row| row.at_css('th[scope="row"]').text }).to eq([ release.dat_name, other.dat_name ])
+    expect(rows.first.css('td select:not([name])').size).to eq(3)
+    expect(rows.first.css('td input[hidden]:not([name])').size).to eq(3)
+
+    version = editor.at_css('input[name="version"]')["value"]
+    path = admin_release_verification_path(game.public_id, release.id)
+    patch path, params: { version: version, layer: "emulator", status: "works" }, headers: headers, as: :json
+    expect(response).to have_http_status(:ok)
+    expect(response.headers["Cache-Control"]).to eq("no-store")
+    expect(release.reload).to have_attributes(emulator_status: "works", emulator_tested_at: nil, deck_status: "unknown", machine_status: "unknown")
+    expect(other.reload.emulator_status).to eq("unknown")
+    current_version = response.parsed_body.fetch("version")
+    expect(current_version).not_to eq(version)
+
+    patch path, params: { version: current_version, layer: "steam_deck", status: "attention" }, headers: headers, as: :json
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(release.reload.deck_status).to eq("unknown")
+
+    patch path, params: { version: current_version, layer: "steam_deck", status: "attention", reason: "Requires a keyboard" }, headers: headers, as: :json
+    expect(response).to have_http_status(:ok)
+    current_version = response.parsed_body.fetch("version")
+    expect(release.reload).to have_attributes(deck_status: "attention", deck_reason: "Requires a keyboard", emulator_status: "works")
+
+    patch path, params: { version: version, layer: "steam_machine", status: "does_not_work" }, headers: headers, as: :json
+    expect(response).to have_http_status(:conflict)
+    expect(release.reload.machine_status).to eq("unknown")
+
+    patch path, params: { version: current_version, layer: "steam_deck", status: "does_not_work" }, headers: headers, as: :json
+    expect(response).to have_http_status(:ok)
+    expect(release.reload).to have_attributes(deck_status: "does_not_work", deck_reason: nil, emulator_status: "works")
+    current_version = response.parsed_body.fetch("version")
+
+    post admin_review_game_path(game.public_id), params: { version: current_version, draft: { facts: { title: "A new title" } } }, headers: headers
+    expect(response).to have_http_status(:ok)
   end
 
   it "leaves the catalog unchanged if a draft is invalid or changed since review" do

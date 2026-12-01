@@ -1,50 +1,36 @@
 <div>
   <h3>Verification</h3>
-  <%= render TableComponent.new(label: "Verification layers") do %>
+  <p class="mb-2 text-sm text-muted">Results save automatically. Set a result after testing a registered copy on that platform.</p>
+  <% layers = %i[emulator steam_deck steam_machine] %>
+  <%= render TableComponent.new(label: "Release verification") do %>
     <thead>
       <tr>
-        <th scope="col">Layer</th><th scope="col">Result</th><th scope="col">Public reason (for Needs attention)</th>
-        <th scope="col">Core version</th><th scope="col">Tested at</th><th scope="col">Exact file played</th>
+        <th scope="col">Release</th>
+        <% layers.each do |layer| %>
+          <th scope="col"><%= Release::LAYER_LABELS.fetch(Release::VERIFICATION_LAYERS.fetch(layer)) %></th>
+        <% end %>
       </tr>
     </thead>
     <tbody>
-      <% Release::VERIFICATION_LAYERS.each do |layer, prefix| %>
-        <% group = "#{key}[#{layer}]" %>
-        <% input = draft.fetch(layer, {}) %>
-        <% status = release.public_send("#{prefix}_status") %>
-        <% name = Release::LAYER_LABELS.fetch(prefix) %>
-        <tr class="align-top">
-          <th scope="row" class="space-y-1 font-medium">
-            <div><%= name %></div>
-            <%= render StatusBadgeComponent.new(status: status) %>
-          </th>
-          <td>
-            <%= select_tag "#{group}[status]", options_for_select(Release::STATUS_LABELS.invert, input.fetch(:status, status)),
-              class: "input", aria: { label: "#{name} result" } %>
-          </td>
-          <td>
-            <%= text_field_tag "#{group}[reason]", input.fetch(:reason, release.public_send("#{prefix}_reason")),
-              class: "input", aria: { label: "#{name} public reason" } %>
-          </td>
-          <td>
-            <%= text_field_tag "#{group}[core_version]", input.fetch(:core_version, release.public_send("#{prefix}_core_version")),
-              class: "input", aria: { label: "#{name} core version" } %>
-          </td>
-          <td>
-            <%= text_field_tag "#{group}[tested_at]", input.fetch(:tested_at, release.public_send("#{prefix}_tested_at")&.utc&.iso8601),
-              class: "input", placeholder: "2026-11-29T21:30:00+01:00", aria: { label: "#{name} tested at, with time zone" } %>
-          </td>
-          <td class="space-y-2">
-            <%= select_tag "#{group}[played_sha1]", options_for_select([ [ "Choose a SHA-1", "" ] ] + release.files.map { |file| [ file.sha1.first(12), file.sha1 ] }, input[:played_sha1]),
-              class: "input font-mono", aria: { label: "#{name} exact file played" } %>
-            <label class="flex items-start gap-2 text-xs">
-              <%= check_box_tag "#{group}[first_hand]", "1", input[:first_hand] == "1", class: "mt-0.5", aria: { label: "#{name}: I own this exact file and played it" } %>
-              I own this file and played it
-            </label>
-          </td>
+      <% releases.each do |release| %>
+        <tr data-verification-url="<%= admin_release_verification_path(@game.public_id, release.id) %>">
+          <th scope="row" class="align-top font-medium"><%= release.dat_name %></th>
+          <% layers.each do |layer| %>
+            <% prefix = Release::VERIFICATION_LAYERS.fetch(layer) %>
+            <% label = Release::LAYER_LABELS.fetch(prefix) %>
+            <% status = release.public_send("#{prefix}_status") %>
+            <% reason = status == "attention" ? release.public_send("#{prefix}_reason") : nil %>
+            <td class="min-w-36 space-y-1 align-top!" data-verification-layer="<%= layer %>" data-saved-status="<%= status %>" data-saved-reason="<%= reason %>">
+              <%= tag.select options_for_select(Release::STATUS_LABELS.invert, status), class: "input",
+                aria: { label: "#{label} result for #{release.dat_name}" }, data: { action: "change->release-verification#selectStatus" } %>
+              <%= tag.input type: "text", value: reason, class: "input", hidden: status != "attention", placeholder: "Public reason",
+                aria: { label: "#{label} public reason for #{release.dat_name}" },
+                data: { action: "change->release-verification#saveReason keydown.enter->release-verification#saveReason:prevent" } %>
+              <div role="status" class="text-xs text-muted"></div>
+            </td>
+          <% end %>
         </tr>
       <% end %>
     </tbody>
   <% end %>
-  <p class="mt-1 text-xs text-muted">A played result needs the core version, the test time with its time zone, the exact file and the reviewer name.</p>
 </div>

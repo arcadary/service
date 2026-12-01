@@ -15,6 +15,29 @@ class GameEditorService
     game.persisted? ? game.updated_at.utc.iso8601(6) : "new"
   end
 
+  def self.update_verification(game_id:, release_id:, version:, layer:, status:, reason:)
+    prefix = Release::VERIFICATION_LAYERS.fetch(layer.to_sym) { raise InvalidDraft, "Choose a verification layer." }
+    raise InvalidDraft, "Choose a verification result." unless Release::VERIFICATION_STATUSES.include?(status)
+
+    reason = status == "attention" ? reason.strip.presence : nil
+    raise InvalidDraft, "Enter a public reason for Needs attention." if status == "attention" && reason.nil?
+
+    game = Game.find_by(public_id: game_id) || raise(Release::NotFound)
+    game.with_lock do
+      raise StaleDraft unless self.version(game: game) == version
+
+      release = game.releases.find_by(id: release_id) || raise(Release::NotFound)
+      raise InvalidDraft, "Register a SHA-1 before recording a play test." if status != "unknown" && !release.files.exists?
+
+      attributes = { "#{prefix}_status" => status, "#{prefix}_reason" => reason }
+      if release.public_send("#{prefix}_status") != status
+        attributes.merge!("#{prefix}_core_version" => nil, "#{prefix}_tested_at" => nil)
+      end
+      release.update!(attributes)
+      self.version(game: release.game)
+    end
+  end
+
   def self.review(game:, draft:, version:, actor:)
     editor = new(game: game, draft: draft, version: version)
     Game.transaction(requires_new: true) do
@@ -145,7 +168,6 @@ class GameEditorService
       end
 
       add_file(release: release, input: input[:add_file]) if input.dig(:add_file, :sha1).present?
-      input.fetch(:verification, {}).each { |layer, values| verify(release: release, layer: layer, values: values) }
       input.fetch(:moves, {}).each do |id, move|
         next if move[:destination].blank?
 
@@ -185,28 +207,6 @@ class GameEditorService
       @checksums << file.sha1
       @changes << Change.new(label: "Move #{file.sha1}", before: "#{source.game.title} · #{source.dat_name}",
         after: "#{target.game.title} · #{target.dat_name}")
-    end
-
-    def verify(release:, layer:, values:)
-      prefix = Release::VERIFICATION_LAYERS.fetch(layer) { raise InvalidDraft, "Choose a verification layer." }
-      current = %i[status reason core_version tested_at].to_h do |field|
-        [ field, release.public_send("#{prefix}_#{field}") ]
-      end
-      current[:tested_at] = current[:tested_at]&.utc&.iso8601(6)
-      attributes = values.slice(:status, :reason, :core_version, :tested_at).transform_values { |value| value.strip.presence }
-      raise InvalidDraft, "Choose a valid verification result." unless Release::VERIFICATION_STATUSES.include?(attributes[:status])
-
-      attributes[:tested_at] = timestamp(value: attributes[:tested_at])
-      return if attributes.all? { |field, value| current[field] == value }
-      return if attributes[:status] == "unknown" && current.fetch(:status) == "unknown"
-
-      if attributes[:status] != "unknown" && (@draft[:reviewer].blank? || values[:played_sha1].blank? || values[:first_hand] != "1")
-        raise InvalidDraft, "Name the reviewer and confirm first-hand play of the exact SHA-1 for #{release.dat_name}."
-      end
-
-      changed = CatalogEditService.verify(release_id: release.id, layer: layer, sha1: values[:played_sha1].presence, **attributes)
-      fields = %w[status reason core_version tested_at].map { |field| "#{prefix}_#{field}" }
-      record_changes(before: release, after: changed, fields: fields, label: release.dat_name)
     end
 
     def edit_pictures
@@ -286,16 +286,6 @@ class GameEditorService
       Integer(value.to_s, 10)
     rescue ArgumentError
       raise InvalidDraft, "#{label} must be a whole number."
-    end
-
-    def timestamp(value:)
-      return if value.blank?
-
-      raise ArgumentError unless /(?:Z|[+-][0-9]{2}:[0-9]{2})\z/.match?(value)
-
-      Time.iso8601(value).utc.iso8601(6)
-    rescue ArgumentError
-      raise InvalidDraft, "Test time must include the date, time and time zone."
     end
 
     def record_changes(before:, after:, fields:, label: nil)
