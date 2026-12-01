@@ -43,6 +43,7 @@ export default class extends Controller {
     })
     this.panelTargets.forEach((panel) => {
       panel.hidden = panel.id !== tab.getAttribute("aria-controls")
+      if (panel.hidden) panel.querySelectorAll("video").forEach((player) => player.pause())
     })
   }
 

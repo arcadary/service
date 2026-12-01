@@ -150,6 +150,23 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(StorageConfigurationService.media_service.exist?(title.storage_key)).to be(false)
   end
 
+  it "offers native previews of the published chapters without loading media on entry" do
+    upload = confirmed_upload(kind: "video", files: video_package_files)
+    video = VideoService.create(upload_id: upload.public_id, sha1: file.sha1, kind: "playthrough", uploader: upload.uploader, title: "Run")
+
+    get admin_game_path(game.public_id, tab: "videos"), headers: headers
+
+    expect(response).to have_http_status(:ok)
+    panel = Nokogiri::HTML(response.body).at_css("#panel-videos:not([hidden])")
+    player = panel.at_css("video[controls][preload=none]:not([src]):not([autoplay])")
+    expect(player["aria-label"]).to eq(video.title)
+    expect(player.css("source")).to be_empty
+    expect(panel.css("select[data-video-preview-target=chapter]:not([name]) option").map { |option| [ option.text, option["value"] ] }).to eq([
+      [ "1. First chapter", "https://media.example/videos/#{upload.public_id}/chapter-001.webm" ],
+      [ "2. Second chapter", "https://media.example/videos/#{upload.public_id}/chapter-002.webm" ]
+    ])
+  end
+
   it "publishes chapter title edits while keeping the cuts aligned with their playback files" do
     files = video_package_files
     upload = confirmed_upload(kind: "video", files: files)
