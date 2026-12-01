@@ -4,6 +4,8 @@
     <p class="text-muted">The game's year is the earliest release year. Register file SHA-1s without the 16-byte iNES header.</p>
   </div>
 
+  <%= render "verification", releases: @game.releases if @game.releases.any? %>
+
   <datalist id="game-release-ids">
     <% @game.releases.each do |release| %><option value="<%= release.id %>"><%= release.dat_name %></option><% end %>
   </datalist>
@@ -45,7 +47,6 @@
           <% end %>
         </div>
         <%= render "add_file", key: "#{key}[add_file]", draft: draft.fetch(:add_file, {}) %>
-        <%= render "verification", key: "#{key}[verification]", release: release, draft: draft.fetch(:verification, {}) %>
       </div>
     <% end %>
   <% end %>
@@ -57,8 +58,4 @@
       <%= render "add_file", key: "draft[new_release][add_file]", draft: @draft.dig(:new_release, :add_file) || {} %>
     </div>
   </details>
-  <% if @game.releases.any? %>
-    <%= render "editor_field", key: "draft", name: :reviewer, label: "Reviewer name", value: @draft[:reviewer],
-      hint: "Required when recording a new play test. The reviewer name stays private." %>
-  <% end %>
 </div>

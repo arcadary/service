@@ -6,6 +6,7 @@ Rails.application.routes.draw do
     post "new-game/review", to: "game_edits#review", as: :review_new_game
     post "new-game/publish", to: "game_edits#publish", as: :publish_new_game
     get "games/:game_id", to: "game_edits#show", as: :game
+    patch "games/:game_id/releases/:release_id/verification", to: "release_verifications#update", as: :release_verification
     post "games/:game_id/review", to: "game_edits#review", as: :review_game
     post "games/:game_id/publish", to: "game_edits#publish", as: :publish_game
     get "games/:game_id/purge/:receipt", to: "game_purges#show", as: :game_purge

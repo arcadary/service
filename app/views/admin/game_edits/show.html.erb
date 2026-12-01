@@ -18,9 +18,10 @@
 <% if @error %><div class="alert" role="alert"><%= @error %></div><% end %>
 
 <%= form_with url: @game.persisted? ? admin_review_game_path(@game.public_id) : admin_review_new_game_path,
-              class: "flex flex-col gap-4", data: { turbo: false, controller: "game-editor", action: "input->game-editor#refresh change->game-editor#refresh" },
+              class: "flex flex-col gap-4", data: { turbo: false, controller: "game-editor release-verification",
+                action: "input->game-editor#refresh change->game-editor#refresh submit->release-verification#preventReviewWhileSaving" },
               html: { novalidate: true } do %>
-  <%= hidden_field_tag :version, GameEditorService.version(game: @game), id: nil %>
+  <%= hidden_field_tag :version, GameEditorService.version(game: @game), id: nil, data: { release_verification_target: "version" } %>
   <%= hidden_field_tag :tab, @active_tab, id: nil, data: { game_editor_target: "activeTab" } %>
   <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-panel px-4 py-3">
     <p class="text-sm text-muted">
@@ -30,7 +31,7 @@
         Choose a permanent game ID. Add releases here or later.
       <% end %>
     </p>
-    <%= render ButtonComponent.new(type: "submit") do %>Review changes<% end %>
+    <%= render ButtonComponent.new(type: "submit", data: { release_verification_target: "review" }) do %>Review changes<% end %>
   </div>
 
   <div>

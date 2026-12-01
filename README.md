@@ -23,8 +23,12 @@ Open `/admin` and enter the shared Basic credentials set by
 `VALIDATION_REVIEWER_USERNAME` and `VALIDATION_REVIEWER_PASSWORD`. For local
 development, set each to a disposable value before starting the server. The
 same Basic login authenticates catalog edits in the admin UI and MCP. Review
-and publish an admin edit under the same login. The admin game editor asks
-for the individual reviewer's name when recording a first-hand play test.
+and publish a draft under the same login.
+
+In the game editor’s Releases tab, verification saves as you choose a result
+for each platform. Needs attention saves when you enter a short public reason
+and leave the field or press Enter. Setting a played result records your
+first-hand test of a registered copy on that platform.
 
 Create a game with a permanent slug and title. Add its NES release with a distinct
 catalog entry name. Register an equivalent file by the SHA-1 of the ROM without
