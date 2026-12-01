@@ -16,6 +16,21 @@
     <% input = @draft.dig(:videos, video.id.to_s.to_sym) || {} %>
     <%= render CardComponent.new(title: video.title, description: "#{video.system.upcase} · #{distance_of_time_in_words(video.duration)} · #{pluralize(video.chapters.size, 'chapter')}") do %>
       <div class="space-y-3">
+        <details name="video-previews" data-controller="video-preview" data-action="toggle->video-preview#toggle">
+          <summary class="cursor-pointer text-sm font-medium">Preview video</summary>
+          <div class="mt-2 max-w-lg space-y-2">
+            <label class="block space-y-1">
+              <span class="text-sm font-medium">Chapter</span>
+              <select class="input w-full" data-video-preview-target="chapter" data-action="change->video-preview#selectChapter">
+                <% VideoDecorator.chapters(video).each_with_index do |chapter, index| %>
+                  <%= tag.option("#{index + 1}. #{chapter.fetch("title")}", value: chapter.fetch("url")) %>
+                <% end %>
+              </select>
+            </label>
+            <%= tag.video controls: true, playsinline: true, preload: "none", class: "aspect-video w-full rounded-md bg-black",
+              aria: { label: video.title }, data: { video_preview_target: "player" } %>
+          </div>
+        </details>
         <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
           <%= render "editor_field", key: key, name: :title, label: "Title", value: input.fetch(:title, video.title) %>
           <%= render "editor_field", key: key, name: :position, label: "Position", value: input.fetch(:position, video.position), type: :number, options: { min: 0 } %>

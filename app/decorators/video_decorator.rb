@@ -1,11 +1,14 @@
 class VideoDecorator
   def self.decorate(video)
+    video.slice(:system, :kind, :title, :position, :duration).merge("id" => video.public_id, "chapters" => chapters(video))
+  end
+
+  def self.chapters(video)
     directory = File.dirname(video.storage_key)
-    chapters = video.chapters.map.with_index(1) do |chapter, number|
+    video.chapters.map.with_index(1) do |chapter, number|
       key = "#{directory}/#{VideoChaptersService.filename(number: number)}"
       chapter.slice("start", "title").merge("url" => StorageConfigurationService.media_url(key: key))
     end
-    video.slice(:system, :kind, :title, :position, :duration).merge("id" => video.public_id, "chapters" => chapters)
   end
 
   def self.admin(video)
