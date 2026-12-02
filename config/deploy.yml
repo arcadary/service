@@ -14,7 +14,7 @@ servers:
   #   cmd: bin/jobs
 
 # Cloudflare validates the Origin CA certificate on port 443. Publish only HTTPS.
-# Internal HTTP remains available to the tunnel during cutover and rollback.
+# Kamal keeps internal HTTP available on its Docker network for rollback.
 proxy:
   ssl:
     certificate_pem: SERVICE_ORIGIN_CERTIFICATE_PEM

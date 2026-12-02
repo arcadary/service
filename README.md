@@ -127,7 +127,7 @@ re-upload the media for the catalog you build. No data migration is needed.
 For the direct HTTPS origin, Kamal uses `SERVICE_ORIGIN_CERTIFICATE_PEM` and
 `SERVICE_ORIGIN_PRIVATE_KEY_PEM` from fnox. Apply the Cloudflare-only firewall
 rule before publishing port 443. A Kamal proxy reboot applies the port binding.
-Internal HTTP stays available to the tunnel during cutover.
+Kamal keeps internal HTTP available on its Docker network for rollback.
 
 Production uses a persistent database volume and a separate staging volume
 for uploads. R2 holds public media. The CDN purge token is used to invalidate
