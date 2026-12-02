@@ -13,18 +13,20 @@ servers:
   #     - 192.168.0.1
   #   cmd: bin/jobs
 
-# Cloudflare terminates TLS and reaches kamal-proxy only through the cloudflared tunnel below, in plain HTTP on
-# Docker's kamal network. The host's firewall has no web ports open, and the origin holds no certificate.
-# kamal-proxy runs without a log: its request log records X-Forwarded-For, which Cloudflare always fills with the
-# visitor's IP, next to each path and so each checksum. forward_headers is off because the app has no use for them.
+# Cloudflare validates the Origin CA certificate on port 443. Publish only HTTPS.
+# Kamal keeps internal HTTP available on its Docker network for rollback.
 proxy:
-  ssl: false
+  ssl:
+    certificate_pem: SERVICE_ORIGIN_CERTIFICATE_PEM
+    private_key_pem: SERVICE_ORIGIN_PRIVATE_KEY_PEM
+  ssl_redirect: false
   forward_headers: false
   host: api.arcadary.org
   run:
     publish: false
     log_max_size: ""
     options:
+      publish: "443:443"
       log-driver: none
 
 # Where you keep your container images.
@@ -103,15 +105,3 @@ builder:
 # Use a different ssh user than root
 # ssh:
 #   user: app
-
-# The Cloudflare Tunnel the infrastructure repository creates: cloudflared dials out to Cloudflare and hands each
-# request to kamal-proxy. Its ingress rules live in Cloudflare; the token comes from fnox.
-accessories:
-  cloudflared:
-    image: cloudflare/cloudflared:2026.11.2
-    roles:
-      - web
-    cmd: tunnel run
-    env:
-      secret:
-        - TUNNEL_TOKEN

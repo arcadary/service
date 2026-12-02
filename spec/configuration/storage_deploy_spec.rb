@@ -3,7 +3,7 @@ require "kamal"
 
 RSpec.describe "Storage container configuration" do
   let(:fake_environment) do
-    { "DEPLOY_HOST" => "192.0.2.1", "SECRET_KEY_BASE" => "test-rails-key", "TUNNEL_TOKEN" => "test-tunnel-token" }
+    { "DEPLOY_HOST" => "192.0.2.1", "SECRET_KEY_BASE" => "test-rails-key" }
   end
 
   before { stub_const("ENV", fake_environment) }
