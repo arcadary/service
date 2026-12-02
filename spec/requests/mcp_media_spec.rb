@@ -4,6 +4,7 @@ require_relative "../support/screenshot_helpers"
 require_relative "../support/video_package_helpers"
 
 RSpec.describe "Catalog media over MCP", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
   include ActiveJob::TestHelper
   include ScreenshotHelpers
   include VideoPackageHelpers
@@ -92,15 +93,7 @@ RSpec.describe "Catalog media over MCP", type: :request do
 
     file = create(:catalog_file)
     package = video_package_files
-    upload_id = mcp_tool(name: "request_upload", type: "video").fetch("upload_id")
-    package.each do |name, (bytes, content_type)|
-      put_upload_file("/v1/uploads/#{upload_id}/files/#{name}", bytes: bytes, content_type: content_type)
-      expect(response).to have_http_status(:ok)
-    end
-
-    expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "checking")
-    perform_enqueued_jobs(only: UploadCheckJob)
-    expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "confirmed")
+    upload_id = upload_video_package(package)
 
     prefix = "videos/#{upload_id}/"
     writes = s3.api_requests.map { |request| [ request.fetch(:operation_name), *request.fetch(:params).values_at(:bucket, :key, :content_type) ] }
@@ -146,6 +139,57 @@ RSpec.describe "Catalog media over MCP", type: :request do
     expect_video_package_purged(second)
   end
 
+  it "refreshes a cached game document on each replacement, including a return to the original cut" do
+    allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
+    file = create(:catalog_file)
+    game_id = file.release.game.public_id
+    route = "/v1/games/#{game_id}.json"
+    original = video_package_files
+    merged = {
+      "chapters.vtt" => [ "WEBVTT\n\n00:00:00.000 --> 00:00:02.500\nMerged\n", "text/vtt" ],
+      "chapter-001.webm" => original.fetch("chapter-001.webm")
+    }
+    video_id = nil
+    previous = nil
+
+    second = Time.current.change(usec: 0) + 1.second
+    [ original, merged, original ].each_with_index do |package, index|
+      travel_to(second.change(usec: index), with_usec: true)
+      get route
+      etag = response.headers.fetch("ETag")
+      upload_id = upload_video_package(package)
+      generation = GameCachePurge.find_by(game_id: game_id)&.generation
+
+      target = video_id ? { video_id: video_id } : { title: "Complete playthrough" }
+      expect {
+        video = mcp_tool(name: "upload_video", upload_id: upload_id, sha1: file.sha1, kind: "playthrough", **target)
+        video_id ||= video.fetch("id")
+      }.to have_enqueued_job(CdnPurgeJob).with(files: [ CatalogService.game_url(public_id: game_id) ], prefixes: [])
+      expect(GameCachePurge.find_by!(game_id: game_id).generation).not_to eq(generation)
+
+      get route, headers: { "If-None-Match" => etag }
+      expect(response).to have_http_status(:ok)
+      expect(response.headers.fetch("ETag")).not_to eq(etag)
+      published = response.parsed_body.fetch("videos").sole
+      expect(published.fetch("id")).to eq(video_id)
+      chapters = published.fetch("chapters")
+      expect(chapters.pluck("title")).to eq(package == merged ? [ "Merged" ] : [ "First chapter", "Second chapter" ])
+      keys = package.keys.map { |name| "videos/#{upload_id}/#{name}" }
+      expect(chapters.pluck("url")).to eq(keys.drop(1).map { |key| StorageConfigurationService.media_url(key: key) })
+      get route
+      expect(response.parsed_body.fetch("videos")).to eq([ published ])
+
+      get route, headers: { "If-None-Match" => response.headers.fetch("ETag") }
+      expect(response).to have_http_status(:not_modified)
+
+      perform_enqueued_jobs(only: VideoFileCleanupJob)
+      storage = StorageConfigurationService.media_service
+      expect(keys.all? { |key| storage.exist?(key) }).to be(true)
+      expect(previous.none? { |key| storage.exist?(key) }).to be(true) if previous
+      previous = keys
+    end
+  end
+
   it "refuses to confirm or attach an upload owned by a different login" do
     release = create(:release)
     upload = confirmed_screenshot(uploader: "other-admin")
@@ -189,6 +233,20 @@ RSpec.describe "Catalog media over MCP", type: :request do
     expect(mcp_tool(name: "confirm_upload", upload_id: upload.public_id)).to include("state" => "checking")
     UploadCheckJob.perform_now(upload.id)
     expect(upload.reload).to have_attributes(state: "rejected", rejection_reason: "invalid_chapter_files")
+  end
+
+  def upload_video_package(package)
+    upload_id = mcp_tool(name: "request_upload", type: "video").fetch("upload_id")
+    package.each do |name, (bytes, content_type)|
+      put_upload_file("/v1/uploads/#{upload_id}/files/#{name}", bytes: bytes, content_type: content_type)
+      expect(response).to have_http_status(:ok)
+    end
+
+    expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "checking")
+    perform_enqueued_jobs(only: UploadCheckJob)
+    expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "confirmed")
+
+    upload_id
   end
 
   def expect_video_package_purged(upload)
