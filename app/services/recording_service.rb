@@ -1,7 +1,6 @@
 class RecordingService
   FILE = "recording.json"
   CONTENT_TYPE = "application/json"
-  SYSTEM = "nes"
   MAX_CHAPTERS = 1024
   MAX_BUTTONS = 65_535
 
@@ -19,10 +18,12 @@ class RecordingService
     release = file.release
     video = Video.find_by(public_id: video_id)
     raise Video::NotFound unless video
-    raise Video::TargetMismatch unless release.game_id == video.game_id && release.system == SYSTEM && video.system == SYSTEM
+    unless release.game_id == video.game_id && release.system == video.system && Recording::CORES_BY_SYSTEM.key?(release.system)
+      raise Video::TargetMismatch
+    end
 
     UploadService.use(upload_id: upload_id, kind: "recording", uploader: uploader) do |upload|
-      attributes = parse(bytes: staged(upload: upload))
+      attributes = parse(bytes: staged(upload: upload), target_system: release.system)
       Recording.transaction do
         Recording.where(video: video, release: release).destroy_all
         Recording.create!(video: video, release: release, file: file, uploader: upload.uploader, **attributes)
@@ -46,10 +47,13 @@ class RecordingService
 
   def self.expire(upload:); end
 
-  def self.parse(bytes:)
+  def self.parse(bytes:, target_system: nil)
     source = decode(bytes: bytes)
-    reject!("unsupported_system") unless source["system"] == SYSTEM
-    reject!("unsupported_core") unless Recording::CORE_NAMES.include?(source["coreName"]) && core_version?(source["coreVersion"])
+    system, core_name, core_version = source.values_at("system", "coreName", "coreVersion")
+    expected_core = Recording::CORES_BY_SYSTEM[system]
+    reject!("unsupported_system") unless expected_core
+    raise Video::TargetMismatch if target_system && system != target_system
+    reject!("unsupported_core") unless core_name == expected_core && core_version?(core_version)
     reject!("unsupported_options") unless [ nil, {} ].include?(source["options"])
 
     chapters = valid_chapters(source: source)
@@ -58,7 +62,7 @@ class RecordingService
     chapter_starts = [ 0, *checkpoints.map { |checkpoint| checkpoint.fetch("frame") } ][0...-1]
     reject!("invalid_video_start") unless video_start.is_a?(Integer) && chapter_starts.include?(video_start)
 
-    { core_name: source["coreName"], core_version: source["coreVersion"], video_start: video_start,
+    { core_name: core_name, core_version: core_version, video_start: video_start,
       frames: checkpoints.last.fetch("frame"), inputs: merged_inputs(chapters: chapters), checkpoints: checkpoints }
   end
 

@@ -7,12 +7,16 @@ RSpec.describe Recording, type: :model do
   it { is_expected.to belong_to(:video) }
   it { is_expected.to belong_to(:release).touch(true) }
   it { is_expected.to belong_to(:file).class_name("CatalogFile") }
-  it { is_expected.to validate_inclusion_of(:core_name).in_array(%w[Mesen]) }
 
-  it "belongs to a release of the video's game and system and to a file of that release" do
+  it "binds the emulator core, video and file to the recording's release" do
     file = create(:catalog_file)
     recording = published_recording(file: file)
     expect(recording).to be_valid
+
+    recording.core_name = "tia"
+    expect(recording).not_to be_valid
+    expect(recording.errors.of_kind?(:core_name, :inclusion)).to be(true)
+    recording.core_name = "Mesen"
 
     recording.file = create(:catalog_file)
     expect(recording).not_to be_valid

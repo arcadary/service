@@ -18,6 +18,7 @@ RSpec.describe RecordingService do
     {
       { "system" => "snes" } => "unsupported_system",
       { "coreName" => "FCEUmm" } => "unsupported_core",
+      { "system" => "atari2600" } => "unsupported_core",
       { "coreVersion" => " " } => "unsupported_core",
       { "options" => { "mesen_overclock" => "enabled" } } => "unsupported_options",
       { "chapters" => [] } => "invalid_recording_chapters",
