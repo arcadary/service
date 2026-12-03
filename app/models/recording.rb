@@ -1,0 +1,29 @@
+class Recording < ApplicationRecord
+  class NotFound < StandardError; end
+
+  PUBLIC_ID = /\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/
+  CORE_NAMES = %w[Mesen].freeze
+  CORE_VERSION = /\A[0-9A-Za-z][0-9A-Za-z.+-]{0,31}\z/
+  FILE_BYTES = 4.megabytes
+  MAX_FRAMES = 8_000_000
+
+  belongs_to :video, inverse_of: :recordings
+  belongs_to :release, touch: true, inverse_of: :recordings
+  belongs_to :file, class_name: "CatalogFile", inverse_of: :recordings
+
+  attribute :public_id, :string, default: -> { SecureRandom.uuid }
+  attr_readonly :public_id
+
+  validates :core_name, inclusion: { in: CORE_NAMES }
+  validates :core_version, format: { with: CORE_VERSION }
+  validates :frames, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: MAX_FRAMES }
+  validates :video_start, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :inputs, :checkpoints, :uploader, presence: true
+  validate :source_matches_video
+
+  private
+    def source_matches_video
+      errors.add(:file, :invalid) unless file && file.release_id == release_id
+      errors.add(:release, :invalid) unless release && video && release.game_id == video.game_id && release.system == video.system
+    end
+end

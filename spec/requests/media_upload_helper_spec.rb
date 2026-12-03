@@ -1,13 +1,13 @@
 require "rails_helper"
+require_relative "../support/recording_helpers"
 require_relative "../support/screenshot_helpers"
-require_relative "../support/video_package_helpers"
 
 load Rails.root.join("bin/media-upload")
 
 RSpec.describe "Local media upload helper", type: :request do
   include ActiveJob::TestHelper
+  include RecordingHelpers
   include ScreenshotHelpers
-  include VideoPackageHelpers
 
   before do
     host! "localhost"
@@ -80,6 +80,20 @@ RSpec.describe "Local media upload helper", type: :request do
       expect(state).to eq("confirmed")
       upload = Upload.find_by!(public_id: id)
       expect(UploadStorageService.read(upload: upload, name: "screenshot.png")).to eq(bytes)
+    end
+  end
+
+  it "stages a recording.json unchanged through confirmation" do
+    bytes = JSON.generate(recording_source)
+    fake_http { |request| dispatch(request) }
+
+    Dir.mktmpdir do |folder|
+      path = File.join(folder, "run.json")
+      File.write(path, bytes)
+      id, state = MediaUpload.run([ "recording", path ])
+
+      expect(state).to eq("confirmed")
+      expect(Upload.find_by!(public_id: id)).to have_attributes(kind: "recording", uploader: admin_username)
     end
   end
 

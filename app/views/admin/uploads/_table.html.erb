@@ -14,7 +14,7 @@
   </thead>
   <tbody>
     <% @listing.page.records.each do |upload| %>
-      <% attachable = upload.state == "confirmed" && !upload.expired? %>
+      <% attachable = upload.state == "confirmed" && !upload.expired? && Upload::MEDIA_KINDS.include?(upload.kind) %>
       <tr>
         <td>
           <% if attachable && upload.kind == "screenshot" %>

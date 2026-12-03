@@ -29,6 +29,7 @@ Rails.application.routes.draw do
     get "files/:sha1.json", to: "files#show", constraints: { sha1: %r{[^/]+} }
     get "video-uploads/:upload_id.json", to: "video_uploads#show"
     get "games/:public_id.json", to: "games#show", constraints: { public_id: %r{[^/]+} }
+    get "recordings/:public_id.json", to: "recordings#show", constraints: { public_id: %r{[^/]+} }
   end
 
   mount Rswag::Ui::Engine => "/api-docs"

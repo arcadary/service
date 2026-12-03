@@ -30,7 +30,7 @@ module ArcadaryService
       paths: -> { Rails.application.config.x.private_service_paths }
 
     config.middleware.insert_before Rails::Rack::Logger, Rails::Rack::SilenceRequest,
-      path: %r{\A(?:/+v1/+(?:files|games)/+|/+\z)}
+      path: %r{\A(?:/+v1/+(?:files|games|recordings)/+|/+\z)}
 
     config.x.uploads_root = Rails.root.join("uploads")
     config.x.cdn_purge = false

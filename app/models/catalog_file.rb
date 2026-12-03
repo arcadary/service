@@ -4,6 +4,7 @@ class CatalogFile < ApplicationRecord
   class NotFound < StandardError; end
   class InvalidSha1 < StandardError; end
   class HasVideos < StandardError; end
+  class HasRecordings < StandardError; end
   class LastFile < StandardError; end
 
   SHA1 = /\A[0-9a-f]{40}\z/
@@ -12,6 +13,7 @@ class CatalogFile < ApplicationRecord
 
   belongs_to :release, touch: true
   has_many :videos, foreign_key: :file_id, inverse_of: :file
+  has_many :recordings, foreign_key: :file_id, inverse_of: :file
 
   validates :sha1, format: { with: SHA1 }, uniqueness: true
   validates :status, inclusion: { in: STATUSES }

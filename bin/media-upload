@@ -54,8 +54,12 @@ class MediaUpload
       Dir.mktmpdir("arcadary-media-") do |folder|
         client.upload(type: "video", files: package(path: path, chapters: chapters, folder: folder))
       end
+    in [ "recording", path ]
+      raise Error, "Choose a local recording.json file." unless File.file?(path)
+
+      new.upload(type: "recording", files: [ PackageFile.new(path: path, name: "recording.json", type: "application/json") ])
     else
-      raise Error, "Usage: bin/media-upload screenshot <png> | video <recording> --chapters <file>"
+      raise Error, "Usage: bin/media-upload screenshot <png> | video <recording> --chapters <file> | recording <recording.json>"
     end
   end
 

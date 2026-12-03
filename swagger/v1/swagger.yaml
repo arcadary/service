@@ -209,6 +209,7 @@ paths:
                       - publisher
                       - files
                       - verification
+                      - recordings
                       properties:
                         system:
                           type: string
@@ -330,6 +331,19 @@ paths:
                                   type: string
                                   format: date-time
                                   nullable: true
+                        recordings:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required:
+                            - id
+                            - video_id
+                            properties:
+                              id:
+                                type: string
+                              video_id:
+                                type: string
                   pictures:
                     type: array
                     items:
@@ -443,6 +457,117 @@ paths:
                 type: string
         '404':
           description: unknown game
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - error
+                properties:
+                  error:
+                    type: string
+                    enum:
+                    - not_found
+  "/v1/recordings/{public_id}.json":
+    get:
+      summary: Read the inputs and picture checkpoints recorded for a video on one
+        release
+      parameters:
+      - name: public_id
+        in: path
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: If-None-Match
+        in: header
+        schema:
+          type: string
+        required: false
+      responses:
+        '200':
+          description: recording
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - public, max-age=0, s-maxage=86400
+            ETag:
+              schema:
+                type: string
+            Last-Modified:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - id
+                - video_id
+                - core
+                - video_start
+                - frames
+                - inputs
+                - checkpoints
+                properties:
+                  id:
+                    type: string
+                  video_id:
+                    type: string
+                  core:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - name
+                    - version
+                    properties:
+                      name:
+                        type: string
+                      version:
+                        type: string
+                  video_start:
+                    type: integer
+                  frames:
+                    type: integer
+                  inputs:
+                    type: array
+                    items:
+                      type: array
+                      items:
+                        type: integer
+                      minItems: 2
+                      maxItems: 2
+                  checkpoints:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - frame
+                      - picture_sha1
+                      properties:
+                        frame:
+                          type: integer
+                        picture_sha1:
+                          type: string
+                          pattern: "^[0-9a-f]{40}$"
+        '304':
+          description: conditional request matched
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - public, max-age=0, s-maxage=86400
+            ETag:
+              schema:
+                type: string
+        '404':
+          description: unknown recording
           content:
             application/json:
               schema:
@@ -889,6 +1014,10 @@ paths:
             schema:
               type: string
               format: binary
+          application/json:
+            schema:
+              type: string
+              format: binary
         required: true
   "/v1/uploads/{upload_id}.json":
     get:
@@ -997,6 +1126,7 @@ components:
           enum:
           - screenshot
           - video
+          - recording
         state:
           type: string
           enum:

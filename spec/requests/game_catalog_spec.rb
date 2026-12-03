@@ -1,12 +1,10 @@
 require "swagger_helper"
 require_relative "../support/log_helpers"
-require_relative "../support/upload_helpers"
-require_relative "../support/video_package_helpers"
+require_relative "../support/recording_helpers"
 
 RSpec.describe "Public game catalog", type: :request do
   include LogHelpers
-  include UploadHelpers
-  include VideoPackageHelpers
+  include RecordingHelpers
   include ActiveSupport::Testing::TimeHelpers
 
   let(:file) { create(:catalog_file) }
@@ -78,8 +76,7 @@ RSpec.describe "Public game catalog", type: :request do
         before do
           file.release.update!(year: 1990)
           create(:release, game: game, year: 1988, machine_status: "works")
-          upload = confirmed_upload(kind: "video", files: video_package_files)
-          VideoService.create(upload_id: upload.public_id, sha1: file.sha1, kind: "playthrough", uploader: upload.uploader, title: "Full run")
+          published_recording(file: file)
         end
         schema openapi(CatalogDocumentSchema::GAME)
         header "Cache-Control", schema: cache.call(86400)
@@ -89,6 +86,8 @@ RSpec.describe "Public game catalog", type: :request do
           expect(response.parsed_body).to include("year" => 1988, "cover_picture" => nil, "controls" => [])
           expect(response.parsed_body.dig("releases", 1, "verification", "steam_machine", "status")).to eq("works")
           expect(response.parsed_body.fetch("videos").sole).to include("title" => "Full run", "duration" => 3)
+          expect(response.parsed_body.fetch("releases").pluck("recordings")).to eq(
+            [ [ { "id" => Recording.sole.public_id, "video_id" => Video.sole.public_id } ], [] ])
           expect(response.headers["ETag"]).to match(/\A"[^"]+"\z/)
           expect(response.headers["Last-Modified"]).to eq(game.reload.updated_at.httpdate)
           expect(response.headers["Cache-Control"].split(", ").sort).to eq(%w[max-age=0 public s-maxage=86400])
@@ -118,6 +117,48 @@ RSpec.describe "Public game catalog", type: :request do
     end
   end
 
+  path "/v1/recordings/{public_id}.json" do
+    get "Read the inputs and picture checkpoints recorded for a video on one release" do
+      produces "application/json"
+      parameter name: :public_id, in: :path, schema: { type: :string, format: :uuid }, required: true
+      parameter name: :"If-None-Match", in: :header, schema: { type: :string }, required: false
+      let(:recording) { published_recording(file: file) }
+      let(:public_id) { recording.public_id }
+
+      response "200", "recording" do
+        schema openapi(CatalogDocumentSchema::RECORDING)
+        header "Cache-Control", schema: cache.call(86400)
+        header "ETag", schema: { type: :string }
+        header "Last-Modified", schema: { type: :string }
+        run_test! do
+          expect(response.parsed_body).to eq(recording_document.merge("id" => public_id, "video_id" => recording.video.public_id))
+          expect(response.body).not_to include("Synthetic Game", admin_username)
+          expect(response.headers["ETag"]).to match(/\A"[^"]+"\z/)
+          expect(response.headers["Cache-Control"].split(", ").sort).to eq(%w[max-age=0 public s-maxage=86400])
+          expect(response.headers["Cache-Tag"]).to eq("game-#{game.public_id}")
+          expect(response.headers["Set-Cookie"]).to be_nil
+          expect(captured_log { get "/v1/recordings/#{public_id}.json" }).not_to include(public_id)
+        end
+      end
+
+      response "304", "conditional request matched" do
+        let(:"If-None-Match") do
+          get "/v1/recordings/#{public_id}.json"
+          response.headers.fetch("ETag")
+        end
+        header "Cache-Control", schema: cache.call(86400)
+        header "ETag", schema: { type: :string }
+        run_test! { expect(response.body).to be_empty }
+      end
+
+      response "404", "unknown recording" do
+        let(:public_id) { SecureRandom.uuid }
+        schema error.call("not_found")
+        run_test! { expect(response.headers["Cache-Control"]).to eq("no-store") }
+      end
+    end
+  end
+
   path "/v1/video-uploads/{upload_id}.json" do
     get "Find the game for a published video package" do
       produces "application/json"
@@ -143,6 +184,23 @@ RSpec.describe "Public game catalog", type: :request do
         run_test! { expect(response.headers["Cache-Control"]).to eq("no-store") }
       end
     end
+  end
+
+  it "refreshes a version-4 game document so cached clients receive recordings" do
+    recording = published_recording(file: file)
+    path = "/v1/games/#{game.public_id}.json"
+    old_etag = RSpec::Mocks.with_temporary_scope do
+      stub_const("GameDecorator::DOC_VERSION", 4)
+      get path
+      response.headers.fetch("ETag")
+    end
+
+    get path, headers: { "If-None-Match" => old_etag }
+
+    expect(response).to have_http_status(:ok)
+    expect(response.headers.fetch("ETag")).not_to eq(old_etag)
+    expect(response.parsed_body.dig("releases", 0, "recordings")).to eq(
+      [ { "id" => recording.public_id, "video_id" => recording.video.public_id } ])
   end
 
   it "changes the game validator after a file changes, without logging the lookup" do

@@ -1,8 +1,8 @@
 require "rails_helper"
-require_relative "../support/mcp_helpers"
+require_relative "../support/recording_helpers"
 
 RSpec.describe "Catalog curation over MCP", type: :request do
-  include McpHelpers
+  include RecordingHelpers
 
   before do
     host! "localhost"
@@ -120,6 +120,21 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     same_game = create(:release, game: release.game)
     expect(mcp_tool(name: "move_file", sha1: file.sha1, release_id: same_game.id, note: "Corrected region"))
       .to include("sha1" => file.sha1)
+  end
+
+  it "keeps a SHA-1 on its release while a recording was checked with it, until the video is removed" do
+    recorded = create(:catalog_file)
+    game = recorded.release.game
+    checked = create(:catalog_file, release: create(:release, game: game))
+    video = published_video(file: recorded)
+    published_recording(file: checked, video: video)
+    move = { name: "move_file", sha1: checked.sha1, release_id: recorded.release_id, note: "Corrected region" }
+
+    expect(mcp_tool(**move)).to eq("code" => "file_has_recordings")
+    expect(mcp_tool(name: "remove_file", sha1: checked.sha1)).to eq("code" => "file_has_recordings")
+    mcp_tool(name: "remove_video", video_id: video.public_id)
+    expect(Recording.count).to eq(0)
+    expect(mcp_tool(**move)).to include("sha1" => checked.sha1)
   end
 
   it "removes an extra SHA-1 and purges both URLs while guarding the last file" do

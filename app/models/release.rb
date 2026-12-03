@@ -11,6 +11,7 @@ class Release < ApplicationRecord
   belongs_to :game, touch: true
   has_many :files, -> { order(:id) }, class_name: "CatalogFile", inverse_of: :release
   has_many :pictures
+  has_many :recordings, -> { order(:id) }, inverse_of: :release
 
   validates :system, format: { with: /\A[a-z0-9]+\z/ }
   validates :dat_name, presence: true, uniqueness: { scope: :system }

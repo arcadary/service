@@ -52,12 +52,13 @@ apply per image. The catalog licence grants no video rights. See
 | Request | Response | Shared cache |
 | --- | --- | --- |
 | `GET /v1/files/{sha1}.json` | Checksum, file status, game ID, system, region and revision | Seven days for a known checksum, one hour for a 404 |
-| `GET /v1/games/{public_id}.json` | Game facts and text, earliest known release year, cover, releases and their files and verification, pictures and videos | One day. Strong ETag and Last-Modified support conditional GET |
+| `GET /v1/games/{public_id}.json` | Game facts and text, earliest known release year, cover, releases and their files, verification and recordings, pictures and videos | One day. Strong ETag and Last-Modified support conditional GET |
+| `GET /v1/recordings/{public_id}.json` | Controller inputs from power-on and picture checkpoints for one video on one release | One day. Strong ETag and Last-Modified support conditional GET |
 | `GET /v1/video-uploads/{upload_id}.json` | Owning game ID for a published video package | One day |
 
 Kamal disables Thruster’s HTTP cache with `THRUSTER_CACHE_SIZE=0`. Cloudflare purges cannot invalidate a copy held by Thruster. Game ETags include the database timestamp to microsecond precision so rapid edits are visible on revalidation.
 
-At the origin, known game, checksum and video package responses carry a Cloudflare `Cache-Tag` built from the stable public game ID. Cloudflare consumes the header at the edge. Catalog changes record the game ID with the database update. A single Solid Queue job runs once a minute and purges up to 100 pending game tags per request. It skips an empty batch and keeps failed or newly edited tags for a later run. Old URL and prefix purges still cover untagged cache entries and cached unknown checksums. The media edge uses the video package route to tag the existing manifest and chapter URLs.
+At the origin, known game, checksum, recording and video package responses carry a Cloudflare `Cache-Tag` built from the stable public game ID. Cloudflare consumes the header at the edge. Catalog changes record the game ID with the database update. A single Solid Queue job runs once a minute and purges up to 100 pending game tags per request. It skips an empty batch and keeps failed or newly edited tags for a later run. Old URL and prefix purges still cover untagged cache entries and cached unknown checksums. The media edge uses the video package route to tag the existing manifest and chapter URLs.
 
 Both use `max-age=0` in the browser. A file can be known without being a good
 copy or having been played. Verification is current per release and layer:
@@ -72,6 +73,18 @@ a `title` and a `url` for the AV1 + Opus WebM file the launcher downloads
 and plays locally. The video `duration` is the end of the last WebVTT cue,
 rounded up to whole seconds. A re-encode keeps its video ID and gives the
 chapters fresh media URLs.
+
+A recording lets the launcher replay a playthrough video's inputs on the
+player's own copy and hand over the controller at the frame being watched.
+Each release lists its recordings as `{id, video_id}`. A listed recording was
+checked with a registered copy of that release, so the launcher offers the
+feature only there. The recording document has the emulator `core` name and
+version, `video_start` (the frame shown at video time zero), the total
+`frames`, `inputs` as `[buttons, frames]` runs from power-on, where `buttons`
+is the player-one libretro RetroPad bitmask, and one `checkpoints` entry per
+chapter with the `frame` count reached and the `picture_sha1` of the picture
+at that frame. A recording never changes under its ID. Replacing it publishes
+a new ID and the old one returns 404.
 
 Child changes touch the game and invalidate its document. A file change or a
 change to release fields in the lookup invalidates affected checksum URLs,
@@ -95,7 +108,8 @@ same login.
 
 Use [`bin/media-upload`](docs/mcp.md#upload-local-media) to stage a native NES
 PNG or package a local playthrough recording with one AV1 + Opus WebM file
-per chapter and a `chapters.vtt` file. Use
+per chapter and a `chapters.vtt` file. It also stages a playthrough
+`recording.json`. Use
 `update_screenshot` to change a published screenshot's kind, order or licence.
 
 In Admin Screenshot review, use Approve or Reject on a pending screenshot or
@@ -108,7 +122,9 @@ A checksum request reveals the file's checksum and caller's IP address to the
 service and CDN. Public reads are anonymous and caller-independent. The
 application silences homepage and public catalog requests and authenticated admin, upload
 and MCP requests. There are no player accounts, file names, device identifiers, or game
-file uploads. Basic credentials and provenance are private. The upload
+file uploads. From a staged recording the service keeps the inputs and
+picture hashes. The file path, game name and whole-file checksum in it are
+deleted with the staged file. Basic credentials and provenance are private. The upload
 username appears only in authenticated admin responses. The published media
 bucket is public.
 

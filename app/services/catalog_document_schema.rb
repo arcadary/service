@@ -20,10 +20,15 @@ module CatalogDocumentSchema
     width: INTEGER, height: INTEGER, licence: TEXT, url: TEXT).freeze
   VIDEO = object(id: TEXT, system: TEXT, kind: { type: "string", enum: Video::KINDS }, title: TEXT, position: INTEGER,
     duration: INTEGER, chapters: array(object(start: { type: "number" }, title: TEXT, url: TEXT))).freeze
+  RECORDING_REFERENCE = object(id: TEXT, video_id: TEXT).freeze
+  RECORDING = object(id: TEXT, video_id: TEXT, core: object(name: TEXT, version: TEXT), video_start: INTEGER, frames: INTEGER,
+    inputs: array({ type: "array", items: INTEGER, minItems: 2, maxItems: 2 }),
+    checkpoints: array(object(frame: INTEGER, picture_sha1: SHA1))).freeze
   VERIFICATION = object(status: { type: "string", enum: Release::VERIFICATION_STATUSES }, reason: NULL_TEXT,
     core_version: NULL_TEXT, tested_at: NULL_TEXT.merge(format: "date-time")).freeze
   RELEASE = object(system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
-    files: array(FILE), verification: object(emulator: VERIFICATION, steam_machine: VERIFICATION, steam_deck: VERIFICATION)).freeze
+    files: array(FILE), verification: object(emulator: VERIFICATION, steam_machine: VERIFICATION, steam_deck: VERIFICATION),
+    recordings: array(RECORDING_REFERENCE)).freeze
   GAME = object(id: TEXT, title: TEXT, developer: NULL_TEXT, genre: NULL_TEXT, players: NULL_NUMBER, about: NULL_TEXT,
     impact: NULL_TEXT, significance: NULL_TEXT, year: NULL_NUMBER, cover_picture: PICTURE.merge(type: [ "object", "null" ]),
     releases: array(RELEASE), pictures: array(PICTURE), videos: array(VIDEO), controls: Game::CONTROLS_SCHEMA).freeze

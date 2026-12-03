@@ -1,0 +1,147 @@
+class RecordingService
+  FILE = "recording.json"
+  CONTENT_TYPE = "application/json"
+  SYSTEM = "nes"
+  MAX_CHAPTERS = 1024
+  MAX_BUTTONS = 65_535
+
+  def self.find_by(public_id:)
+    raise Recording::NotFound unless Recording::PUBLIC_ID.match?(public_id)
+
+    recording = Recording.includes(video: :game).find_by(public_id: public_id)
+    raise Recording::NotFound unless recording
+
+    recording
+  end
+
+  def self.create(upload_id:, video_id:, sha1:, uploader:)
+    file = CatalogService.file(sha1: sha1)
+    release = file.release
+    video = Video.find_by(public_id: video_id)
+    raise Video::NotFound unless video
+    raise Video::TargetMismatch unless release.game_id == video.game_id && release.system == video.system
+
+    UploadService.use(upload_id: upload_id, kind: "recording", uploader: uploader) do |upload|
+      attributes = parse(bytes: staged(upload: upload))
+      Recording.transaction do
+        Recording.where(video: video, release: release).destroy_all
+        Recording.create!(video: video, release: release, file: file, uploader: upload.uploader, **attributes)
+      end
+    end
+  end
+
+  def self.remove(recording_id:)
+    recording = find_by(public_id: recording_id)
+    recording.destroy!
+    recording
+  end
+
+  def self.file_type?(content_type:, head:, size:)
+    content_type == CONTENT_TYPE && head.lstrip.start_with?("{")
+  end
+
+  def self.check(upload:)
+    parse(bytes: staged(upload: upload))
+  end
+
+  def self.expire(upload:); end
+
+  def self.parse(bytes:)
+    source = decode(bytes: bytes)
+    reject!("unsupported_system") unless source["system"] == SYSTEM
+    reject!("unsupported_core") unless Recording::CORE_NAMES.include?(source["coreName"]) && core_version?(source["coreVersion"])
+    reject!("unsupported_options") unless [ nil, {} ].include?(source["options"])
+
+    chapters = valid_chapters(source: source)
+    checkpoints = cumulative_checkpoints(chapters: chapters)
+    video_start = source["videoStart"]
+    chapter_starts = [ 0, *checkpoints.map { |checkpoint| checkpoint.fetch("frame") } ][0...-1]
+    reject!("invalid_video_start") unless video_start.is_a?(Integer) && chapter_starts.include?(video_start)
+
+    { core_name: source["coreName"], core_version: source["coreVersion"], video_start: video_start,
+      frames: checkpoints.last.fetch("frame"), inputs: merged_inputs(chapters: chapters), checkpoints: checkpoints }
+  end
+
+  def self.staged(upload:)
+    files = upload.files.map { |file| [ file.name, file.content_type ] }
+    reject!("invalid_recording_file") unless files == [ [ FILE, CONTENT_TYPE ] ]
+
+    UploadStorageService.read(upload: upload, name: FILE)
+  end
+  private_class_method :staged
+
+  def self.decode(bytes:)
+    reject!("invalid_recording_file") if bytes.bytesize > Recording::FILE_BYTES
+
+    text = bytes.dup.force_encoding(Encoding::UTF_8)
+    source = JSON.parse(text) if text.valid_encoding?
+    reject!("invalid_recording_file") unless source.is_a?(Hash)
+
+    source
+  rescue JSON::ParserError
+    reject!("invalid_recording_file")
+  end
+  private_class_method :decode
+
+  def self.core_version?(version)
+    version.is_a?(String) && Recording::CORE_VERSION.match?(version)
+  end
+  private_class_method :core_version?
+
+  def self.valid_chapters(source:)
+    chapters = source["chapters"]
+    unless chapters.is_a?(Array) && chapters.size.between?(1, MAX_CHAPTERS) && chapters.all? { |chapter| chapter?(chapter) } &&
+        chapters.sum { |chapter| frames(chapter: chapter) } <= Recording::MAX_FRAMES
+      reject!("invalid_recording_chapters")
+    end
+
+    chapters
+  end
+  private_class_method :valid_chapters
+
+  def self.chapter?(chapter)
+    return false unless chapter.is_a?(Hash)
+
+    runs, picture = chapter.values_at("runs", "pictureSha1")
+    picture.is_a?(String) && CatalogFile::SHA1.match?(picture) && runs.is_a?(Array) && runs.any? && runs.all? { |run| run?(run) }
+  end
+  private_class_method :chapter?
+
+  def self.run?(run)
+    return false unless run.is_a?(Array) && run.size == 2 && run.all?(Integer)
+
+    buttons, count = run
+    buttons.between?(0, MAX_BUTTONS) && count >= 1
+  end
+  private_class_method :run?
+
+  def self.frames(chapter:)
+    chapter.fetch("runs").sum(&:last)
+  end
+  private_class_method :frames
+
+  def self.cumulative_checkpoints(chapters:)
+    frame = 0
+    chapters.map do |chapter|
+      frame += frames(chapter: chapter)
+      { "frame" => frame, "picture_sha1" => chapter.fetch("pictureSha1") }
+    end
+  end
+  private_class_method :cumulative_checkpoints
+
+  def self.merged_inputs(chapters:)
+    chapters.flat_map { |chapter| chapter.fetch("runs") }.each_with_object([]) do |(buttons, count), merged|
+      if merged.last&.first == buttons
+        merged.last[1] += count
+      else
+        merged << [ buttons, count ]
+      end
+    end
+  end
+  private_class_method :merged_inputs
+
+  def self.reject!(reason)
+    raise Upload::Rejected, reason
+  end
+  private_class_method :reject!
+end
