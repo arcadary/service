@@ -57,6 +57,45 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(response.body).to include("Changes published")
   end
 
+  it "sets, keeps and clears a release's input override through review and publish" do
+    field = "draft[releases][#{release.id}][input_overrides][expansion_port]"
+    publish = lambda do |draft|
+      review(draft)
+      expect(response).to have_http_status(:ok)
+      changes = Nokogiri::HTML(response.body).css("#catalog-review dl > div").map do |row|
+        row.css("dt, dd p.whitespace-pre-wrap").map { |node| node.text.strip }
+      end
+      post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+      expect(response).to have_http_status(:see_other)
+      changes
+    end
+
+    get admin_game_path(game.public_id, tab: "releases"), headers: headers
+    select = Nokogiri::HTML(response.body).at_css("select[name='#{field}']")
+    expect(select.css("option").map { |option| [ option.text, option["value"] ] })
+      .to eq([ [ "Emulator default", "" ], [ "Nothing connected (disable the expansion device)", "none" ] ])
+    expect(select.at_css("option[selected]")["value"]).to eq("")
+
+    expect(publish.call(releases: { release.id.to_s => { input_overrides: { expansion_port: "none" } } }))
+      .to eq([ [ "Star Quest (USA) · Expansion port", "Emulator default", "Nothing connected (disable the expansion device)" ] ])
+    expect(release.reload.input_overrides).to eq("expansion_port" => "none")
+    get admin_game_path(game.public_id, tab: "releases"), headers: headers
+    expect(Nokogiri::HTML(response.body).at_css("select[name='#{field}'] option[selected]")["value"]).to eq("none")
+
+    publish.call(releases: { release.id.to_s => { region: "Europe" } }, facts: { title: "Star Quest II" })
+    expect(release.reload).to have_attributes(region: "Europe", input_overrides: { "expansion_port" => "none" })
+
+    expect(publish.call(releases: { release.id.to_s => { input_overrides: { expansion_port: "" } } }))
+      .to eq([ [ "Star Quest (USA) · Expansion port", "Nothing connected (disable the expansion device)", "Emulator default" ] ])
+    expect(release.reload.input_overrides).to eq({})
+  end
+
+  it "rejects an input override the release's system does not support" do
+    review(releases: { release.id.to_s => { input_overrides: { expansion_port: "zapper" } } })
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(release.reload.input_overrides).to eq({})
+  end
+
   it "autosaves one platform at a time and keeps the editor version current" do
     other = create(:release, game: game, dat_name: "Star Quest (Europe)")
     get admin_game_path(game.public_id, tab: "releases"), headers: headers

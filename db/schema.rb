@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_130000) do
   create_table "files", force: :cascade do |t|
     t.text "sha1", null: false
     t.integer "release_id", null: false
@@ -122,6 +122,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
     t.datetime "deck_tested_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.json "input_overrides", default: {}, null: false
     t.index ["game_id"], name: "index_releases_on_game_id"
     t.index ["system", "dat_name"], name: "index_releases_on_system_and_dat_name", unique: true
     t.check_constraint "deck_status != 'attention' OR length(trim(coalesce(deck_reason, ''))) > 0", name: "releases_deck_attention_reason"

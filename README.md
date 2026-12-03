@@ -28,7 +28,10 @@ and publish a draft under the same login.
 In the game editor’s Releases tab, verification saves as you choose a result
 for each platform. Needs attention saves when you enter a short public reason
 and leave the field or press Enter. Setting a played result records your
-first-hand test of a registered copy on that platform.
+first-hand test of a registered copy on that platform. A release whose system
+has emulator input settings shows one choice per setting, such as Expansion
+port on NES. Emulator default removes the override. These choices publish
+with the rest of the reviewed draft.
 
 Create a game with a permanent slug and title. Add its NES release with a distinct
 catalog entry name. Register an equivalent file by the SHA-1 of the ROM without
@@ -52,7 +55,7 @@ apply per image. The catalog licence grants no video rights. See
 | Request | Response | Shared cache |
 | --- | --- | --- |
 | `GET /v1/files/{sha1}.json` | Checksum, file status, game ID, system, region and revision | Seven days for a known checksum, one hour for a 404 |
-| `GET /v1/games/{public_id}.json` | Game facts and text, earliest known release year, cover, releases and their files, verification and recordings, pictures and videos | One day. Strong ETag and Last-Modified support conditional GET |
+| `GET /v1/games/{public_id}.json` | Game facts and text, earliest known release year, cover, releases and their files, verification, recordings and input overrides, pictures and videos | One day. Strong ETag and Last-Modified support conditional GET |
 | `GET /v1/recordings/{public_id}.json` | Controller inputs from power-on and picture checkpoints for one video on one release | One day. Strong ETag and Last-Modified support conditional GET |
 | `GET /v1/video-uploads/{upload_id}.json` | Owning game ID for a published video package | One day |
 
@@ -85,6 +88,16 @@ is the player-one libretro RetroPad bitmask, and one `checkpoints` entry per
 chapter with the `frame` count reached and the `picture_sha1` of the picture
 at that frame. A recording never changes under its ID. Replacing it publishes
 a new ID and the old one returns 404.
+
+Each release has `input_overrides`, an object of emulated console hardware
+settings the launcher applies for that release. A setting that is absent
+means the emulator's default, so most releases have `{}`. Settings and values
+are Arcadary's own names, registered per system in `InputOverrides::REGISTRY`.
+NES has `expansion_port` with the value `none`, which disconnects an expansion
+device the emulator would select: Lode Runner (USA) needs
+`{"expansion_port": "none"}` so the Family BASIC Keyboard does not take over
+Start and Right. These settings describe hardware, not what buttons do; game
+`controls` label the buttons.
 
 Child changes touch the game and invalidate its document. A file change or a
 change to release fields in the lookup invalidates affected checksum URLs,

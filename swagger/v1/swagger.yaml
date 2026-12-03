@@ -210,6 +210,7 @@ paths:
                       - files
                       - verification
                       - recordings
+                      - input_overrides
                       properties:
                         system:
                           type: string
@@ -344,6 +345,14 @@ paths:
                                 type: string
                               video_id:
                                 type: string
+                        input_overrides:
+                          type: object
+                          additionalProperties: false
+                          properties:
+                            expansion_port:
+                              type: string
+                              enum:
+                              - none
                   pictures:
                     type: array
                     items:

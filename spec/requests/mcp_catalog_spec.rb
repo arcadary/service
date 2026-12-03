@@ -62,6 +62,74 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(game.reload.controls).to eq([])
   end
 
+  describe "input overrides on Lode Runner (USA)" do
+    let(:sha1) { "d456fbffdf41bbba327d16cd1d776a6bdeddb586" }
+    let!(:game) { create(:game, public_id: "lode-runner", title: "Lode Runner") }
+    let!(:sibling) { create(:catalog_file, release: create(:release, game: game, dat_name: "Lode Runner (Japan)", region: "Japan")).release }
+    let(:path) { "/v1/games/lode-runner.json" }
+
+    before do
+      create(:catalog_file, sha1: sha1, release: create(:release, game: game, dat_name: "Lode Runner (USA)", year: 1987))
+    end
+
+    def document_overrides
+      response.parsed_body.fetch("releases").to_h { |release| [ release.fetch("region"), release.fetch("input_overrides") ] }
+    end
+
+    it "disconnects the expansion device, publishes it past the cached ETag and restores the emulator default" do
+      get path
+      old_etag = response.headers.fetch("ETag")
+      expect(document_overrides).to eq("USA" => {}, "Japan" => {})
+      id = mcp_tool(name: "get_release", sha1: sha1).fetch("id")
+
+      expect {
+        expect(mcp_tool(name: "edit_release", id: id, input_overrides: { expansion_port: "none" }))
+          .to include("input_overrides" => { "expansion_port" => "none" })
+      }.to purge_game("lode-runner")
+      expect(mcp_tool(name: "get_release", sha1: sha1)).to include("id" => id, "input_overrides" => { "expansion_port" => "none" })
+      get path, headers: { "If-None-Match" => old_etag }
+      expect(response).to have_http_status(:ok)
+      expect(document_overrides).to eq("USA" => { "expansion_port" => "none" }, "Japan" => {})
+
+      cached_etag = response.headers.fetch("ETag")
+      expect(mcp_tool(name: "edit_release", id: id, year: 1984, input_overrides: {})).to include("year" => 1984, "input_overrides" => { "expansion_port" => "none" })
+      expect(mcp_tool(name: "edit_release", id: id, label: "Hudson Soft")).to include("input_overrides" => { "expansion_port" => "none" })
+      expect(sibling.reload.input_overrides).to eq({})
+
+      expect {
+        expect(mcp_tool(name: "edit_release", id: id, input_overrides: { expansion_port: nil })).to include("input_overrides" => {})
+      }.to purge_game("lode-runner")
+      get path, headers: { "If-None-Match" => cached_etag }
+      expect(response).to have_http_status(:ok)
+      expect(document_overrides).to eq("USA" => {}, "Japan" => {})
+    end
+
+    it "refuses an unsupported device or an unknown setting and keeps the stored override" do
+      id = mcp_tool(name: "get_release", sha1: sha1).fetch("id")
+      mcp_tool(name: "edit_release", id: id, input_overrides: { expansion_port: "none" })
+
+      [ { expansion_port: "family_basic_keyboard" }, { expansion_port: "zapper" }, { controller_port: "none" } ].each do |overrides|
+        expect(mcp_tool(name: "edit_release", id: id, label: "Renamed", input_overrides: overrides)).to eq("code" => "invalid_input")
+      end
+      expect(Release.find(id)).to have_attributes(label: nil, input_overrides: { "expansion_port" => "none" })
+    end
+
+    it "refuses a registered setting on a release of another system" do
+      other = create(:release, game: game, system: "c64", dat_name: "Lode Runner (C64)")
+      expect(mcp_tool(name: "edit_release", id: other.id, input_overrides: { expansion_port: "none" })).to eq("code" => "invalid_input")
+      expect(other.reload.input_overrides).to eq({})
+    end
+  end
+
+  it "creates a release with its input overrides" do
+    game = create(:game)
+    result = mcp_tool(name: "create_release", game_id: game.public_id, system: "nes", dat_name: "Orbit Quest (USA)",
+      sha1: "b" * 40, status: "verified", input_overrides: { expansion_port: "none" })
+    expect(result).to include("input_overrides" => { "expansion_port" => "none" })
+    expect(mcp_tool(name: "create_release", game_id: game.public_id, system: "nes", dat_name: "Orbit Quest (Europe)",
+      sha1: "c" * 40, status: "verified")).to include("input_overrides" => {})
+  end
+
   it "creates a release and initial checksum together, purging both public URLs" do
     game = create(:game)
     sha1 = "a" * 40

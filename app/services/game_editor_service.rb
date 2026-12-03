@@ -160,10 +160,13 @@ class GameEditorService
 
     def edit_release(release:, input:)
       attributes = normalized(input, record: release, fields: RELEASE_FIELDS.excluding(:dat_name))
+      overrides = changed_input_overrides(release: release, input: input.fetch(:input_overrides, {}))
+      attributes[:input_overrides] = overrides if overrides.any?
       label = release.dat_name
       if attributes.any?
         changed = CatalogEditService.release(id: release.id, attributes: attributes)
-        record_changes(before: release, after: changed, fields: attributes.keys, label: label)
+        record_changes(before: release, after: changed, fields: attributes.keys.excluding(:input_overrides), label: label)
+        record_input_override_changes(before: release, after: changed, settings: overrides.keys)
         @checksums.concat(release.files.map(&:sha1)) if (attributes.keys.map(&:to_s) & Release::LOOKUP_FIELDS).any?
       end
 
@@ -175,6 +178,19 @@ class GameEditorService
         raise CatalogFile::NotFound unless file
 
         move_file(file: file, to: move[:destination])
+      end
+    end
+
+    def changed_input_overrides(release:, input:)
+      input.to_h { |setting, value| [ setting.to_s, value.to_s.strip.presence ] }
+        .reject { |setting, value| release.input_overrides[setting] == value }
+    end
+
+    def record_input_override_changes(before:, after:, settings:)
+      system = before.system
+      settings.each do |setting|
+        values = [ before, after ].map { |release| InputOverrides.value_label(system: system, setting: setting, value: release.input_overrides[setting]) }
+        compare(label: "#{before.dat_name} · #{InputOverrides.setting_label(system: system, setting: setting)}", before: values.first, after: values.last)
       end
     end
 
