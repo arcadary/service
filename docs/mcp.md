@@ -54,10 +54,13 @@ with returns `file_has_recordings`. Removal guards also return `last_file`,
    values. Wait for Ben to confirm all three
    for this release before creating any records for it.
 3. Create the game if needed, then create the release with its system
-   (`nes` or `atari7800`) and first SHA-1. For NES, hash the ROM without the
-   16-byte iNES header. For Atari 7800, use the No-Intro SHA-1 for the exact
-   `.a78` file or headerless ROM payload. Send the checksum only. Record each
-   additional equivalent checksum separately with its reason.
+   (`nes`, `atari2600` or `atari7800`) and first SHA-1. For NES, hash the ROM
+   without the 16-byte iNES header. For Atari 2600, use the No-Intro SHA-1 for
+   the whole cartridge file. For Atari 7800, use the No-Intro SHA-1 for the
+   exact `.a78` file or headerless ROM payload. The exact checksum lookup
+   identifies the system for a headerless `.bin` on either Atari console.
+   Send the checksum only. Record each additional equivalent checksum
+   separately with its reason.
 
 ## Uploads and media
 
@@ -165,7 +168,8 @@ fnox exec -- bin/media-upload recording recording.json
 ```
 
 Capture gallery screenshots at native resolution without scaling or filters.
-The helper accepts NES at 256×240 and Atari 7800 at 320×223 (NTSC) or 320×272 (PAL).
+The helper accepts NES at 256×240, Atari 2600 at 160×228 (NTSC) or 160×268 (PAL),
+and Atari 7800 at 320×223 (NTSC) or 320×272 (PAL).
 The helper also accepts a 2:3 PNG up to 960 pixels high for a Library cover.
 Attach a confirmed portrait as a gameplay screenshot and select its ID with
 `edit_game` and `cover_picture_id`. Keep the original gallery images.

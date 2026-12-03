@@ -2,7 +2,7 @@ class Release < ApplicationRecord
   class NotFound < StandardError; end
   class InUse < StandardError; end
 
-  SYSTEMS = { "nes" => "NES", "atari7800" => "Atari 7800" }.freeze
+  SYSTEMS = { "nes" => "NES", "atari2600" => "Atari 2600", "atari7800" => "Atari 7800" }.freeze
   VERIFICATION_LAYERS = { emulator: "emulator", steam_machine: "machine", steam_deck: "deck" }.freeze
   VERIFICATION_STATUSES = %w[works attention does_not_work unknown].freeze
   LOOKUP_FIELDS = %w[game_id system region revision].freeze

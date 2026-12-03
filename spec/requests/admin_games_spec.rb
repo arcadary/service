@@ -33,15 +33,16 @@ RSpec.describe "Admin games", type: :request do
     expect(response.body).not_to include(game.title)
   end
 
-  it "filters verification on the selected system when a game has releases on both" do
-    create(:release, game: game, system: "atari7800")
-    other_release.update!(system: "atari7800", machine_status: "works")
+  it "filters verification on the selected system when a game has releases on three systems" do
+    create(:release, game: game, system: "atari7800", machine_status: "works")
+    create(:release, game: game, system: "atari2600")
+    other_release.update!(system: "atari2600", machine_status: "works")
 
-    get admin_games_path, params: { system: "atari7800", verification: "machine:works" }, headers: headers
+    get admin_games_path, params: { system: "atari2600", verification: "machine:works" }, headers: headers
     expect(response.body).to include(other.title)
     expect(response.body).not_to include(game.title)
 
-    get admin_games_path, params: { system: "atari7800", verification: "machine:unknown" }, headers: headers
+    get admin_games_path, params: { system: "atari2600", verification: "machine:unknown" }, headers: headers
     expect(response.body).to include(game.title, "Steam Machine: Unknown")
     expect(response.body).not_to include(other.title)
   end

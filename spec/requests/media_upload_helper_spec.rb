@@ -83,18 +83,20 @@ RSpec.describe "Local media upload helper", type: :request do
     end
   end
 
-  it "stages a native Atari 7800 screenshot unchanged through confirmation" do
-    bytes = png(width: 320, height: 223)
-    fake_http { |request| dispatch(request) }
+  [ [ 160, 228 ], [ 160, 268 ], [ 320, 223 ] ].each do |width, height|
+    it "stages a native #{width}×#{height} Atari screenshot unchanged through confirmation" do
+      bytes = png(width: width, height: height)
+      fake_http { |request| dispatch(request) }
 
-    Dir.mktmpdir do |folder|
-      path = File.join(folder, "atari.png")
-      File.binwrite(path, bytes)
-      id, state = MediaUpload.run([ "screenshot", path ])
+      Dir.mktmpdir do |folder|
+        path = File.join(folder, "atari.png")
+        File.binwrite(path, bytes)
+        id, state = MediaUpload.run([ "screenshot", path ])
 
-      expect(state).to eq("confirmed")
-      upload = Upload.find_by!(public_id: id)
-      expect(UploadStorageService.read(upload: upload, name: "screenshot.png")).to eq(bytes)
+        expect(state).to eq("confirmed")
+        upload = Upload.find_by!(public_id: id)
+        expect(UploadStorageService.read(upload: upload, name: "screenshot.png")).to eq(bytes)
+      end
     end
   end
 

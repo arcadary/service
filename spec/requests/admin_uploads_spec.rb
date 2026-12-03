@@ -90,25 +90,38 @@ RSpec.describe "Admin uploads", type: :request do
     expect(release.pictures).to be_empty
   end
 
-  it "attaches a screenshot and a video to the Atari release of a game with both systems" do
+  it "attaches a screenshot and a video to the Atari 2600 release of a game with three systems" do
     game = create(:game)
     create(:release, game: game)
-    release = create(:release, game: game, system: "atari7800")
+    create(:release, game: game, system: "atari7800")
+    release = create(:release, game: game, system: "atari2600")
     file = create(:catalog_file, release: release)
-    screenshot = confirmed_screenshot(bytes: png(width: 320, height: 272))
+    screenshot = confirmed_screenshot(bytes: png(width: 160, height: 268))
     video = confirmed_upload(kind: "video", files: video_package_files)
 
     get admin_attach_upload_path(screenshot.public_id), headers: headers
-    expect(response.body).to include("Atari 7800 · #{release.dat_name}")
+    expect(response.body).to include("Atari 2600 · #{release.dat_name}")
 
     post admin_attach_upload_path(screenshot.public_id),
       params: { release_id: release.id, kind: "title", licence: "CC BY 4.0" }, headers: headers
     expect(response).to redirect_to(admin_game_path(game.public_id, anchor: "pictures"))
-    expect(game.pictures.sole).to have_attributes(system: "atari7800", release: release, width: 320, height: 272)
+    expect(game.pictures.sole).to have_attributes(system: "atari2600", release: release, width: 160, height: 268)
 
     post admin_attach_upload_path(video.public_id), params: { sha1: file.sha1, title: "Atari playthrough" }, headers: headers
     expect(response).to redirect_to(admin_game_path(game.public_id, anchor: "videos"))
-    expect(game.videos.sole).to have_attributes(system: "atari7800", file: file)
+    expect(game.videos.sole).to have_attributes(system: "atari2600", file: file)
+  end
+
+  it "attaches a full-height Library cover to an Atari 2600 release" do
+    release = create(:release, system: "atari2600")
+    upload = confirmed_screenshot(bytes: png(width: 640, height: 960))
+
+    post admin_attach_upload_path(upload.public_id),
+      params: { release_id: release.id, kind: "gameplay", licence: "CC BY 4.0", cover: "1" }, headers: headers
+
+    expect(response).to redirect_to(admin_game_path(release.game.public_id, anchor: "pictures"))
+    expect(release.game.reload.cover_picture).to have_attributes(system: "atari2600", release: release, width: 640, height: 960)
+    expect(upload.reload.state).to eq("used")
   end
 
   it "keeps a confirmed screenshot when its pixels already belong to another system on the game" do
