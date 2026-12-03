@@ -2,7 +2,7 @@ class Recording < ApplicationRecord
   class NotFound < StandardError; end
 
   PUBLIC_ID = /\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/
-  CORE_NAMES = %w[Mesen].freeze
+  CORES_BY_SYSTEM = { "nes" => "Mesen", "atari2600" => "tia" }.freeze
   CORE_VERSION = /\A[0-9A-Za-z][0-9A-Za-z.+-]{0,31}\z/
   FILE_BYTES = 4.megabytes
   MAX_FRAMES = 8_000_000
@@ -14,7 +14,7 @@ class Recording < ApplicationRecord
   attribute :public_id, :string, default: -> { SecureRandom.uuid }
   attr_readonly :public_id
 
-  validates :core_name, inclusion: { in: CORE_NAMES }
+  validates :core_name, inclusion: { in: ->(recording) { Array(CORES_BY_SYSTEM[recording.release&.system]) } }
   validates :core_version, format: { with: CORE_VERSION }
   validates :frames, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: MAX_FRAMES }
   validates :video_start, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
