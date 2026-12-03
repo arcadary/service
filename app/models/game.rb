@@ -14,6 +14,11 @@ class Game < ApplicationRecord
     }
   }.freeze
 
+  CONTROL_LABEL_LIMIT = 12
+  CONTROL_EDIT_SCHEMA = CONTROLS_SCHEMA.deep_merge(items: { properties: {
+    action: { maxLength: CONTROL_LABEL_LIMIT, not: { pattern: "[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]" } }
+  } }).freeze
+
   belongs_to :cover_picture, class_name: "Picture", optional: true
   has_many :releases, -> { order(:id) }, inverse_of: :game
   has_many :pictures, -> { order(:system, :kind, :position) }, inverse_of: :game
@@ -55,7 +60,7 @@ class Game < ApplicationRecord
 
     def valid_controls
       entries = controls.as_json
-      unless JSONSchemer.schema(CONTROLS_SCHEMA).valid?(entries) && entries.pluck("button").uniq.size == entries.size
+      unless JSONSchemer.schema(CONTROL_EDIT_SCHEMA).valid?(entries) && entries.pluck("button").uniq.size == entries.size
         errors.add(:controls, :invalid)
       end
     end
