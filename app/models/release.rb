@@ -21,9 +21,15 @@ class Release < ApplicationRecord
     validates "#{layer}_reason", presence: true, if: -> { public_send("#{layer}_status") == "attention" }
   end
 
+  validate :valid_input_overrides, if: -> { will_save_change_to_input_overrides? || will_save_change_to_system? }
+
   after_update :schedule_lookup_purge, if: -> { (saved_changes.keys & LOOKUP_FIELDS).any? }
 
   private
+    def valid_input_overrides
+      errors.add(:input_overrides, :invalid) unless InputOverrides.valid?(system: system, overrides: input_overrides)
+    end
+
     def schedule_lookup_purge
       ActiveRecord.after_all_transactions_commit do
         files.pluck(:sha1).each_slice(30) do |checksums|

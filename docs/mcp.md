@@ -15,8 +15,8 @@ authenticated upload URLs for binary content. A tool returns either
 | `get_game`, `get_release` | Supply exactly one of `id` or `sha1`. Game IDs are stable slugs. Release IDs are integers returned by catalog tools. |
 | `create_game` | Supply `title` and optional developer, genre, players, about, impact and significance. The title supplies the stable `public_id` by default. If the slug is taken, supply a unique lowercase slug. |
 | `edit_game` | Edit title, developer, genre, players, About, impact, significance or `cover_picture_id`. Null clears an optional field. A null cover falls back to the first title screenshot. |
-| `create_release` | Supply `game_id`, `system: nes`, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year and publisher are optional. The release and its first file are saved together. |
-| `edit_release` | Supply the release `id` and changes to `dat_name`, region, revision, label, year or publisher. Null clears optional fields. The DAT entry name must be unique on the system. |
+| `create_release` | Supply `game_id`, `system: nes`, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year, publisher and `input_overrides` are optional. The release and its first file are saved together. |
+| `edit_release` | Supply the release `id` and changes to `dat_name`, region, revision, label, year, publisher or `input_overrides`. Null clears optional fields. The DAT entry name must be unique on the system. |
 | `add_file` | Add a lowercase SHA-1 with `status` and a required equivalence `note`. The file's source is `admin`. |
 | `move_file` | Supply `sha1`, the destination `release_id` and a `note` explaining why it belongs there. The destination must differ from the current release. A file with a recorded video can only move within the same game and system. A file a recording was checked with stays on its release. |
 | `remove_file` | Supply `sha1`. Keep the last file of each release and any file with a recorded video or a recording checked with it. |
@@ -29,6 +29,15 @@ an ISO 8601 `tested_at` with time zone. Attention also needs a short public
 `reason`. Recording unknown withdraws the previous result for that layer. The result
 applies to equivalent files registered on the release. File status remains
 specific to the SHA-1.
+
+`input_overrides` sets emulated console hardware for one release, such as
+`{"expansion_port": "none"}` on NES to disconnect an expansion device the
+emulator would select. Within it, a setting with a value sets it, a null
+setting restores the emulator default, and a setting you leave out keeps its
+value; omitting `input_overrides` changes none of them. `get_release` and the
+game document return the stored settings, `{}` when none are set. A setting
+the release's system does not register, or an unsupported value, returns
+`invalid_input` and changes nothing.
 
 A duplicate or invalid game ID, duplicate DAT entry name or SHA-1, or move to
 the current release returns `invalid_input`. A concurrent unique-key collision

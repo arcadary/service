@@ -44,7 +44,7 @@ module Admin
           :public_id, :cover_picture_id,
           facts: GameEditorService::FACTS,
           new_release: [ *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE } ],
-          releases: [ *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE, moves: [ :destination ] } ],
+          releases: [ *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE, moves: [ :destination ], input_overrides: InputOverrides.settings.keys } ],
           pictures: [ :position, :remove ],
           videos: [ :title, :position, :chapters ]
         ).to_h.deep_symbolize_keys

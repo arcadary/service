@@ -8,7 +8,8 @@ class McpCatalogToolsService
     cover_picture_id: SCHEMA::NULL_NUMBER
   }.freeze
   EDITABLE_RELEASE = { dat_name: TEXT, region: SCHEMA::NULL_TEXT, revision: SCHEMA::NULL_TEXT,
-    label: SCHEMA::NULL_TEXT, year: SCHEMA::NULL_NUMBER, publisher: SCHEMA::NULL_TEXT }.freeze
+    label: SCHEMA::NULL_TEXT, year: SCHEMA::NULL_NUMBER, publisher: SCHEMA::NULL_TEXT,
+    input_overrides: InputOverrides.schema(clearable: true) }.freeze
   SEARCH = { query: TEXT, after_id: POSITIVE_INTEGER, limit: POSITIVE_INTEGER.merge(maximum: 50) }.freeze
   GAME_SUMMARY = SCHEMA.object(id: SCHEMA::TEXT, title: SCHEMA::TEXT)
   ADMIN_FILE = SCHEMA.object(sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS, source: SCHEMA::TEXT, note: SCHEMA::NULL_TEXT, size: SCHEMA::NULL_NUMBER)
@@ -59,12 +60,16 @@ class McpCatalogToolsService
       optional: [ *EDITABLE_GAME.keys.map(&:to_s), "controls" ], output: ADMIN_GAME, annotations: EDIT
     },
     "create_release" => {
-      description: "Create an NES release with its first SHA-1 and known-copy status. Use the confirmed No-Intro entry name as dat_name.",
+      description: "Create an NES release with its first SHA-1 and known-copy status. Use the confirmed No-Intro entry name as dat_name. " \
+        "Optional input_overrides set emulated hardware for this release, as in edit_release.",
       input: { game_id: TEXT, system: { type: "string", enum: [ "nes" ] }, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS,
-        **EDITABLE_RELEASE }, optional: %w[region revision label year publisher], output: ADMIN_RELEASE, annotations: NEW
+        **EDITABLE_RELEASE }, optional: %w[region revision label year publisher input_overrides], output: ADMIN_RELEASE, annotations: NEW
     },
     "edit_release" => {
-      description: "Update a release's DAT entry name, region, revision, label, year or publisher. Null clears optional fields.",
+      description: "Update a release's DAT entry name, region, revision, label, year, publisher or input_overrides. Null clears optional fields. " \
+        "input_overrides set emulated console hardware for the release's system: a setting with a value sets it, null restores the " \
+        "emulator default, and settings left out keep their value. On NES, expansion_port none disconnects an expansion device " \
+        "the emulator would select, such as the Family BASIC Keyboard.",
       input: { id: POSITIVE_INTEGER, **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s),
       output: ADMIN_RELEASE, annotations: EDIT
     },

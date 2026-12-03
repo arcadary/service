@@ -7,4 +7,13 @@
     <%= render "editor_field", key: key, name: field, label: title, value: draft.fetch(field, release.public_send(field)),
       type: field == :year ? :number : :text %>
   <% end %>
+  <% if release.persisted? %>
+    <% InputOverrides::REGISTRY.fetch(release.system, {}).each do |setting, details| %>
+      <% stored = release.input_overrides[setting] %>
+      <%= render "editor_field", key: "#{key}[input_overrides]", name: setting, label: details.fetch(:label), type: :select,
+        choices: [ [ InputOverrides::DEFAULT_LABEL, "" ], *details.fetch(:values).invert ],
+        value: draft.fetch(:input_overrides, {}).fetch(setting.to_sym, stored).to_s,
+        hint: "Emulated hardware the launcher sets for this release." %>
+    <% end %>
+  <% end %>
 </div>
