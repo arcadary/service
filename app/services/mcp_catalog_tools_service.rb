@@ -60,9 +60,9 @@ class McpCatalogToolsService
       optional: [ *EDITABLE_GAME.keys.map(&:to_s), "controls" ], output: ADMIN_GAME, annotations: EDIT
     },
     "create_release" => {
-      description: "Create an NES release with its first SHA-1 and known-copy status. Use the confirmed No-Intro entry name as dat_name. " \
+      description: "Create a release with its first SHA-1 and known-copy status. Use the confirmed No-Intro entry name as dat_name. " \
         "Optional input_overrides set emulated hardware for this release, as in edit_release.",
-      input: { game_id: TEXT, system: { type: "string", enum: [ "nes" ] }, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS,
+      input: { game_id: TEXT, system: { type: "string", enum: Release::SYSTEMS.keys }, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS,
         **EDITABLE_RELEASE }, optional: %w[region revision label year publisher input_overrides], output: ADMIN_RELEASE, annotations: NEW
     },
     "edit_release" => {

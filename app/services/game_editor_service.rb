@@ -150,10 +150,12 @@ class GameEditorService
         edit_release(release: release, input: input)
       end
       input = @draft.fetch(:new_release, {})
-      return if input.except(:add_file).values.all?(&:blank?) && input.dig(:add_file, :sha1).blank?
+      return if input.except(:add_file, :system).values.all?(&:blank?) && input.dig(:add_file, :sha1).blank?
 
+      system = input[:system].presence || "nes"
+      raise InvalidDraft, "Choose a supported system." unless Release::SYSTEMS.key?(system)
       attributes = normalized(input, record: Release.new, fields: RELEASE_FIELDS)
-      release = CatalogEditService.create_release(game_id: game_id, attributes: attributes.merge(system: "nes"))
+      release = CatalogEditService.create_release(game_id: game_id, attributes: attributes.merge(system: system))
       record_changes(before: Release.new, after: release, fields: [ :system, *attributes.keys ], label: "New release")
       add_file(release: release, input: input[:add_file]) if input.dig(:add_file, :sha1).present?
     end

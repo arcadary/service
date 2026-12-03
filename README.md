@@ -1,6 +1,6 @@
 # Arcadary service
 
-The NES catalog and media service for [Arcadary](https://github.com/arcadary/arcadary).
+The NES and Atari 7800 catalog and media service for [Arcadary](https://github.com/arcadary/arcadary).
 It runs Rails 8.1 on SQLite and serves the launcher anonymously at `api.arcadary.org`.
 The admin curates the catalog at `/admin` and can also edit it through [MCP](docs/mcp.md).
 
@@ -33,17 +33,18 @@ has emulator input settings shows one choice per setting, such as Expansion
 port on NES. Emulator default removes the override. These choices publish
 with the rest of the reviewed draft.
 
-Create a game with a permanent slug and title. Add its NES release with a distinct
-catalog entry name. Register an equivalent file by the SHA-1 of the ROM without
-its 16-byte iNES header, and record why it belongs to the release. Review the
-game's proposed changes and publish them together. Use the Uploads page to
-attach checked screenshots and videos from MCP under the login that started
+Create a game with a permanent slug and title. Choose the system and add a release
+with a distinct catalog entry name. For NES, register the SHA-1 of the ROM without
+its 16-byte iNES header. For Atari 7800, use the No-Intro SHA-1 for the exact
+`.a78` file or headerless ROM payload. Record why each equivalent file belongs to
+the release. Review the game's proposed changes and publish them together. Use
+the Uploads page to attach checked screenshots and videos from MCP under the login that started
 the upload. The game editor shows a cache purge failure and can retry the purge
 after publication.
 
-The [catalog MCP](docs/mcp.md#catalog) can create games and NES releases,
+The [catalog MCP](docs/mcp.md#catalog) can create games and releases,
 edit release metadata, and add, move or remove checksums. It can also remove
-an unused release. See the [manual curation workflow](docs/mcp.md#curate-one-nes-release-at-a-time)
+an unused release. See the [manual curation workflow](docs/mcp.md#curate-one-release-at-a-time)
 for the DAT fields to confirm before creating a release.
 
 Code is MIT. Catalog metadata is CC BY-SA 4.0. Recorded screenshot licences
@@ -119,11 +120,11 @@ and inclusive. Query `GET /v1/uploads/{upload_id}.json` for each file's
 `received` offset before resuming. Confirm and publish through MCP under the
 same login.
 
-Use [`bin/media-upload`](docs/mcp.md#upload-local-media) to stage a native NES
-PNG or package a local playthrough recording with one AV1 + Opus WebM file
-per chapter and a `chapters.vtt` file. It also stages a playthrough
-`recording.json`. Use
-`update_screenshot` to change a published screenshot's kind, order or licence.
+Use [`bin/media-upload`](docs/mcp.md#upload-local-media) to stage a native NES or
+Atari 7800 PNG or package a local playthrough with one AV1 + Opus WebM file
+per chapter and a `chapters.vtt` file. It also stages an NES playthrough's
+input `recording.json`. Use `update_screenshot` to change a published
+screenshot's kind, order or licence.
 
 In Admin Screenshot review, use Approve or Reject on a pending screenshot or
 cover. The Approved and Rejected filters show recorded decisions. Both actions

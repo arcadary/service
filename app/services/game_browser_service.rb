@@ -7,7 +7,6 @@ class GameBrowserService
   }.freeze
   DEVICES = Release::LAYER_LABELS.slice("machine", "deck").freeze
   DEVICE_COLUMNS = DEVICES.keys.index_with { |device| :"#{device}_status" }.freeze
-  SYSTEMS = { "nes" => "NES" }.freeze
   SORTS = {
     "title" => "games.title COLLATE NOCASE",
     "year" => "(SELECT MIN(releases.year) FROM releases WHERE releases.game_id = games.id)",
@@ -21,10 +20,14 @@ class GameBrowserService
   def self.find(query:, system:, verification:, missing:, sort:, direction:, page:)
     games = Game.all
     games = games.merge(search(query: query)) if query.present?
-    games = games.where(id: Release.where(system: system).select(:game_id)) if SYSTEMS.key?(system)
+    releases = Release.all
+    if Release::SYSTEMS.key?(system)
+      releases = releases.where(system: system)
+      games = games.where(id: releases.select(:game_id))
+    end
     device, status = verification.split(":", 2)
-    games = by_verification(games, device: device, status: status) if DEVICES.key?(device) && Release::STATUS_LABELS.key?(status)
-    games = with_missing(games, field: missing)
+    games = by_verification(games, releases: releases, device: device, status: status) if DEVICES.key?(device) && Release::STATUS_LABELS.key?(status)
+    games = with_missing(games, releases: releases, field: missing)
     order = SORTS.fetch(sort, SORTS.fetch("title"))
     direction = direction == "desc" ? "DESC" : "ASC"
     PageService.paginate(relation: games.order(Arel.sql("#{order} #{direction}"), :id).includes(:cover_picture, :pictures, :videos, releases: :files), page: page)
@@ -32,7 +35,7 @@ class GameBrowserService
     raise Unavailable
   end
 
-  def self.with_missing(games, field:)
+  def self.with_missing(games, field:, releases: Release.all)
     case field
     when "about"
       games.where(about: [ nil, "" ])
@@ -43,15 +46,15 @@ class GameBrowserService
     when "video"
       games.where.not(id: Video.select(:game_id))
     when "verification"
-      untested = Release.where(emulator_status: "unknown").or(Release.where(machine_status: "unknown")).or(Release.where(deck_status: "unknown"))
+      untested = releases.where(emulator_status: "unknown").or(releases.where(machine_status: "unknown")).or(releases.where(deck_status: "unknown"))
       games.where(id: untested.select(:game_id)).or(games.where.not(id: Release.select(:game_id)))
     else
       games
     end
   end
 
-  def self.by_verification(games, device:, status:)
-    matching = games.where(id: Release.where(DEVICE_COLUMNS.fetch(device) => status).select(:game_id))
+  def self.by_verification(games, device:, status:, releases: Release.all)
+    matching = games.where(id: releases.where(DEVICE_COLUMNS.fetch(device) => status).select(:game_id))
     return matching unless status == "unknown"
 
     matching.or(games.where.not(id: Release.select(:game_id)))

@@ -2,7 +2,7 @@
 <header class="page-head">
   <div>
     <h1>Games</h1>
-    <p class="text-muted">Browse and curate the NES catalog.</p>
+    <p class="text-muted">Browse and curate the catalog.</p>
   </div>
   <%= render ButtonComponent.new(href: admin_new_game_path) do %>Add game<% end %>
 </header>
@@ -16,7 +16,7 @@
     <% end %>
   </div>
   <%= render FieldComponent.new(label: "System", id: "system") do %>
-    <%= select_tag :system, options_for_select(GameBrowserService::SYSTEMS.invert, @filters[:system]), include_blank: "Any system", class: "input" %>
+    <%= select_tag :system, options_for_select(Release::SYSTEMS.invert, @filters[:system]), include_blank: "Any system", class: "input" %>
   <% end %>
   <%= render FieldComponent.new(label: "Verification", id: "verification") do %>
     <%= select_tag :verification, grouped_options_for_select(admin_verification_options, @filters[:verification]), include_blank: "Any result", class: "input" %>
@@ -39,7 +39,7 @@
       <%= render ButtonComponent.new(href: admin_games_path, variant: "outline") do %>Clear filters<% end %>
     <% end %>
   <% else %>
-    <%= render EmptyStateComponent.new(title: "The catalog is empty", message: "Add a game to start curating the NES catalog.") %>
+    <%= render EmptyStateComponent.new(title: "The catalog is empty", message: "Add a game to start curating the catalog.") %>
   <% end %>
 <% else %>
   <%= render "table", games: @page.records.map { |game| AdminGameSummaryDecorator.new(game) } %>

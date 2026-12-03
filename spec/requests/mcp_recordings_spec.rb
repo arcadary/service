@@ -70,4 +70,15 @@ RSpec.describe "Playthrough recordings over MCP", type: :request do
     expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "confirmed")
     expect(Recording.count).to eq(0)
   end
+
+  it "does not attach a valid Mesen recording to an Atari 7800 video" do
+    file = create(:catalog_file, release: create(:release, system: "atari7800"))
+    video = published_video(file: file)
+    upload_id = stage_recording(recording_source)
+
+    expect(mcp_tool(name: "upload_recording", upload_id: upload_id, video_id: video.public_id, sha1: file.sha1))
+      .to eq("code" => "target_mismatch")
+    expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "confirmed")
+    expect(video.recordings).to be_empty
+  end
 end

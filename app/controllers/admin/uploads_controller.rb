@@ -5,7 +5,8 @@ module Admin
     rescue_from AdminUploadsService::NotReady, Upload::Conflict, with: -> { show_list_error("This upload is no longer ready to attach.", status: :conflict) }
     rescue_from ActiveRecord::RecordInvalid, with: :show_validation_error
     rescue_from Release::NotFound, CatalogFile::InvalidSha1, CatalogFile::NotFound, AdminUploadsService::InvalidTarget,
-      with: -> { show_attach_error("Choose an NES release or its recorded file.") }
+      with: -> { show_attach_error("Choose a supported release or its recorded file.") }
+    rescue_from Picture::TargetMismatch, with: -> { show_attach_error("This screenshot is already attached to another system for this game.") }
     rescue_from Upload::InvalidInput, with: -> { show_attach_error("Choose the screenshot kind and enter its licence.") }
     rescue_from Upload::Rejected, Picture::InvalidImage, with: -> { show_attach_error("The checked media is no longer valid.") }
     rescue_from Video::InvalidInput, AdminUploadsService::InvalidPosition, with: -> { show_attach_error("Enter a title and a valid position within the video list.") }

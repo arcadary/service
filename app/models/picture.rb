@@ -2,6 +2,7 @@ class Picture < ApplicationRecord
   class NotFound < StandardError; end
   class InvalidInput < StandardError; end
   class InvalidImage < StandardError; end
+  class TargetMismatch < StandardError; end
   class StorageUnavailable < StandardError; end
 
   KINDS = %w[title gameplay].freeze

@@ -6,7 +6,7 @@ RSpec.configure do |config|
     "v1/swagger.yaml" => {
       openapi: "3.0.3",
       info: { title: "Arcadary service API", version: "v1",
-        description: "Anonymous NES catalog reads and authenticated media uploads. Lookup requests disclose the file checksum and caller's IP to the service and CDN." },
+        description: "Anonymous catalog reads and authenticated media uploads. Lookup requests disclose the file checksum and caller's IP to the service and CDN." },
       paths: {},
       components: {
         securitySchemes: { private_service_basic: { type: :http, scheme: :basic } },

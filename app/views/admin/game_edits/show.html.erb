@@ -6,7 +6,9 @@
   <div>
     <div class="flex items-center gap-2">
       <h1><%= title %></h1>
-      <%= render BadgeComponent.new(variant: "outline") do %>NES<% end %>
+      <% summary.system_labels.each do |system| %>
+        <%= render BadgeComponent.new(variant: "outline") do %><%= system %><% end %>
+      <% end %>
     </div>
     <% if @game.persisted? %>
       <p class="mt-1 font-mono text-xs text-muted"><%= @game.public_id %></p>

@@ -7,7 +7,8 @@ class McpUploadToolsService
     Release::NotFound => "not_found", CatalogFile::NotFound => "not_found", Picture::NotFound => "not_found", Video::NotFound => "not_found",
     Recording::NotFound => "not_found",
     Upload::Expired => "upload_expired", Upload::Conflict => "upload_conflict", Upload::Incomplete => "upload_incomplete",
-    Upload::Rejected => "upload_rejected", Picture::InvalidImage => "upload_rejected", Video::TargetMismatch => "target_mismatch",
+    Upload::Rejected => "upload_rejected", Picture::InvalidImage => "upload_rejected",
+    Picture::TargetMismatch => "target_mismatch", Video::TargetMismatch => "target_mismatch",
     Upload::StorageDisabled => "uploads_disabled", Upload::StorageUnavailable => "storage_unavailable",
     Picture::StorageUnavailable => "storage_unavailable", Video::StorageUnavailable => "storage_unavailable",
     Video::InvalidInput => "invalid_input", Picture::InvalidInput => "invalid_input",
@@ -42,7 +43,7 @@ class McpUploadToolsService
       input: { upload_id: UPLOAD_ID }, output: UPLOAD, annotations: NEW.merge(idempotent_hint: true)
     },
     "upload_screenshot" => {
-      description: "Publish a confirmed PNG for a game and system, with the release it came from and its licence. A duplicate returns the existing picture.",
+      description: "Publish a confirmed PNG for a game and system, with its source release and licence. A duplicate on the same system returns the existing picture.",
       input: { upload_id: UPLOAD_ID, release_id: ID, kind: { type: "string", enum: Picture::KINDS }, licence: TEXT },
       output: PICTURE, annotations: NEW
     },

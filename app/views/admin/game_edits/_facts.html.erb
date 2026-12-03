@@ -50,7 +50,7 @@
         <% end %>
         <div class="min-w-0">
           <p class="break-words text-lg font-semibold" data-game-editor-target="previewTitle"><%= draft_fact(:title) %></p>
-          <p class="text-xs text-zinc-400"><%= [ "NES", summary.year ].compact.join(" · ") %></p>
+          <p class="text-xs text-zinc-400"><%= [ *summary.system_labels, summary.year ].compact.join(" · ") %></p>
         </div>
       </div>
       <div class="space-y-4 text-xs">
