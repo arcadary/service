@@ -1,6 +1,6 @@
 # Arcadary service
 
-The NES and Atari 7800 catalog and media service for [Arcadary](https://github.com/arcadary/arcadary).
+The NES, Atari 2600 and Atari 7800 catalog and media service for [Arcadary](https://github.com/arcadary/arcadary).
 It runs Rails 8.1 on SQLite and serves the launcher anonymously at `api.arcadary.org`.
 The admin curates the catalog at `/admin` and can also edit it through [MCP](docs/mcp.md).
 
@@ -15,7 +15,10 @@ mise run dev
 mise run ci
 ```
 
-Development and tests use separate NES v1 SQLite files. Run `mise exec -- bin/rails db:seed` to populate the development catalog with sample titles and invented checksums. Production starts empty. The No-Intro NES DAT in [arcadary/reference-material](https://github.com/arcadary/reference-material) is a reference for manual curation.
+Development and tests use separate SQLite files. Run `mise exec -- bin/rails db:seed`
+to populate the development catalog with sample titles and invented checksums.
+Production starts empty. No-Intro checksum lists are reference material for
+manual curation. The pinned NES DAT is in [arcadary/reference-material](https://github.com/arcadary/reference-material).
 
 ## Catalog administration
 
@@ -35,11 +38,12 @@ with the rest of the reviewed draft.
 
 Create a game with a permanent slug and title. Choose the system and add a release
 with a distinct catalog entry name. For NES, register the SHA-1 of the ROM without
-its 16-byte iNES header. For Atari 7800, use the No-Intro SHA-1 for the exact
-`.a78` file or headerless ROM payload. Record why each equivalent file belongs to
+its 16-byte iNES header. For Atari 2600, use the No-Intro SHA-1 for the whole
+cartridge file. For Atari 7800, use the No-Intro SHA-1 for the exact `.a78`
+file or headerless ROM payload. Record why each equivalent file belongs to
 the release. Review the game's proposed changes and publish them together. Use
-the Uploads page to attach checked screenshots and videos from MCP under the login that started
-the upload. The game editor shows a cache purge failure and can retry the purge
+the Uploads page to attach checked screenshots and videos from MCP under the login
+that started the upload. The game editor shows a cache purge failure and can retry the purge
 after publication.
 
 The [catalog MCP](docs/mcp.md#catalog) can create games and releases,
@@ -120,9 +124,9 @@ and inclusive. Query `GET /v1/uploads/{upload_id}.json` for each file's
 `received` offset before resuming. Confirm and publish through MCP under the
 same login.
 
-Use [`bin/media-upload`](docs/mcp.md#upload-local-media) to stage a native NES or
-Atari 7800 PNG or package a local playthrough with one AV1 + Opus WebM file
-per chapter and a `chapters.vtt` file. It also stages an NES playthrough's
+Use [`bin/media-upload`](docs/mcp.md#upload-local-media) to stage a native NES,
+Atari 2600 or Atari 7800 PNG or package a local playthrough with one AV1 + Opus
+WebM file per chapter and a `chapters.vtt` file. It also stages an NES playthrough's
 input `recording.json`. Use `update_screenshot` to change a published
 screenshot's kind, order or licence.
 
