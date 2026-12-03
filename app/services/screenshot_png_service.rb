@@ -4,9 +4,9 @@ class ScreenshotPngService
   DECODE_LOCK = Mutex.new
   UPLOAD_LIMIT = [ 1024, 960 ].freeze
   LIMITS = {
-    "nes" => UPLOAD_LIMIT, "atari7800" => UPLOAD_LIMIT,
+    "nes" => UPLOAD_LIMIT, "atari2600" => UPLOAD_LIMIT, "atari7800" => UPLOAD_LIMIT,
     "snes" => [ 2048, 1912 ], "gb" => [ 640, 576 ], "gbc" => [ 640, 576 ],
-    "megadrive" => [ 1280, 1920 ], "pcengine" => [ 2048, 960 ], "atari2600" => [ 640, 768 ], "c64" => [ 1536, 1088 ]
+    "megadrive" => [ 1280, 1920 ], "pcengine" => [ 2048, 960 ], "c64" => [ 1536, 1088 ]
   }.freeze
   SIGNATURE = "\x89PNG\r\n\x1a\n".b.freeze
 

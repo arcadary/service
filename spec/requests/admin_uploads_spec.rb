@@ -112,6 +112,18 @@ RSpec.describe "Admin uploads", type: :request do
     expect(game.videos.sole).to have_attributes(system: "atari2600", file: file)
   end
 
+  it "attaches a full-height Library cover to an Atari 2600 release" do
+    release = create(:release, system: "atari2600")
+    upload = confirmed_screenshot(bytes: png(width: 640, height: 960))
+
+    post admin_attach_upload_path(upload.public_id),
+      params: { release_id: release.id, kind: "gameplay", licence: "CC BY 4.0", cover: "1" }, headers: headers
+
+    expect(response).to redirect_to(admin_game_path(release.game.public_id, anchor: "pictures"))
+    expect(release.game.reload.cover_picture).to have_attributes(system: "atari2600", release: release, width: 640, height: 960)
+    expect(upload.reload.state).to eq("used")
+  end
+
   it "keeps a confirmed screenshot when its pixels already belong to another system on the game" do
     nes = create(:release)
     atari = create(:release, game: nes.game, system: "atari7800")
