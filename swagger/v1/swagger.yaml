@@ -138,6 +138,7 @@ paths:
                 - releases
                 - pictures
                 - videos
+                - controls
                 properties:
                   id:
                     type: string
@@ -418,6 +419,31 @@ paths:
                                 type: string
                               url:
                                 type: string
+                  controls:
+                    type: array
+                    maxItems: 5
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - button
+                      - action
+                      properties:
+                        button:
+                          type: string
+                          enum:
+                          - a
+                          - b
+                          - select
+                          - start
+                          - dpad
+                        action:
+                          type: string
+                          pattern: "\\S"
+                          maxLength: 24
+                        detail:
+                          type: string
+                          pattern: "\\S"
         '304':
           description: conditional request matched
           headers:

@@ -2,6 +2,17 @@ class Game < ApplicationRecord
   class NotFound < StandardError; end
 
   PUBLIC_ID = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
+  CONTROLS_SCHEMA = {
+    type: "array", maxItems: 5,
+    items: {
+      type: "object", additionalProperties: false, required: %w[button action],
+      properties: {
+        button: { type: "string", enum: %w[a b select start dpad] },
+        action: { type: "string", pattern: "\\S", maxLength: 24 },
+        detail: { type: "string", pattern: "\\S" }
+      }
+    }
+  }.freeze
 
   belongs_to :cover_picture, class_name: "Picture", optional: true
   has_many :releases, -> { order(:id) }, inverse_of: :game
@@ -14,6 +25,7 @@ class Game < ApplicationRecord
   validates :about, length: { maximum: 300 }
   validate :stable_public_id, on: :update
   validate :own_cover_picture
+  validate :valid_controls, if: :will_save_change_to_controls?
 
   after_commit :purge_document
   after_save :mark_cache_purge
@@ -39,6 +51,13 @@ class Game < ApplicationRecord
 
     def own_cover_picture
       errors.add(:cover_picture, :invalid) if cover_picture && cover_picture.game_id != id
+    end
+
+    def valid_controls
+      entries = controls.as_json
+      unless JSONSchemer.schema(CONTROLS_SCHEMA).valid?(entries) && entries.pluck("button").uniq.size == entries.size
+        errors.add(:controls, :invalid)
+      end
     end
 
     def purge_document

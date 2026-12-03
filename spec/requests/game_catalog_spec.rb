@@ -83,7 +83,7 @@ RSpec.describe "Public game catalog", type: :request do
         header "ETag", schema: { type: :string }
         header "Last-Modified", schema: { type: :string }
         run_test! do
-          expect(response.parsed_body).to include("year" => 1988, "cover_picture" => nil)
+          expect(response.parsed_body).to include("year" => 1988, "cover_picture" => nil, "controls" => [])
           expect(response.parsed_body.dig("releases", 1, "verification", "steam_machine", "status")).to eq("works")
           expect(response.parsed_body.fetch("videos").sole).to include("title" => "Full run", "duration" => 3)
           expect(response.parsed_body.fetch("releases").pluck("recordings")).to eq(
@@ -184,6 +184,23 @@ RSpec.describe "Public game catalog", type: :request do
         run_test! { expect(response.headers["Cache-Control"]).to eq("no-store") }
       end
     end
+  end
+
+  it "refreshes a version-4 game document so cached clients receive recordings" do
+    recording = published_recording(file: file)
+    path = "/v1/games/#{game.public_id}.json"
+    old_etag = RSpec::Mocks.with_temporary_scope do
+      stub_const("GameDecorator::DOC_VERSION", 4)
+      get path
+      response.headers.fetch("ETag")
+    end
+
+    get path, headers: { "If-None-Match" => old_etag }
+
+    expect(response).to have_http_status(:ok)
+    expect(response.headers.fetch("ETag")).not_to eq(old_etag)
+    expect(response.parsed_body.dig("releases", 0, "recordings")).to eq(
+      [ { "id" => recording.public_id, "video_id" => recording.video.public_id } ])
   end
 
   it "changes the game validator after a file changes, without logging the lookup" do
