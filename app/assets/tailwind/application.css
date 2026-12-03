@@ -8,13 +8,11 @@
   --color-surface: #fff;
   --color-border: #e4e4e7;
   --color-strong: #d4d4d8;
-  --color-outline: #a1a1aa;
   --color-muted: #71717a;
-  --color-subdued: #52525b;
   --color-soft: #3f3f46;
   --color-ink: #09090b;
   --color-primary: #18181b;
-  --color-primary-hover: #27272a;
+  --color-primary-hover: var(--color-zinc-800);
   --color-on-primary: #fff;
   --color-panel: #fafafa;
   --color-accent: #f4f4f5;
@@ -30,9 +28,7 @@
     --color-surface: #1b222c;
     --color-border: #36404d;
     --color-strong: #4b5668;
-    --color-outline: #4b5668;
     --color-muted: #95a1b2;
-    --color-subdued: #95a1b2;
     --color-soft: #c9d1dc;
     --color-ink: #eef2f7;
     --color-primary: #eef2f7;
@@ -55,7 +51,7 @@
   h1 { @apply text-2xl; }
   h2 { @apply text-lg; }
   h3 { @apply text-base; }
-  :focus-visible { @apply outline-2 outline-offset-2 outline-outline; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-zinc-400; }
   button:not(:disabled), select { @apply cursor-pointer; }
   dialog::backdrop { background: rgb(9 9 11 / 55%); }
 }
@@ -81,7 +77,7 @@
   .badge { @apply inline-flex items-center gap-1 rounded-full border border-transparent bg-primary px-2 py-0.5 text-xs font-medium whitespace-nowrap text-on-primary; }
   .badge-secondary { @apply bg-accent text-ink; }
   .badge-outline { @apply border-border bg-surface text-ink; }
-  .badge-dashed { @apply border-dashed border-outline bg-surface text-muted; }
+  .badge-dashed { @apply border-dashed border-zinc-400 bg-surface text-muted dark:border-strong; }
   .badge-danger { @apply border-danger-line bg-danger-soft text-danger; }
   .card { @apply rounded-lg border border-border bg-surface shadow-xs; }
   .card-header { @apply px-4 pt-4; }
