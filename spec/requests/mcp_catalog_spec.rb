@@ -62,6 +62,15 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(game.reload.controls).to eq([])
   end
 
+  it "publishes the NES Zapper only for the selected release and can restore the default" do
+    release = create(:release, dat_name: "Duck Hunt (World)")
+    override = { "controller_port_2" => "zapper" }
+    expect(mcp_tool(name: "edit_release", id: release.id, input_overrides: override)).to include("input_overrides" => override)
+    get "/v1/games/#{release.game.public_id}.json"
+    expect(response.parsed_body.fetch("releases").first.fetch("input_overrides")).to eq(override)
+    expect(mcp_tool(name: "edit_release", id: release.id, input_overrides: { controller_port_2: nil })).to include("input_overrides" => {})
+  end
+
   describe "input overrides on Lode Runner (USA)" do
     let(:sha1) { "d456fbffdf41bbba327d16cd1d776a6bdeddb586" }
     let!(:game) { create(:game, public_id: "lode-runner", title: "Lode Runner") }
