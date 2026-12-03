@@ -395,6 +395,7 @@ paths:
                       - kind
                       - title
                       - position
+                      - is_sample
                       - duration
                       - chapters
                       properties:
@@ -410,6 +411,8 @@ paths:
                           type: string
                         position:
                           type: integer
+                        is_sample:
+                          type: boolean
                         duration:
                           type: integer
                         chapters:

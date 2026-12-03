@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_140000) do
   create_table "files", force: :cascade do |t|
     t.text "sha1", null: false
     t.integer "release_id", null: false
@@ -174,6 +174,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_130000) do
     t.json "chapters", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "is_sample", default: false, null: false
     t.index ["game_id", "system", "kind", "position"], name: "index_videos_on_game_id_and_system_and_kind_and_position", unique: true
     t.index ["public_id"], name: "index_videos_on_public_id", unique: true
     t.index ["storage_key"], name: "index_videos_on_storage_key", unique: true

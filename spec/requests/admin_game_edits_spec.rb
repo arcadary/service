@@ -282,11 +282,11 @@ RSpec.describe "Admin game publishing", type: :request do
     review(videos: { video.id.to_s => { chapters: "0 | Opening" } })
     expect(response).to have_http_status(:unprocessable_content)
 
-    review(videos: { video.id.to_s => { title: "Full run", chapters: "0 | Opening\n1.25 | Finish" } })
+    review(videos: { video.id.to_s => { title: "Highlights", is_sample: "true", chapters: "0 | Opening\n1.25 | Finish" } })
     expect(response).to have_http_status(:ok)
     post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
     expect(response).to have_http_status(:see_other)
-    expect(video.reload).to have_attributes(title: "Full run", chapters: [
+    expect(video.reload).to have_attributes(title: "Highlights", is_sample: true, chapters: [
       { "start" => 0.0, "title" => "Opening" }, { "start" => 1.25, "title" => "Finish" }
     ])
   end

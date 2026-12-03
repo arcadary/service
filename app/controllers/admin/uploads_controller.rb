@@ -47,11 +47,11 @@ module Admin
       end
 
       def attachment
-        @attachment = params.permit(:release_id, :kind, :licence, :cover, :sha1, :title, :position)
+        @attachment = params.permit(:release_id, :kind, :licence, :cover, :sha1, :title, :position, :is_sample)
         {
           release_id: @attachment[:release_id].to_s, kind: @attachment[:kind].to_s, licence: @attachment[:licence].to_s.strip,
           cover: @attachment[:cover] == "1", sha1: @attachment[:sha1].to_s.strip, title: @attachment[:title].to_s.strip,
-          position: @attachment[:position].to_s
+          position: @attachment[:position].to_s, is_sample: @attachment[:is_sample] == "true"
         }
       end
 

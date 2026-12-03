@@ -65,15 +65,15 @@ RSpec.describe "Admin uploads", type: :request do
     path = admin_attach_upload_path(video_upload.public_id)
 
     get path, headers: headers
-    expect(response.body).to include("Recorded from SHA-1", file.sha1)
+    expect(response.body).to include("Recorded from SHA-1", file.sha1, "Gameplay sample", "Full playthrough")
 
     post path, params: { sha1: file.sha1, title: "First to play", position: "-1" }, headers: headers
     expect(response).to have_http_status(:unprocessable_content)
     expect(video_upload.reload.state).to eq("confirmed")
 
-    post path, params: { sha1: file.sha1, title: "First to play", position: "0" }, headers: headers
+    post path, params: { sha1: file.sha1, title: "First to play", position: "0", is_sample: "true" }, headers: headers
     expect(response).to redirect_to(admin_game_path(file.release.game.public_id, anchor: "videos"))
-    expect(file.release.game.videos.pluck(:title, :position)).to eq([ [ "First to play", 0 ], [ "Existing", 1 ] ])
+    expect(file.release.game.videos.pluck(:title, :position, :is_sample)).to eq([ [ "First to play", 0, true ], [ "Existing", 1, false ] ])
 
     post path, params: { sha1: file.sha1, title: "Duplicate" }, headers: headers
     expect(response).to have_http_status(:conflict)
