@@ -80,7 +80,7 @@ with returns `file_has_recordings`. Removal guards also return `last_file`,
    `upload_video` with the upload ID, exact recorded `sha1`, `kind: playthrough`
    and a title. For a replacement, pass the existing `video_id`. Call
    `upload_recording` with the upload ID, the `video_id` and the exact `sha1`
-   the NES recording was checked with. The new media appears on the game page as
+   the recording was checked with. The new media appears on the game page as
    soon as the tool succeeds.
 
 Confirmation and attachment return `upload_conflict` if the login differs
