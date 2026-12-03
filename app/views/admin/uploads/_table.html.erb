@@ -20,7 +20,7 @@
           <% if attachable && upload.kind == "screenshot" %>
             <%= image_tag admin_upload_preview_path(upload.public_id), alt: "", class: "aspect-4/3 w-14 min-w-14 rounded bg-panel object-contain", loading: "lazy" %>
           <% else %>
-            <span class="block aspect-4/3 w-14 min-w-14 rounded border border-dashed border-zinc-300 bg-panel"></span>
+            <span class="block aspect-4/3 w-14 min-w-14 rounded border border-dashed border-strong bg-panel"></span>
           <% end %>
         </td>
         <td class="font-mono text-xs"><%= upload.public_id %></td>
