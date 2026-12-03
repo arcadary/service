@@ -8,10 +8,13 @@
   --color-surface: #fff;
   --color-border: #e4e4e7;
   --color-strong: #d4d4d8;
+  --color-outline: #a1a1aa;
   --color-muted: #71717a;
+  --color-subdued: #52525b;
   --color-soft: #3f3f46;
   --color-ink: #09090b;
   --color-primary: #18181b;
+  --color-primary-hover: #27272a;
   --color-on-primary: #fff;
   --color-panel: #fafafa;
   --color-accent: #f4f4f5;
@@ -27,10 +30,13 @@
     --color-surface: #1b222c;
     --color-border: #36404d;
     --color-strong: #4b5668;
+    --color-outline: #4b5668;
     --color-muted: #95a1b2;
+    --color-subdued: #95a1b2;
     --color-soft: #c9d1dc;
     --color-ink: #eef2f7;
     --color-primary: #eef2f7;
+    --color-primary-hover: color-mix(in oklab, var(--color-primary) 90%, transparent);
     --color-on-primary: #10151c;
     --color-panel: #0a0d1273;
     --color-accent: #252e3a;
@@ -49,7 +55,7 @@
   h1 { @apply text-2xl; }
   h2 { @apply text-lg; }
   h3 { @apply text-base; }
-  :focus-visible { @apply outline-2 outline-offset-2 outline-strong; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-outline; }
   button:not(:disabled), select { @apply cursor-pointer; }
   dialog::backdrop { background: rgb(9 9 11 / 55%); }
 }
@@ -67,7 +73,7 @@
   .admin-content { @apply flex flex-col gap-4 p-4 md:p-6; }
   .page-head { @apply flex flex-wrap items-end justify-between gap-3; }
   .text-link { @apply underline decoration-strong underline-offset-4 hover:decoration-ink; }
-  .button { @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-transparent bg-primary px-3.5 text-sm font-medium whitespace-nowrap text-on-primary hover:bg-primary/90 disabled:cursor-default disabled:opacity-50; }
+  .button { @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-transparent bg-primary px-3.5 text-sm font-medium whitespace-nowrap text-on-primary hover:bg-primary-hover disabled:cursor-default disabled:opacity-50; }
   .button-outline { @apply border-border bg-surface text-ink hover:bg-accent; }
   .button-ghost { @apply bg-transparent text-ink hover:bg-accent; }
   .button-danger { @apply bg-red-700 text-white hover:bg-red-800; }
@@ -75,7 +81,7 @@
   .badge { @apply inline-flex items-center gap-1 rounded-full border border-transparent bg-primary px-2 py-0.5 text-xs font-medium whitespace-nowrap text-on-primary; }
   .badge-secondary { @apply bg-accent text-ink; }
   .badge-outline { @apply border-border bg-surface text-ink; }
-  .badge-dashed { @apply border-dashed border-strong bg-surface text-muted; }
+  .badge-dashed { @apply border-dashed border-outline bg-surface text-muted; }
   .badge-danger { @apply border-danger-line bg-danger-soft text-danger; }
   .card { @apply rounded-lg border border-border bg-surface shadow-xs; }
   .card-header { @apply px-4 pt-4; }
@@ -97,7 +103,7 @@
   .dialog { @apply fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100%-2rem))] overflow-auto rounded-xl border border-border bg-surface p-6 text-ink shadow-xl; }
   .sheet { @apply fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-[min(32rem,100%)] max-w-none overflow-auto border-l border-border bg-surface p-6 text-ink shadow-xl; }
   .toast { @apply fixed right-4 bottom-4 z-10 flex w-[min(24rem,calc(100%-2rem))] items-start justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 shadow-lg md:right-6 md:bottom-6; }
-  .alert { @apply rounded-lg border border-red-200 bg-red-50 p-4 text-danger; }
+  .alert { @apply rounded-lg border border-danger-line bg-danger-soft p-4 text-danger; }
   .kbd { @apply rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-xs text-muted; }
   .cover-switch { @apply relative h-5 w-9 cursor-pointer appearance-none rounded-full bg-strong after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-surface after:content-[''] checked:bg-primary checked:after:translate-x-4; }
   .home-hero { @apply grid min-h-48 place-items-center rounded-xl border border-border bg-accent p-4 sm:p-8; }
