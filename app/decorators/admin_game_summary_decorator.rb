@@ -12,6 +12,10 @@ class AdminGameSummaryDecorator
     StorageConfigurationService.media_url(key: picture.storage_key) if picture
   end
 
+  def system_labels
+    game.releases.map(&:system_label).uniq
+  end
+
   def release_count
     game.releases.size
   end
@@ -28,8 +32,10 @@ class AdminGameSummaryDecorator
     game.videos.size
   end
 
-  def status(device:)
-    statuses = game.releases.map { |release| release.public_send("#{device}_status") }.uniq
+  def status(device:, system: nil)
+    releases = game.releases
+    releases = releases.select { |release| release.system == system } if Release::SYSTEMS.key?(system)
+    statuses = releases.map { |release| release.public_send("#{device}_status") }.uniq
     statuses.size > 1 ? "mixed" : statuses.first || "unknown"
   end
 

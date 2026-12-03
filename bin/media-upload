@@ -38,13 +38,14 @@ class MediaUpload
     return false unless header.start_with?("\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".b) && header.bytesize == 24
 
     width, height = header.byteslice(16, 8).unpack("NN")
-    [ width, height ] == [ 256, 240 ] || (width.positive? && height <= 960 && width * 3 == height * 2)
+    [ [ 256, 240 ], [ 320, 223 ], [ 320, 272 ] ].include?([ width, height ]) ||
+      (width.positive? && height <= 960 && width * 3 == height * 2)
   end
 
   def self.run(args)
     case args
     in [ "screenshot", path ]
-      raise Error, "Use a native 256×240 NES PNG or a 2:3 cover PNG." unless screenshot?(path)
+      raise Error, "Use a native NES or Atari 7800 PNG, or a 2:3 cover PNG up to 960 pixels high." unless screenshot?(path)
 
       new.upload(type: "screenshot", files: [ PackageFile.new(path: path, name: "screenshot.png", type: "image/png") ])
     in [ "video", path, "--chapters", chapters ]

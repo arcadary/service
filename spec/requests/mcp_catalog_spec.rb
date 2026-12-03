@@ -134,9 +134,10 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     game = create(:game)
     sha1 = "a" * 40
     expect {
-      result = mcp_tool(name: "create_release", game_id: game.public_id, system: "nes", dat_name: "Orbit Quest (USA)",
+      result = mcp_tool(name: "create_release", game_id: game.public_id, system: "atari7800", dat_name: "Orbit Quest (USA)",
         region: "USA", revision: "Rev 1", sha1: sha1, status: "verified")
-      expect(result).to include("id" => be_a(Integer), "game_id" => game.public_id, "dat_name" => "Orbit Quest (USA)", "revision" => "Rev 1")
+      expect(result).to include("id" => be_a(Integer), "game_id" => game.public_id, "system" => "atari7800",
+        "dat_name" => "Orbit Quest (USA)", "revision" => "Rev 1")
       expect(result.fetch("files").sole).to include("sha1" => sha1, "status" => "verified")
     }.to purge_game(game.public_id).and purge_file(sha1)
   end

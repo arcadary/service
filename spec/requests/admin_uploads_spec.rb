@@ -90,6 +90,41 @@ RSpec.describe "Admin uploads", type: :request do
     expect(release.pictures).to be_empty
   end
 
+  it "attaches a screenshot and a video to the Atari release of a game with both systems" do
+    game = create(:game)
+    create(:release, game: game)
+    release = create(:release, game: game, system: "atari7800")
+    file = create(:catalog_file, release: release)
+    screenshot = confirmed_screenshot(bytes: png(width: 320, height: 272))
+    video = confirmed_upload(kind: "video", files: video_package_files)
+
+    get admin_attach_upload_path(screenshot.public_id), headers: headers
+    expect(response.body).to include("Atari 7800 · #{release.dat_name}")
+
+    post admin_attach_upload_path(screenshot.public_id),
+      params: { release_id: release.id, kind: "title", licence: "CC BY 4.0" }, headers: headers
+    expect(response).to redirect_to(admin_game_path(game.public_id, anchor: "pictures"))
+    expect(game.pictures.sole).to have_attributes(system: "atari7800", release: release, width: 320, height: 272)
+
+    post admin_attach_upload_path(video.public_id), params: { sha1: file.sha1, title: "Atari playthrough" }, headers: headers
+    expect(response).to redirect_to(admin_game_path(game.public_id, anchor: "videos"))
+    expect(game.videos.sole).to have_attributes(system: "atari7800", file: file)
+  end
+
+  it "keeps a confirmed screenshot when its pixels already belong to another system on the game" do
+    nes = create(:release)
+    atari = create(:release, game: nes.game, system: "atari7800")
+    original = upload_screenshot(release: nes)
+    upload = confirmed_screenshot
+
+    post admin_attach_upload_path(upload.public_id),
+      params: { release_id: atari.id, kind: "gameplay", licence: "CC BY 4.0", cover: "1" }, headers: headers
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(upload.reload.state).to eq("confirmed")
+    expect(atari.game.pictures.sole).to eq(original)
+    expect(atari.game.reload.cover_picture).to be_nil
+  end
+
   it "refuses to attach a confirmed video whose chapter file no longer has the WebM header" do
     file = create(:catalog_file)
     files = video_package_files

@@ -5,7 +5,7 @@ class ScreenshotService
     release = CatalogService.release(id: release_id)
     UploadService.use(upload_id: upload_id, kind: "screenshot", uploader: uploader) do |upload|
       png = decode(upload: upload, system: release.system)
-      existing = release.game.pictures.find_by(sha256: png.fetch(:sha256))
+      existing = existing_picture(release: release, sha256: png.fetch(:sha256))
       next select_cover(picture: existing, cover: cover) if existing
 
       key = "screenshots/#{release.game.public_id}/#{png.fetch(:sha256)}.png"
@@ -22,7 +22,7 @@ class ScreenshotService
       select_cover(picture: picture, cover: cover)
     end
   rescue ActiveRecord::RecordNotUnique
-    existing = release.game.pictures.find_by(sha256: png.fetch(:sha256))
+    existing = existing_picture(release: release, sha256: png.fetch(:sha256))
     return select_cover(picture: existing, cover: cover) if existing
 
     PictureCleanupJob.perform_later(key)
@@ -33,6 +33,14 @@ class ScreenshotService
   end
   private_class_method :place
 
+  def self.existing_picture(release:, sha256:)
+    picture = release.game.pictures.find_by(sha256: sha256)
+    raise Picture::TargetMismatch if picture && picture.system != release.system
+
+    picture
+  end
+  private_class_method :existing_picture
+
   def self.select_cover(picture:, cover:)
     picture.game.update!(cover_picture: picture) if cover
     picture
@@ -40,7 +48,7 @@ class ScreenshotService
   private_class_method :select_cover
 
   def self.preview(upload:)
-    decode(upload: upload, system: "nes").fetch(:bytes)
+    decode(upload: upload).fetch(:bytes)
   end
 
   def self.update(picture_id:, kind: nil, position: nil, licence: nil)
@@ -97,14 +105,14 @@ class ScreenshotService
   end
 
   def self.check(upload:)
-    decode(upload: upload, system: "nes")
+    decode(upload: upload)
   rescue Picture::InvalidImage
     raise Upload::Rejected, "invalid_png"
   end
 
   def self.expire(upload:); end
 
-  def self.decode(upload:, system:)
+  def self.decode(upload:, system: nil)
     raise Upload::Rejected, "unexpected_file_count" unless upload.files.one?
 
     bytes = UploadStorageService.read(upload: upload, name: upload.files.sole.name)

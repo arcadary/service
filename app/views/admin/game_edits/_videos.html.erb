@@ -14,7 +14,7 @@
   <% @game.videos.each do |video| %>
     <% key = "draft[videos][#{video.id}]" %>
     <% input = @draft.dig(:videos, video.id.to_s.to_sym) || {} %>
-    <%= render CardComponent.new(title: video.title, description: "#{video.system.upcase} · #{distance_of_time_in_words(video.duration)} · #{pluralize(video.chapters.size, 'chapter')}") do %>
+    <%= render CardComponent.new(title: video.title, description: "#{Release.system_label(video.system)} · #{distance_of_time_in_words(video.duration)} · #{pluralize(video.chapters.size, 'chapter')}") do %>
       <div class="space-y-3">
         <details name="video-previews" data-controller="video-preview" data-action="toggle->video-preview#toggle">
           <summary class="cursor-pointer text-sm font-medium">Preview video</summary>

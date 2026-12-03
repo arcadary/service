@@ -46,17 +46,18 @@ returns `target_mismatch`. Moving or removing a file a recording was checked
 with returns `file_has_recordings`. Removal guards also return `last_file`,
 `file_has_videos` or `release_in_use`.
 
-### Curate one NES release at a time
+### Curate one release at a time
 
 1. Search for the game and release first, including a lookup by SHA-1 if known.
-2. Use the local No-Intro NES DAT in the Arcadary reference-material checkout
-   (`catalog/no-intro/Nintendo - Nintendo Entertainment System.dat`) as a
-   reference. Propose the exact entry name for `dat_name`, the region and the
-   revision, including any absent values. Wait for Ben to confirm all three
+2. Use the pinned No-Intro DAT for the system as a reference. Propose the exact
+   entry name for `dat_name`, the region and the revision, including any absent
+   values. Wait for Ben to confirm all three
    for this release before creating any records for it.
-3. Create the game if needed, then create the release with its first SHA-1.
-   For NES, hash the ROM without the 16-byte iNES header. Send the checksum
-   only. Record each additional equivalent checksum separately with its reason.
+3. Create the game if needed, then create the release with its system
+   (`nes` or `atari7800`) and first SHA-1. For NES, hash the ROM without the
+   16-byte iNES header. For Atari 7800, use the No-Intro SHA-1 for the exact
+   `.a78` file or headerless ROM payload. Send the checksum only. Record each
+   additional equivalent checksum separately with its reason.
 
 ## Uploads and media
 
@@ -76,7 +77,7 @@ with returns `file_has_recordings`. Removal guards also return `last_file`,
    `upload_video` with the upload ID, exact recorded `sha1`, `kind: playthrough`
    and a title. For a replacement, pass the existing `video_id`. Call
    `upload_recording` with the upload ID, the `video_id` and the exact `sha1`
-   the recording was checked with. The new media appears on the game page as
+   the NES recording was checked with. The new media appears on the game page as
    soon as the tool succeeds.
 
 Confirmation and attachment return `upload_conflict` if the login differs
@@ -121,8 +122,10 @@ cue rounded up to whole seconds. Replace the package to change chapter starts
 or count. Replacement and removal delete the old package and purge its cached
 files.
 
-A screenshot upload accepts one PNG that decodes successfully inside the NES
-size limit.
+A screenshot upload accepts one PNG up to 1024 pixels wide and 960 pixels high.
+The source release determines the screenshot's system. Uploading the same
+picture again on that system returns the existing picture. Attaching identical
+pixels from the same game to a different system returns `target_mismatch`.
 
 ### Recordings
 
@@ -161,7 +164,8 @@ fnox exec -- bin/media-upload video recording.mp4 --chapters chapters.txt
 fnox exec -- bin/media-upload recording recording.json
 ```
 
-Capture gallery screenshots at native 256×240 without scaling or filters.
+Capture gallery screenshots at native resolution without scaling or filters.
+The helper accepts NES at 256×240 and Atari 7800 at 320×223 (NTSC) or 320×272 (PAL).
 The helper also accepts a 2:3 PNG up to 960 pixels high for a Library cover.
 Attach a confirmed portrait as a gameplay screenshot and select its ID with
 `edit_game` and `cover_picture_id`. Keep the original gallery images.

@@ -14,7 +14,7 @@ RSpec.describe "Admin games", type: :request do
     allow(ENV).to receive(:[]).with("VALIDATION_REVIEWER_PASSWORD").and_return("test-password")
   end
 
-  it "finds by title, developer, and exact headerless SHA-1" do
+  it "finds by title, developer, and exact SHA-1" do
     [ "example quest", "quest studio", file.sha1.upcase ].each do |query|
       get admin_games_path, params: { query: query }, headers: headers
       expect(response).to have_http_status(:ok)
@@ -31,6 +31,19 @@ RSpec.describe "Admin games", type: :request do
     get admin_games_path, params: { verification: "deck:works", missing: "about" }, headers: headers
     expect(response.body).to include(other.title)
     expect(response.body).not_to include(game.title)
+  end
+
+  it "filters verification on the selected system when a game has releases on both" do
+    create(:release, game: game, system: "atari7800")
+    other_release.update!(system: "atari7800", machine_status: "works")
+
+    get admin_games_path, params: { system: "atari7800", verification: "machine:works" }, headers: headers
+    expect(response.body).to include(other.title)
+    expect(response.body).not_to include(game.title)
+
+    get admin_games_path, params: { system: "atari7800", verification: "machine:unknown" }, headers: headers
+    expect(response.body).to include(game.title, "Steam Machine: Unknown")
+    expect(response.body).not_to include(other.title)
   end
 
   it "shows both device statuses and attached media counts for each game" do

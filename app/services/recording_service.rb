@@ -19,7 +19,7 @@ class RecordingService
     release = file.release
     video = Video.find_by(public_id: video_id)
     raise Video::NotFound unless video
-    raise Video::TargetMismatch unless release.game_id == video.game_id && release.system == video.system
+    raise Video::TargetMismatch unless release.game_id == video.game_id && release.system == SYSTEM && video.system == SYSTEM
 
     UploadService.use(upload_id: upload_id, kind: "recording", uploader: uploader) do |upload|
       attributes = parse(bytes: staged(upload: upload))

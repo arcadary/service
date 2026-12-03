@@ -39,7 +39,7 @@ class AdminUploadsService
   end
 
   def self.targets(game_query:)
-    releases = Release.where(system: "nes").joins(:game)
+    releases = Release.where(system: Release::SYSTEMS.keys).joins(:game)
     releases = releases.merge(Game.matching(game_query, :title, :public_id)) if game_query.present?
     releases.order("games.title", :dat_name).includes(:game, :files).limit(TARGET_LIMIT)
   end
@@ -48,13 +48,13 @@ class AdminUploadsService
     upload = ready(upload_id: upload_id)
     if upload.kind == "screenshot"
       release = CatalogService.release(id: release_id)
-      raise InvalidTarget unless release.system == "nes"
+      raise InvalidTarget unless Release::SYSTEMS.key?(release.system)
 
       ScreenshotService.create(upload_id: upload.public_id, release_id: release.id, kind: kind,
         licence: licence, uploader: actor, cover: cover)
     else
       file = CatalogService.file(sha1: sha1.downcase)
-      raise InvalidTarget unless file.release.system == "nes"
+      raise InvalidTarget unless Release::SYSTEMS.key?(file.release.system)
 
       VideoService.create(upload_id: upload.public_id, sha1: file.sha1, kind: "playthrough",
         title: title, position: position_number(position), uploader: actor)

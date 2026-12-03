@@ -2,8 +2,10 @@ require "zlib"
 
 class ScreenshotPngService
   DECODE_LOCK = Mutex.new
+  UPLOAD_LIMIT = [ 1024, 960 ].freeze
   LIMITS = {
-    "nes" => [ 1024, 960 ], "snes" => [ 2048, 1912 ], "gb" => [ 640, 576 ], "gbc" => [ 640, 576 ],
+    "nes" => UPLOAD_LIMIT, "atari7800" => UPLOAD_LIMIT,
+    "snes" => [ 2048, 1912 ], "gb" => [ 640, 576 ], "gbc" => [ 640, 576 ],
     "megadrive" => [ 1280, 1920 ], "pcengine" => [ 2048, 960 ], "atari2600" => [ 640, 768 ], "c64" => [ 1536, 1088 ]
   }.freeze
   SIGNATURE = "\x89PNG\r\n\x1a\n".b.freeze
@@ -67,7 +69,7 @@ class ScreenshotPngService
     end
 
     def validate_dimensions(dimensions)
-      dimensions.zip(LIMITS.fetch(@system, LIMITS.fetch("nes"))).each do |value, maximum|
+      dimensions.zip(LIMITS.fetch(@system, UPLOAD_LIMIT)).each do |value, maximum|
         raise Picture::InvalidImage unless value.positive? && value <= maximum
       end
     end

@@ -1,7 +1,7 @@
 <div class="space-y-4">
   <div>
     <h2>Releases</h2>
-    <p class="text-muted">The game's year is the earliest release year. Register file SHA-1s without the 16-byte iNES header.</p>
+    <p class="text-muted">The game's year is the earliest release year.</p>
   </div>
 
   <%= render "verification", releases: @game.releases if @game.releases.any? %>
@@ -13,7 +13,7 @@
   <% @game.releases.each do |release| %>
     <% key = "draft[releases][#{release.id}]" %>
     <% draft = @draft.dig(:releases, release.id.to_s.to_sym) || {} %>
-    <%= render CardComponent.new(title: release.dat_name, description: "#{release.system.upcase} · Release ##{release.id}") do %>
+    <%= render CardComponent.new(title: release.dat_name, description: "#{release.system_label} · Release ##{release.id}") do %>
       <div class="space-y-4">
         <%= render "release_fields", key: key, draft: draft, release: release %>
         <div>
@@ -46,16 +46,16 @@
             <% end %>
           <% end %>
         </div>
-        <%= render "add_file", key: "#{key}[add_file]", draft: draft.fetch(:add_file, {}) %>
+        <%= render "add_file", key: "#{key}[add_file]", draft: draft.fetch(:add_file, {}), system: release.system %>
       </div>
     <% end %>
   <% end %>
 
-  <details class="card p-4" <%= "open" if @game.releases.empty? || @draft[:new_release].present? && @draft[:new_release].values.any?(&:present?) %>>
+  <details class="card p-4" <%= "open" if @game.releases.empty? || @draft.fetch(:new_release, {}).except(:system).values.any?(&:present?) %>>
     <summary class="cursor-pointer font-semibold">Add release</summary>
     <div class="mt-3 space-y-3">
       <%= render "release_fields", key: "draft[new_release]", draft: @draft.fetch(:new_release, {}), release: Release.new %>
-      <%= render "add_file", key: "draft[new_release][add_file]", draft: @draft.dig(:new_release, :add_file) || {} %>
+      <%= render "add_file", key: "draft[new_release][add_file]", draft: @draft.dig(:new_release, :add_file) || {}, system: nil %>
     </div>
   </details>
 </div>

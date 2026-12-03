@@ -6,6 +6,7 @@
     <thead>
       <tr>
         <th scope="col">Release</th>
+        <th scope="col">System</th>
         <% layers.each do |layer| %>
           <th scope="col"><%= Release::LAYER_LABELS.fetch(Release::VERIFICATION_LAYERS.fetch(layer)) %></th>
         <% end %>
@@ -15,6 +16,7 @@
       <% releases.each do |release| %>
         <tr data-verification-url="<%= admin_release_verification_path(@game.public_id, release.id) %>">
           <th scope="row" class="align-top font-medium"><%= release.dat_name %></th>
+          <td class="align-top"><%= release.system_label %></td>
           <% layers.each do |layer| %>
             <% prefix = Release::VERIFICATION_LAYERS.fetch(layer) %>
             <% label = Release::LAYER_LABELS.fetch(prefix) %>

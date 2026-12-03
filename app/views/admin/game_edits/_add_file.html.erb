@@ -1,7 +1,10 @@
+<% checksum_help = { "nes" => "NES uses the ROM SHA-1 with the 16-byte iNES header removed.",
+  "atari7800" => "Atari 7800 uses the No-Intro SHA-1 for the exact .a78 file or headerless ROM payload." } %>
+<% hint = system ? checksum_help[system] : checksum_help.values.join(" ") %>
 <details class="rounded-lg border border-border p-3" <%= "open" if draft[:sha1].present? %>>
   <summary class="cursor-pointer font-medium">Add SHA-1</summary>
   <div class="mt-3 grid gap-3 lg:grid-cols-2">
-    <%= render "editor_field", key: key, name: :sha1, label: "Headerless SHA-1", value: draft[:sha1],
+    <%= render "editor_field", key: key, name: :sha1, label: "SHA-1", value: draft[:sha1], hint: hint,
       options: { maxlength: 40, autocomplete: "off", spellcheck: false } %>
     <%= render "editor_field", key: key, name: :status, label: "Known-copy status", value: draft.fetch(:status, "unverified"),
       type: :select, choices: [["Unverified", "unverified"], ["Known good copy", "verified"]] %>

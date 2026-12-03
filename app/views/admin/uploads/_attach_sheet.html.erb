@@ -30,7 +30,7 @@
         <%= hidden_field_tag :game, @game_query.presence, id: nil %>
         <%= hidden_field_tag :query, @query.presence, id: nil %>
         <% if screenshot %>
-          <% options = @targets.map { |release| ["#{release.game.title} · #{release.dat_name}", release.id] } %>
+          <% options = @targets.map { |release| ["#{release.game.title} · #{release.system_label} · #{release.dat_name}", release.id] } %>
           <%= render FieldComponent.new(label: "From release", id: "attach-release") do %>
             <%= select_tag :release_id, options_for_select(options, input[:release_id]), id: "attach-release", class: "input",
               include_blank: "Choose the release", required: true %>
@@ -47,7 +47,7 @@
             <%= check_box_tag :cover, "1", input[:cover] == "1", class: "cover-switch", role: "switch" %>
           </label>
         <% else %>
-          <% files = @targets.flat_map { |release| release.files.map { |file| ["#{release.game.title} · #{release.dat_name} · #{file.sha1}", file.sha1] } } %>
+          <% files = @targets.flat_map { |release| release.files.map { |file| ["#{release.game.title} · #{release.system_label} · #{release.dat_name} · #{file.sha1}", file.sha1] } } %>
           <%= render FieldComponent.new(label: "Recorded from SHA-1", id: "attach-sha1") do %>
             <%= select_tag :sha1, options_for_select(files, input[:sha1]), id: "attach-sha1", class: "input",
               include_blank: "Choose the recorded file", required: true %>
