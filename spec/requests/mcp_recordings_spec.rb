@@ -1,0 +1,73 @@
+require "rails_helper"
+require_relative "../support/recording_helpers"
+
+RSpec.describe "Playthrough recordings over MCP", type: :request do
+  include ActiveJob::TestHelper
+  include RecordingHelpers
+
+  before do
+    host! "localhost"
+    stub_admin_credentials
+  end
+
+  def stage_recording(source)
+    upload_id = mcp_tool(name: "request_upload", type: "recording").fetch("upload_id")
+    put_upload_file("/v1/uploads/#{upload_id}/files/recording.json", bytes: JSON.generate(source), content_type: "application/json")
+    expect(response).to have_http_status(:ok)
+    expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "checking")
+    perform_enqueued_jobs(only: UploadCheckJob)
+    upload_id
+  end
+
+  it "publishes a recording for a video and release, replaces it under a new ID and removes it" do
+    file = create(:catalog_file)
+    video = published_video(file: file)
+    game_route = "/v1/games/#{file.release.game.public_id}.json"
+    get game_route
+    etag = response.headers.fetch("ETag")
+    attach = { name: "upload_recording", video_id: video.public_id, sha1: file.sha1 }
+
+    first = mcp_tool(**attach, upload_id: stage_recording(recording_source))
+    expect(first).to eq("id" => first.fetch("id"), "release_id" => file.release_id, "sha1" => file.sha1, "core_version" => "0.9.9", "frames" => 12)
+    expect(mcp_tool(name: "list_videos", game_id: file.release.game.public_id).sole.fetch("recordings")).to eq([ first ])
+    get "/v1/recordings/#{first.fetch("id")}.json"
+    expect(response.parsed_body).to eq(recording_document.merge("id" => first.fetch("id"), "video_id" => video.public_id))
+    get game_route, headers: { "If-None-Match" => etag }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.dig("releases", 0, "recordings")).to eq([ { "id" => first.fetch("id"), "video_id" => video.public_id } ])
+
+    longer = recording_source.fetch("chapters") + [ { "runs" => [ [ 1, 8 ] ], "pictureSha1" => "4" * 40 } ]
+    second = mcp_tool(**attach, upload_id: stage_recording(recording_source(chapters: longer)))
+    expect(second).to include("frames" => 20)
+    expect(second.fetch("id")).not_to eq(first.fetch("id"))
+    get "/v1/recordings/#{first.fetch("id")}.json"
+    expect(response).to have_http_status(:not_found)
+    get game_route
+    expect(response.parsed_body.dig("releases", 0, "recordings").pluck("id")).to eq([ second.fetch("id") ])
+
+    expect(mcp_tool(name: "remove_recording", recording_id: second.fetch("id"))).to eq(second)
+    get game_route
+    expect(response.parsed_body.dig("releases", 0, "recordings")).to eq([])
+    expect(mcp_tool(name: "remove_recording", recording_id: second.fetch("id"))).to eq("code" => "not_found")
+  end
+
+  it "stages a recording without media storage and rejects one the launcher could not replay" do
+    allow(Rails.application.config.x).to receive(:media_base_url).and_return(nil)
+    expect(mcp_tool(name: "request_upload", type: "screenshot")).to eq("code" => "uploads_disabled")
+
+    upload_id = stage_recording(recording_source(options: { "mesen_overclock" => "enabled" }))
+    expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "rejected", "rejection_reason" => "unsupported_options")
+    upload_id = stage_recording(recording_source(videoStart: 4))
+    expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "rejected", "rejection_reason" => "invalid_video_start")
+  end
+
+  it "keeps a confirmed recording when the file belongs to another game than the video" do
+    video = published_video(file: create(:catalog_file))
+    upload_id = stage_recording(recording_source)
+
+    expect(mcp_tool(name: "upload_recording", upload_id: upload_id, video_id: video.public_id, sha1: create(:catalog_file).sha1))
+      .to eq("code" => "target_mismatch")
+    expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "confirmed")
+    expect(Recording.count).to eq(0)
+  end
+end

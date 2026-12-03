@@ -12,6 +12,7 @@ class VideoDecorator
   end
 
   def self.admin(video)
-    decorate(video).merge("sha1" => video.file.sha1, "uploader" => video.upload.uploader)
+    decorate(video).merge("sha1" => video.file.sha1, "uploader" => video.upload.uploader,
+      "recordings" => video.recordings.map { |recording| RecordingDecorator.admin(recording) })
   end
 end

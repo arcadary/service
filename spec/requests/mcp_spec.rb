@@ -90,7 +90,8 @@ RSpec.describe "Authenticated catalog MCP", type: :request do
     discovered = mcp_rpc(method: "tools/list").dig("result", "tools")
     expect(discovered.map { |entry| entry.fetch("name") }).to eq(%w[search_games search_releases get_game get_release create_game edit_game create_release
       edit_release add_file move_file remove_file remove_release set_verification request_upload confirm_upload upload_screenshot upload_video
-      list_screenshots approve_screenshot update_screenshot remove_screenshot list_videos update_video remove_video])
+      upload_recording list_screenshots approve_screenshot update_screenshot remove_screenshot list_videos update_video remove_video
+      remove_recording])
     removals = discovered.select { |entry| %w[remove_file remove_release].include?(entry.fetch("name")) }
     expect(removals.map { |entry| entry.dig("annotations", "destructiveHint") }).to eq([ true, true ])
     inputs = discovered.map { |entry| entry.fetch("inputSchema").fetch("properties") }

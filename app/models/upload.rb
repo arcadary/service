@@ -18,8 +18,10 @@ class Upload < ApplicationRecord
   LIMITS = {
     "screenshot" => { file_bytes: { "image/png" => 1.megabyte }, upload_bytes: 1.megabyte, files: 1 },
     "video" => { file_bytes: { "text/vtt" => 1.megabyte, "video/webm" => 480.megabytes },
-                 upload_bytes: 2.gigabytes, files: 1 + Video::CHAPTER_CUES }
+                 upload_bytes: 2.gigabytes, files: 1 + Video::CHAPTER_CUES },
+    "recording" => { file_bytes: { "application/json" => Recording::FILE_BYTES }, upload_bytes: Recording::FILE_BYTES, files: 1 }
   }.freeze
+  MEDIA_KINDS = %w[screenshot video].freeze
 
   has_many :files, -> { order(:name) }, class_name: "UploadFile", dependent: :delete_all, inverse_of: :upload
 

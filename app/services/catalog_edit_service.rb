@@ -21,6 +21,7 @@ class CatalogEditService
       file = CatalogService.file(sha1: sha1)
       target = CatalogService.release(id: release_id)
       raise InvalidInput if file.release_id == target.id
+      raise CatalogFile::HasRecordings if file.recordings.exists?
       if file.videos.exists? && (file.release.game_id != target.game_id || file.release.system != target.system)
         raise Video::TargetMismatch
       end
@@ -34,6 +35,7 @@ class CatalogEditService
     CatalogFile.transaction do
       file = CatalogService.file(sha1: sha1)
       raise CatalogFile::HasVideos if file.videos.exists?
+      raise CatalogFile::HasRecordings if file.recordings.exists?
       raise CatalogFile::LastFile unless file.release.files.where.not(id: file.id).exists?
 
       file.destroy!

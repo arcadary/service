@@ -18,8 +18,8 @@ authenticated upload URLs for binary content. A tool returns either
 | `create_release` | Supply `game_id`, `system: nes`, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year and publisher are optional. The release and its first file are saved together. |
 | `edit_release` | Supply the release `id` and changes to `dat_name`, region, revision, label, year or publisher. Null clears optional fields. The DAT entry name must be unique on the system. |
 | `add_file` | Add a lowercase SHA-1 with `status` and a required equivalence `note`. The file's source is `admin`. |
-| `move_file` | Supply `sha1`, the destination `release_id` and a `note` explaining why it belongs there. The destination must differ from the current release. A file with a recorded video can only move within the same game and system. |
-| `remove_file` | Supply `sha1`. Keep the last file of each release and any file with a recorded video. |
+| `move_file` | Supply `sha1`, the destination `release_id` and a `note` explaining why it belongs there. The destination must differ from the current release. A file with a recorded video can only move within the same game and system. A file a recording was checked with stays on its release. |
+| `remove_file` | Supply `sha1`. Keep the last file of each release and any file with a recorded video or a recording checked with it. |
 | `remove_release` | Supply `release_id`. The release must have no files or pictures and all three verification results must be `unknown`. Moving the last file can empty a release. |
 | `set_verification` | Supply the release ID and exact file SHA-1. Overwrite the current result for `emulator`, `steam_machine` or `steam_deck`. |
 
@@ -33,7 +33,8 @@ specific to the SHA-1.
 A duplicate or invalid game ID, duplicate DAT entry name or SHA-1, or move to
 the current release returns `invalid_input`. A concurrent unique-key collision
 returns `conflict`. A move that crosses a recorded video's game or system
-returns `target_mismatch`. Removal guards return `last_file`,
+returns `target_mismatch`. Moving or removing a file a recording was checked
+with returns `file_has_recordings`. Removal guards also return `last_file`,
 `file_has_videos` or `release_in_use`.
 
 ### Curate one NES release at a time
@@ -50,7 +51,7 @@ returns `target_mismatch`. Removal guards return `last_file`,
 
 ## Uploads and media
 
-1. Call `request_upload` with `type` (`screenshot` or `video`). The service
+1. Call `request_upload` with `type` (`screenshot`, `video` or `recording`). The service
    records the Basic username as the uploader. The upload ID expires after
    24 hours.
 2. PUT each file to `upload_url` plus its package-relative name. Use the
@@ -64,8 +65,10 @@ returns `target_mismatch`. Removal guards return `last_file`,
 4. Using the same Basic username, call `upload_screenshot` with the upload ID,
    release ID, `kind` (`title` or `gameplay`) and image `licence`. Call
    `upload_video` with the upload ID, exact recorded `sha1`, `kind: playthrough`
-   and a title. For a replacement, pass the existing `video_id`. The new media
-   appears on the game page as soon as the tool succeeds.
+   and a title. For a replacement, pass the existing `video_id`. Call
+   `upload_recording` with the upload ID, the `video_id` and the exact `sha1`
+   the recording was checked with. The new media appears on the game page as
+   soon as the tool succeeds.
 
 Confirmation and attachment return `upload_conflict` if the login differs
 from the stored uploader. Stage the media again if a pending upload still has
@@ -78,7 +81,10 @@ within the game, system and kind. A screenshot changing kind goes last in
 the new kind by default. An out-of-range screenshot position returns
 `invalid_input`. Use `remove_screenshot` or `remove_video` to withdraw
 media and queue storage deletion and CDN invalidation. Recording file identity
-and uploader are only in admin responses.
+and uploader are only in admin responses. `list_videos` shows each video's
+recordings as `{id, release_id, sha1, core_version, frames}`. Use
+`remove_recording` with that `id` as `recording_id` to withdraw one.
+Removing a video removes its recordings.
 
 Find a screenshot or cover by `id` and `review_status` in `list_screenshots`.
 Use `pending` to identify a picture awaiting review. A null status means the
@@ -109,6 +115,31 @@ files.
 A screenshot upload accepts one PNG that decodes successfully inside the NES
 size limit.
 
+### Recordings
+
+A recording upload accepts one `recording.json` file as `application/json`,
+up to 4 MiB, in the format the playthrough tooling writes. The service reads
+these fields and ignores every other key:
+
+| Field | Accepted |
+| --- | --- |
+| `system` | `nes` |
+| `coreName`, `coreVersion` | `Mesen` and a plain version of up to 32 letters, digits, `.`, `+` or `-` |
+| `options` | Absent or `{}` |
+| `chapters` | 1 to 1024 chapters. Each has `runs`, a non-empty list of `[buttons, frames]` with the player-one RetroPad bitmask from 0 to 65535 and at least one frame, and `pictureSha1`, 40 lowercase hexadecimal digits for the picture after the chapter's last frame. At most 8,000,000 frames in total. |
+| `videoStart` | The number of frames run before the first filmed chapter: 0 or the frame count at which a later chapter starts |
+
+Confirmation rejects the upload with `invalid_recording_file`,
+`unsupported_system`, `unsupported_core`, `unsupported_options`,
+`invalid_recording_chapters` or `invalid_video_start`. A body that is not
+JSON is refused at the PUT with HTTP 400. `upload_recording` stores the runs
+joined from power-on, one checkpoint per chapter, the core name and version
+and the video start. It drops `media`, `game` and `gameSha1`. The recording
+belongs to the video and to the release of the given `sha1`, which must be on
+the video's game and system or the tool returns `target_mismatch`. Attaching
+to a video and release that already have a recording replaces it under a new
+ID. Staging a recording does not need media storage.
+
 ### Upload local media
 
 Supply the Basic header through `ARCADARY_CATALOG_AUTHORIZATION`. Use `ARCADARY_CATALOG_BASE_URL`
@@ -118,6 +149,7 @@ to override the default origin `https://api.arcadary.org`, for example
 ```sh
 fnox exec -- bin/media-upload screenshot title.png
 fnox exec -- bin/media-upload video recording.mp4 --chapters chapters.txt
+fnox exec -- bin/media-upload recording recording.json
 ```
 
 Capture gallery screenshots at native 256×240 without scaling or filters.
@@ -139,5 +171,5 @@ start to the next start or the end of the recording.
 The helper creates a lease, sends each file with its part digests, checks the
 received offset after a transfer interruption, and polls for confirmation.
 It prints the upload ID on stdout and exits unsuccessfully if the service
-rejects it. To publish a confirmed upload, pass its ID to `upload_screenshot`
-or `upload_video` under the same Basic login.
+rejects it. To publish a confirmed upload, pass its ID to `upload_screenshot`,
+`upload_video` or `upload_recording` under the same Basic login.

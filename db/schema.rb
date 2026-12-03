@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_123000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
   create_table "files", force: :cascade do |t|
     t.text "sha1", null: false
     t.integer "release_id", null: false
@@ -77,6 +77,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_123000) do
     t.check_constraint "kind IN ('title', 'gameplay')", name: "pictures_kind"
   end
 
+  create_table "recordings", force: :cascade do |t|
+    t.text "public_id", null: false
+    t.integer "video_id", null: false
+    t.integer "release_id", null: false
+    t.integer "file_id", null: false
+    t.text "core_name", null: false
+    t.text "core_version", null: false
+    t.integer "video_start", null: false
+    t.integer "frames", null: false
+    t.json "inputs", null: false
+    t.json "checkpoints", null: false
+    t.text "uploader", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["file_id"], name: "index_recordings_on_file_id"
+    t.index ["public_id"], name: "index_recordings_on_public_id", unique: true
+    t.index ["release_id"], name: "index_recordings_on_release_id"
+    t.index ["video_id", "release_id"], name: "index_recordings_on_video_id_and_release_id", unique: true
+    t.check_constraint "frames > 0 AND video_start >= 0 AND video_start < frames", name: "recordings_frames"
+  end
+
   create_table "releases", force: :cascade do |t|
     t.integer "game_id", null: false
     t.text "system", null: false
@@ -133,7 +154,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_123000) do
     t.datetime "updated_at", null: false
     t.index ["expires_at"], name: "index_uploads_on_expires_at"
     t.index ["public_id"], name: "index_uploads_on_public_id", unique: true
-    t.check_constraint "kind IN ('screenshot', 'video')", name: "uploads_kind"
+    t.check_constraint "kind IN ('screenshot', 'video', 'recording')", name: "uploads_kind"
     t.check_constraint "state IN ('open', 'checking', 'confirmed', 'rejected', 'used')", name: "uploads_state"
   end
 
@@ -162,6 +183,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_123000) do
   add_foreign_key "pictures", "games"
   add_foreign_key "pictures", "releases"
   add_foreign_key "pictures", "uploads"
+  add_foreign_key "recordings", "files"
+  add_foreign_key "recordings", "releases"
+  add_foreign_key "recordings", "videos"
   add_foreign_key "releases", "games"
   add_foreign_key "upload_files", "uploads"
   add_foreign_key "videos", "files"

@@ -8,6 +8,7 @@ module Admin
     rescue_from ActiveRecord::RecordInvalid, with: :show_validation_error
     rescue_from ActiveRecord::RecordNotUnique, with: -> { show_error("That catalog entry already exists.", status: :conflict) }
     rescue_from Video::TargetMismatch, with: -> { show_error("This SHA-1 has a video on its current game and cannot move to another game or system.") }
+    rescue_from CatalogFile::HasRecordings, with: -> { show_error("This SHA-1 has a recording checked with it. Remove the recording before moving it.") }
     rescue_from Video::InvalidInput, with: -> { show_error("The video position must be within the list.") }
     rescue_from Video::InvalidChapters, with: -> { show_error("Chapters need increasing start times within the video and a title on each line.") }
     rescue_from CatalogFile::InvalidSha1, with: -> { show_error("Enter a 40-digit hexadecimal SHA-1.") }

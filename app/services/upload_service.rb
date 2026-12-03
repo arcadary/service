@@ -13,7 +13,7 @@ class UploadService
   def self.create(kind:, uploader:)
     raise Upload::InvalidInput unless Upload::LIMITS.key?(kind)
 
-    StorageConfigurationService.require_storage!
+    StorageConfigurationService.require_storage! if Upload::MEDIA_KINDS.include?(kind)
     Upload.create!(kind: kind, state: "open", uploader: uploader, expires_at: Upload::LIFETIME.from_now)
   end
 
@@ -96,7 +96,7 @@ class UploadService
   private_class_method :require_uploader!
 
   def self.handler(upload:)
-    { "screenshot" => ScreenshotService, "video" => VideoService }.fetch(upload.kind)
+    { "screenshot" => ScreenshotService, "video" => VideoService, "recording" => RecordingService }.fetch(upload.kind)
   end
   private_class_method :handler
 

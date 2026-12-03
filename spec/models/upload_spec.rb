@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe Upload, type: :model do
   it { is_expected.to have_many(:files).class_name("UploadFile").dependent(:delete_all) }
-  it { is_expected.to validate_inclusion_of(:kind).in_array(%w[screenshot video]) }
+  it { is_expected.to validate_inclusion_of(:kind).in_array(%w[screenshot video recording]) }
   it { is_expected.to validate_inclusion_of(:state).in_array(Upload::STATES) }
 end
 

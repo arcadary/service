@@ -27,6 +27,7 @@ class McpCatalogToolsService
     CatalogFile::InvalidSha1 => "invalid_input", CatalogEditService::InvalidInput => "invalid_input",
     ActiveRecord::RecordInvalid => "invalid_input", ActiveRecord::RecordNotUnique => "conflict",
     CatalogFile::LastFile => "last_file", CatalogFile::HasVideos => "file_has_videos",
+    CatalogFile::HasRecordings => "file_has_recordings",
     Release::InUse => "release_in_use", Video::TargetMismatch => "target_mismatch"
   }.freeze
   TOOLS = {
@@ -71,11 +72,11 @@ class McpCatalogToolsService
       optional: %w[size], output: ADMIN_FILE, annotations: NEW
     },
     "move_file" => {
-      description: "Move a SHA-1 to another release and record why it belongs there. A recorded video prevents moving it to another game or system.",
+      description: "Move a SHA-1 to another release and record why it belongs there. A recorded video prevents moving it to another game or system, and a recording checked with it prevents any move.",
       input: { sha1: SCHEMA::SHA1, release_id: POSITIVE_INTEGER, note: TEXT }, output: ADMIN_FILE, annotations: REMOVE
     },
     "remove_file" => {
-      description: "Remove a SHA-1 that has no recorded videos and is not the release's last file.",
+      description: "Remove a SHA-1 that has no recorded videos or recordings and is not the release's last file.",
       input: { sha1: SCHEMA::SHA1 }, output: ADMIN_FILE, annotations: REMOVE
     },
     "remove_release" => {
@@ -100,7 +101,7 @@ class McpCatalogToolsService
   def self.perform(tool:, input:)
     case tool
     when "search_games" then search(scope: Game.all, **input) { |game| { "id" => game.public_id, "title" => game.title } }
-    when "search_releases" then search(scope: Release.joins(:game).includes(:game, :files), **input) { |release| release_json(release: release) }
+    when "search_releases" then search(scope: Release.joins(:game).includes(:game, :files, recordings: :video), **input) { |release| release_json(release: release) }
     when "get_game" then game_json(game: get_game(**input))
     when "get_release" then release_json(release: get_release(**input))
     when "create_game" then game_json(game: CatalogEditService.create_game(attributes: input))

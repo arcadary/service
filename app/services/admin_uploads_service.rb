@@ -26,7 +26,7 @@ class AdminUploadsService
 
   def self.ready(upload_id:)
     upload = UploadService.find_by(upload_id: upload_id)
-    raise NotReady unless upload.state == "confirmed"
+    raise NotReady unless upload.state == "confirmed" && Upload::MEDIA_KINDS.include?(upload.kind)
 
     upload
   end

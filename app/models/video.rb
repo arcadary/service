@@ -11,6 +11,7 @@ class Video < ApplicationRecord
   belongs_to :game, touch: true
   belongs_to :file, class_name: "CatalogFile", inverse_of: :videos
   belongs_to :upload
+  has_many :recordings, -> { order(:id) }, dependent: :destroy, inverse_of: :video
 
   attribute :public_id, :string, default: -> { SecureRandom.uuid }
   attr_readonly :public_id
