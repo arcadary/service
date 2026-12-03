@@ -4,6 +4,7 @@ module InputOverrides
   DEFAULT_LABEL = "Emulator default".freeze
   REGISTRY = {
     "nes" => {
+      "controller_port_2" => { label: "Controller port 2", values: { "zapper" => "NES Zapper (gamepad aim)" } },
       "expansion_port" => { label: "Expansion port", values: { "none" => "Nothing connected (disable the expansion device)" } }
     }
   }.freeze
