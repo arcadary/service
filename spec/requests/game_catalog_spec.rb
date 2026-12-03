@@ -86,7 +86,7 @@ RSpec.describe "Public game catalog", type: :request do
         header "ETag", schema: { type: :string }
         header "Last-Modified", schema: { type: :string }
         run_test! do
-          expect(response.parsed_body).to include("year" => 1988, "cover_picture" => nil)
+          expect(response.parsed_body).to include("year" => 1988, "cover_picture" => nil, "controls" => [])
           expect(response.parsed_body.dig("releases", 1, "verification", "steam_machine", "status")).to eq("works")
           expect(response.parsed_body.fetch("videos").sole).to include("title" => "Full run", "duration" => 3)
           expect(response.headers["ETag"]).to match(/\A"[^"]+"\z/)

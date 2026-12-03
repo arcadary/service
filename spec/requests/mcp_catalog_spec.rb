@@ -34,6 +34,34 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     end
   end
 
+  it "publishes game control labels and invalidates the previously cached document" do
+    game = create(:game)
+    path = "/v1/games/#{game.public_id}.json"
+    get path
+    old_etag = response.headers.fetch("ETag")
+    controls = [
+      { "button" => "a", "action" => "Toss jellybean" },
+      { "button" => "dpad", "action" => "Walk", "detail" => "Left and Right walk. On a trampoline, Up and Down raise or lower the bounce." }
+    ]
+
+    expect {
+      expect(mcp_tool(name: "edit_game", id: game.public_id, controls: controls)).to include("controls" => controls)
+    }.to purge_game(game.public_id)
+    get path, headers: { "If-None-Match" => old_etag }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("controls")).to eq(controls)
+
+    expect(mcp_tool(name: "edit_game", id: game.public_id, controls: [])).to include("controls" => [])
+  end
+
+  it "refuses conflicting actions for the same control" do
+    game = create(:game)
+    controls = [ { button: "a", action: "Toss jellybean" }, { button: "a", action: "Whistle" } ]
+
+    expect(mcp_tool(name: "edit_game", id: game.public_id, controls: controls)).to eq("code" => "invalid_input")
+    expect(game.reload.controls).to eq([])
+  end
+
   it "creates a release and initial checksum together, purging both public URLs" do
     game = create(:game)
     sha1 = "a" * 40
