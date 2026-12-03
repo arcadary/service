@@ -5,22 +5,51 @@
 @source "../../javascript";
 
 @theme {
+  --color-surface: #fff;
   --color-border: #e4e4e7;
+  --color-strong: #d4d4d8;
   --color-muted: #71717a;
+  --color-soft: #3f3f46;
   --color-ink: #09090b;
   --color-primary: #18181b;
+  --color-on-primary: #fff;
   --color-panel: #fafafa;
   --color-accent: #f4f4f5;
   --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+  --color-danger-line: #fecaca;
+}
+
+:root { color-scheme: light dark; }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-surface: #1b222c;
+    --color-border: #36404d;
+    --color-strong: #4b5668;
+    --color-muted: #95a1b2;
+    --color-soft: #c9d1dc;
+    --color-ink: #eef2f7;
+    --color-primary: #eef2f7;
+    --color-on-primary: #10151c;
+    --color-panel: #0a0d1273;
+    --color-accent: #252e3a;
+    --color-danger: #ffaca2;
+    --color-danger-soft: #3a1d1f;
+    --color-danger-line: #6b2c2c;
+  }
+
+  body { background: linear-gradient(135deg, #1f2b3b, #121820 55%, #0a0d12) fixed; }
+  :focus-visible { outline-color: #1a9fff; }
 }
 
 @layer base {
-  body { @apply bg-white text-sm leading-relaxed text-ink antialiased; }
+  body { @apply bg-surface text-sm leading-relaxed text-ink antialiased; }
   h1, h2, h3 { @apply font-semibold tracking-tight; }
   h1 { @apply text-2xl; }
   h2 { @apply text-lg; }
   h3 { @apply text-base; }
-  :focus-visible { @apply outline-2 outline-offset-2 outline-zinc-400; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-strong; }
   button:not(:disabled), select { @apply cursor-pointer; }
   dialog::backdrop { background: rgb(9 9 11 / 55%); }
 }
@@ -29,26 +58,26 @@
   .admin-shell { @apply min-h-screen md:grid md:grid-cols-[240px_minmax(0,1fr)]; }
   .sidebar { @apply flex flex-col gap-1 border-b border-border bg-panel p-3 md:border-r md:border-b-0; }
   .brand { @apply flex items-center gap-2 px-2 pt-1 pb-3 font-semibold; }
-  .brand-mark { @apply grid size-6 place-items-center rounded-md bg-primary text-xs font-bold text-white; }
+  .brand-mark { @apply grid size-6 place-items-center rounded-md bg-primary text-xs font-bold text-on-primary; }
   .nav-label { @apply px-2 pt-3 pb-1 text-xs font-medium text-muted; }
-  .nav-link { @apply flex items-center gap-2 rounded-md px-2 py-1.5 text-zinc-700 hover:bg-accent; }
+  .nav-link { @apply flex items-center gap-2 rounded-md px-2 py-1.5 text-soft hover:bg-accent; }
   .nav-link[aria-current="page"] { @apply bg-border font-medium text-ink; }
   .sidebar-footer { @apply mt-auto border-t border-border px-2 pt-2 text-xs text-muted; }
   .topbar { @apply flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2 md:px-6; }
   .admin-content { @apply flex flex-col gap-4 p-4 md:p-6; }
   .page-head { @apply flex flex-wrap items-end justify-between gap-3; }
-  .text-link { @apply underline decoration-zinc-300 underline-offset-4 hover:decoration-ink; }
-  .button { @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-transparent bg-primary px-3.5 text-sm font-medium whitespace-nowrap text-white hover:bg-zinc-800 disabled:cursor-default disabled:opacity-50; }
-  .button-outline { @apply border-border bg-white text-ink hover:bg-accent; }
+  .text-link { @apply underline decoration-strong underline-offset-4 hover:decoration-ink; }
+  .button { @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-transparent bg-primary px-3.5 text-sm font-medium whitespace-nowrap text-on-primary hover:bg-primary/90 disabled:cursor-default disabled:opacity-50; }
+  .button-outline { @apply border-border bg-surface text-ink hover:bg-accent; }
   .button-ghost { @apply bg-transparent text-ink hover:bg-accent; }
-  .button-danger { @apply bg-danger hover:bg-red-800; }
+  .button-danger { @apply bg-red-700 text-white hover:bg-red-800; }
   .button-small { @apply h-8 px-2.5 text-xs; }
-  .badge { @apply inline-flex items-center gap-1 rounded-full border border-transparent bg-primary px-2 py-0.5 text-xs font-medium whitespace-nowrap text-white; }
+  .badge { @apply inline-flex items-center gap-1 rounded-full border border-transparent bg-primary px-2 py-0.5 text-xs font-medium whitespace-nowrap text-on-primary; }
   .badge-secondary { @apply bg-accent text-ink; }
-  .badge-outline { @apply border-border bg-white text-ink; }
-  .badge-dashed { @apply border-dashed border-zinc-400 bg-white text-muted; }
-  .badge-danger { @apply border-red-200 bg-red-50 text-danger; }
-  .card { @apply rounded-lg border border-border bg-white shadow-xs; }
+  .badge-outline { @apply border-border bg-surface text-ink; }
+  .badge-dashed { @apply border-dashed border-strong bg-surface text-muted; }
+  .badge-danger { @apply border-danger-line bg-danger-soft text-danger; }
+  .card { @apply rounded-lg border border-border bg-surface shadow-xs; }
   .card-header { @apply px-4 pt-4; }
   .card-body { @apply p-4; }
   .table-wrap { @apply overflow-x-auto rounded-lg border border-border; }
@@ -59,19 +88,19 @@
   .table-wrap tbody tr:hover { @apply bg-panel; }
   .tabs { @apply inline-flex flex-wrap gap-0.5 rounded-lg bg-accent p-1; }
   .tab { @apply rounded-md px-3 py-1 text-sm font-medium text-muted hover:text-ink; }
-  .tab[aria-selected="true"], .tab[aria-current="page"] { @apply bg-white text-ink shadow-xs; }
+  .tab[aria-selected="true"], .tab[aria-current="page"] { @apply bg-surface text-ink shadow-xs; }
   .field { @apply flex min-w-0 flex-col gap-1; }
   .field label { @apply text-sm font-medium; }
-  .input { @apply h-9 w-full rounded-md border border-border bg-white px-2.5 text-sm text-ink placeholder:text-muted; }
+  .input { @apply h-9 w-full rounded-md border border-border bg-surface px-2.5 text-sm text-ink placeholder:text-muted; }
   textarea.input { @apply h-auto min-h-20 resize-y py-2; }
-  .empty-state { @apply flex flex-col items-center gap-2 rounded-lg border border-dashed border-zinc-300 px-6 py-12 text-center; }
-  .dialog { @apply fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100%-2rem))] overflow-auto rounded-xl border border-border bg-white p-6 text-ink shadow-xl; }
-  .sheet { @apply fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-[min(32rem,100%)] max-w-none overflow-auto border-l border-border bg-white p-6 text-ink shadow-xl; }
-  .toast { @apply fixed right-4 bottom-4 z-10 flex w-[min(24rem,calc(100%-2rem))] items-start justify-between gap-3 rounded-lg border border-border bg-white px-4 py-3 shadow-lg md:right-6 md:bottom-6; }
+  .empty-state { @apply flex flex-col items-center gap-2 rounded-lg border border-dashed border-strong px-6 py-12 text-center; }
+  .dialog { @apply fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100%-2rem))] overflow-auto rounded-xl border border-border bg-surface p-6 text-ink shadow-xl; }
+  .sheet { @apply fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-[min(32rem,100%)] max-w-none overflow-auto border-l border-border bg-surface p-6 text-ink shadow-xl; }
+  .toast { @apply fixed right-4 bottom-4 z-10 flex w-[min(24rem,calc(100%-2rem))] items-start justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 shadow-lg md:right-6 md:bottom-6; }
   .alert { @apply rounded-lg border border-red-200 bg-red-50 p-4 text-danger; }
-  .kbd { @apply rounded border border-border bg-white px-1.5 py-0.5 font-mono text-xs text-muted; }
-  .cover-switch { @apply relative h-5 w-9 cursor-pointer appearance-none rounded-full bg-zinc-300 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:content-[''] checked:bg-primary checked:after:translate-x-4; }
+  .kbd { @apply rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-xs text-muted; }
+  .cover-switch { @apply relative h-5 w-9 cursor-pointer appearance-none rounded-full bg-strong after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-surface after:content-[''] checked:bg-primary checked:after:translate-x-4; }
   .home-hero { @apply grid min-h-48 place-items-center rounded-xl border border-border bg-accent p-4 sm:p-8; }
-  .home-screen { @apply aspect-video w-full rounded-xl border-4 border-zinc-700 bg-primary p-3 text-xs text-zinc-400 shadow-lg sm:border-8 sm:p-5; }
+  .home-screen { @apply aspect-video w-full rounded-xl border-4 border-zinc-700 bg-zinc-900 p-3 text-xs text-zinc-400 shadow-lg sm:border-8 sm:p-5; }
   .home-tile { @apply flex aspect-4/3 items-end rounded-md border border-zinc-700 bg-zinc-800 p-2 text-xs leading-snug font-medium text-zinc-100; }
 }

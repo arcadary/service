@@ -41,7 +41,7 @@
   <% end %>
 
   <%= render CardComponent.new(title: "Launcher preview", description: "TV layout") do %>
-    <div class="rounded-lg bg-primary p-4 text-zinc-100">
+    <div class="rounded-lg bg-zinc-900 p-4 text-zinc-100">
       <div class="mb-4 flex items-center gap-3 border-b border-zinc-700 pb-3">
         <% if summary.cover_url %>
           <%= image_tag summary.cover_url, class: "aspect-4/3 w-22 rounded object-contain", alt: "" %>
