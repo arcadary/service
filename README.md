@@ -76,7 +76,11 @@ ordered within their system and kind. Each chapter has a `start` in seconds,
 a `title` and a `url` for the AV1 + Opus WebM file the launcher downloads
 and plays locally. The video `duration` is the end of the last WebVTT cue,
 rounded up to whole seconds. A re-encode keeps its video ID and gives the
-chapters fresh media URLs.
+chapters fresh media URLs. Each video has an `is_sample` boolean. Set it to
+`true` for a gameplay sample. Existing videos and uploads that omit the field
+default to a full playthrough. Replacements retain the current value when
+omitted. Use `update_video(video_id, is_sample)` to change it independently of
+the video files.
 
 A recording lets the launcher replay a playthrough video's inputs on the
 player's own copy and hand over the controller at the frame being watched.

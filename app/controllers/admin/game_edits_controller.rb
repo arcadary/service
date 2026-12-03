@@ -46,7 +46,7 @@ module Admin
           new_release: [ :system, *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE } ],
           releases: [ *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE, moves: [ :destination ], input_overrides: InputOverrides.settings.keys } ],
           pictures: [ :position, :remove ],
-          videos: [ :title, :position, :chapters ]
+          videos: [ :title, :position, :chapters, :is_sample ]
         ).to_h.deep_symbolize_keys
       end
 

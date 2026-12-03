@@ -1,6 +1,6 @@
 class VideoDecorator
   def self.decorate(video)
-    video.slice(:system, :kind, :title, :position, :duration).merge("id" => video.public_id, "chapters" => chapters(video))
+    video.slice(:system, :kind, :is_sample, :title, :position, :duration).merge("id" => video.public_id, "chapters" => chapters(video))
   end
 
   def self.chapters(video)

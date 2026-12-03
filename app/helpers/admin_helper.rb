@@ -1,4 +1,8 @@
 module AdminHelper
+  def admin_video_types
+    [ [ "Full playthrough", "false" ], [ "Gameplay sample", "true" ] ]
+  end
+
   DEVICE_MARKS = {
     "works" => "✓", "attention" => "!", "does_not_work" => "/",
     "unknown" => "?", "mixed" => "±"

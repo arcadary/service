@@ -52,6 +52,9 @@
             <%= select_tag :sha1, options_for_select(files, input[:sha1]), id: "attach-sha1", class: "input",
               include_blank: "Choose the recorded file", required: true %>
           <% end %>
+          <%= render FieldComponent.new(label: "Video type", id: "attach-type") do %>
+            <%= select_tag :is_sample, options_for_select(admin_video_types, input[:is_sample]), id: "attach-type", class: "input" %>
+          <% end %>
           <%= render FieldComponent.new(label: "Video title", id: "attach-title") do %>
             <%= text_field_tag :title, input[:title], id: "attach-title", class: "input", required: true %>
           <% end %>

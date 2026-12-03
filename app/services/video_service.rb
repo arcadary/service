@@ -10,7 +10,7 @@ class VideoService
     Video.joins(:game, :upload).where(uploads: { public_id: upload_id }).pick("games.public_id") || raise(Video::NotFound)
   end
 
-  def self.create(upload_id:, sha1:, kind:, uploader:, title: nil, video_id: nil, position: nil)
+  def self.create(upload_id:, sha1:, kind:, uploader:, title: nil, video_id: nil, position: nil, is_sample: nil)
     raise Video::InvalidInput unless Video::KINDS.include?(kind) && (video_id || title.present?)
 
     file = CatalogService.file(sha1: sha1)
@@ -24,6 +24,7 @@ class VideoService
         raise Video::TargetMismatch unless target.game_id == release.game_id && target.system == release.system && target.kind == kind
 
         replaced_upload_id = target.upload&.public_id
+        target.is_sample = is_sample unless is_sample.nil?
         target.update!(file: file, upload: upload, title: title || target.title,
           storage_key: key(public_id: upload.public_id, name: CHAPTERS_FILE), duration: chapters.last.fetch("end").ceil,
           chapters: chapters.map { |chapter| chapter.slice("start", "title") })
@@ -38,12 +39,13 @@ class VideoService
     video
   end
 
-  def self.update(video_id:, title: nil, position: nil, chapters: nil)
+  def self.update(video_id:, title: nil, position: nil, chapters: nil, is_sample: nil)
     video = find(video_id: video_id)
-    raise Video::InvalidInput if title.nil? && position.nil? && chapters.nil?
+    attributes = { title: title, chapters: chapters, is_sample: is_sample }.compact
+    raise Video::InvalidInput if attributes.empty? && position.nil?
 
     Video.transaction do
-      video.update!({ title: title, chapters: chapters }.compact) if title || chapters
+      video.update!(attributes) if attributes.any?
       place(records: video.game.videos.where(system: video.system, kind: video.kind).to_a, record: video, position: position) if position
     end
     video.reload

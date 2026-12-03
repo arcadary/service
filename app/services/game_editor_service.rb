@@ -267,9 +267,13 @@ class GameEditorService
 
       updates.each do |id, input|
         video = videos.fetch(id.to_s.to_i) { raise Video::NotFound }
-        attributes = normalized(input, record: video, fields: %i[title position])
+        attributes = normalized(input, record: video, fields: %i[title position is_sample])
         raise InvalidDraft, "Enter a video title." if attributes.key?(:title) && attributes[:title].nil?
         raise InvalidDraft, "Enter a video position." if attributes.key?(:position) && attributes[:position].nil?
+
+        if attributes.key?(:is_sample) && !%w[true false].include?(attributes[:is_sample])
+          raise InvalidDraft, "Choose a video type."
+        end
 
         if input[:chapters] && input[:chapters].strip != VideoChaptersService.editor_text(chapters: video.chapters)
           chapters = VideoChaptersService.parse_editor(text: input[:chapters], duration: video.duration)

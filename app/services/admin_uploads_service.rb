@@ -44,7 +44,7 @@ class AdminUploadsService
     releases.order("games.title", :dat_name).includes(:game, :files).limit(TARGET_LIMIT)
   end
 
-  def self.attach(upload_id:, actor:, release_id:, kind:, licence:, cover:, sha1:, title:, position:)
+  def self.attach(upload_id:, actor:, release_id:, kind:, licence:, cover:, sha1:, title:, position:, is_sample: false)
     upload = ready(upload_id: upload_id)
     if upload.kind == "screenshot"
       release = CatalogService.release(id: release_id)
@@ -57,7 +57,7 @@ class AdminUploadsService
       raise InvalidTarget unless Release::SYSTEMS.key?(file.release.system)
 
       VideoService.create(upload_id: upload.public_id, sha1: file.sha1, kind: "playthrough",
-        title: title, position: position_number(position), uploader: actor)
+        title: title, position: position_number(position), is_sample: is_sample, uploader: actor)
     end
   end
 

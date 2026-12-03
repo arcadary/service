@@ -103,7 +103,7 @@ RSpec.describe "Catalog media over MCP", type: :request do
     get "/v1/games/#{file.release.game.public_id}.json"
     expect(response).to have_http_status(:ok)
     expect(response.parsed_body.fetch("videos").sole).to include(
-      "id" => video.fetch("id"), "title" => "First ending", "chapters" => [
+      "id" => video.fetch("id"), "title" => "First ending", "is_sample" => false, "chapters" => [
         { "start" => 0, "title" => "First chapter", "url" => "https://media.example/#{prefix}chapter-001.webm" },
         { "start" => 1.25, "title" => "Second chapter", "url" => "https://media.example/#{prefix}chapter-002.webm" }
       ]
@@ -117,12 +117,12 @@ RSpec.describe "Catalog media over MCP", type: :request do
     first = confirmed_upload(kind: "video", files: files)
     second = confirmed_upload(kind: "video", files: files)
     inputs = { kind: "playthrough", sha1: file.sha1 }
-    video = mcp_tool(name: "upload_video", **inputs, upload_id: first.public_id, title: "First ending")
-    expect(video).to include("title" => "First ending")
+    video = mcp_tool(name: "upload_video", **inputs, upload_id: first.public_id, title: "First ending", is_sample: true)
+    expect(video).to include("title" => "First ending", "is_sample" => true)
     VideoFileCleanupJob.perform_now(first.public_id)
     expect(StorageConfigurationService.media_service.exist?("videos/#{first.public_id}/chapters.vtt")).to be(true)
     replacement = mcp_tool(name: "upload_video", **inputs, upload_id: second.public_id, video_id: video.fetch("id"))
-    expect(replacement).to include("id" => video.fetch("id"), "position" => 0, "title" => "First ending")
+    expect(replacement).to include("id" => video.fetch("id"), "position" => 0, "title" => "First ending", "is_sample" => true)
     expect(replacement.dig("chapters", 0, "url")).not_to eq(video.dig("chapters", 0, "url"))
     expect_video_package_purged(first)
     get "/v1/games/#{file.release.game.public_id}.json"
@@ -134,6 +134,17 @@ RSpec.describe "Catalog media over MCP", type: :request do
       { "start" => 1.25, "title" => "Second chapter", "url" => StorageConfigurationService.media_url(key: "#{prefix}chapter-002.webm") }
     ])
     expect(published.keys).not_to include("uploader", "sha1", "url")
+
+    expect(published.fetch("is_sample")).to be(true)
+    etag = response.headers.fetch("ETag")
+    game_id = file.release.game.public_id
+    expect {
+      updated = mcp_tool(name: "update_video", video_id: replacement.fetch("id"), is_sample: false)
+      expect(updated).to include("id" => video.fetch("id"), "is_sample" => false)
+    }.to have_enqueued_job(CdnPurgeJob).with(files: [ CatalogService.game_url(public_id: game_id) ], prefixes: [])
+    get "/v1/games/#{game_id}.json", headers: { "If-None-Match" => etag }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("videos").sole).to eq(published.merge("is_sample" => false))
 
     mcp_tool(name: "remove_video", video_id: replacement.fetch("id"))
     expect_video_package_purged(second)
