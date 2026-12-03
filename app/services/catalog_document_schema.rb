@@ -19,7 +19,7 @@ module CatalogDocumentSchema
   PICTURE = object(system: TEXT, kind: { type: "string", enum: Picture::KINDS }, position: INTEGER,
     width: INTEGER, height: INTEGER, licence: TEXT, url: TEXT).freeze
   VIDEO = object(id: TEXT, system: TEXT, kind: { type: "string", enum: Video::KINDS }, title: TEXT, position: INTEGER,
-    duration: INTEGER, chapters: array(object(start: { type: "number" }, title: TEXT, url: TEXT))).freeze
+    is_sample: { type: "boolean" }, duration: INTEGER, chapters: array(object(start: { type: "number" }, title: TEXT, url: TEXT))).freeze
   RECORDING_REFERENCE = object(id: TEXT, video_id: TEXT).freeze
   RECORDING = object(id: TEXT, video_id: TEXT, core: object(name: TEXT, version: TEXT), video_start: INTEGER, frames: INTEGER,
     inputs: array({ type: "array", items: INTEGER, minItems: 2, maxItems: 2 }),

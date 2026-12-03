@@ -205,27 +205,30 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(CatalogService.file(sha1: sha1).release).to have_attributes(system: "nes", year: 1988, dat_name: "Orbit Quest (USA)")
   end
 
-  it "publishes an Atari 7800 release on its existing game and returns it in both public lookups" do
-    get admin_game_path(game.public_id, tab: "releases"), headers: headers
-    systems = Nokogiri::HTML(response.body).css('select[name="draft[new_release][system]"] option')
-    expect(systems.map { |option| [ option["value"], option.text ] }).to include([ "atari7800", "Atari 7800" ])
+  %w[2600 7800].each do |console|
+    it "publishes an Atari #{console} release on its existing game and returns it in both public lookups" do
+      system = "atari#{console}"
+      get admin_game_path(game.public_id, tab: "releases"), headers: headers
+      systems = Nokogiri::HTML(response.body).css('select[name="draft[new_release][system]"] option')
+      expect(systems.map { |option| [ option["value"], option.text ] }).to include([ system, "Atari #{console}" ])
 
-    sha1 = "9" * 40
-    review(new_release: { system: "atari7800", dat_name: "Star Quest (Europe)", region: "Europe",
-      add_file: { sha1: sha1, status: "verified", note: "Matched the catalog entry." } })
-    expect(response).to have_http_status(:ok)
-    expect(game.releases.reload.pluck(:system)).to eq([ "nes" ])
+      sha1 = "9" * 40
+      review(new_release: { system: system, dat_name: "Star Quest (Europe)", region: "Europe",
+        add_file: { sha1: sha1, status: "verified", note: "Matched the catalog entry." } })
+      expect(response).to have_http_status(:ok)
+      expect(game.releases.reload.pluck(:system)).to eq([ "nes" ])
 
-    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
-    expect(response).to have_http_status(:see_other)
+      post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+      expect(response).to have_http_status(:see_other)
 
-    get "/v1/files/#{sha1}.json"
-    expect(response).to have_http_status(:ok)
-    expect(response.parsed_body).to include("sha1" => sha1, "game_id" => game.public_id, "system" => "atari7800", "region" => "Europe")
-    get "/v1/games/#{game.public_id}.json"
-    expect(response).to have_http_status(:ok)
-    expect(response.parsed_body.fetch("releases")).to include(a_hash_including("system" => "atari7800", "region" => "Europe",
-      "files" => [ { "sha1" => sha1, "status" => "verified" } ]))
+      get "/v1/files/#{sha1}.json"
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("sha1" => sha1, "game_id" => game.public_id, "system" => system, "region" => "Europe")
+      get "/v1/games/#{game.public_id}.json"
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.fetch("releases")).to include(a_hash_including("system" => system, "region" => "Europe",
+        "files" => [ { "sha1" => sha1, "status" => "verified" } ]))
+    end
   end
 
   it "reorders pictures, changes the cover and deletes withdrawn media after publication" do
@@ -279,11 +282,11 @@ RSpec.describe "Admin game publishing", type: :request do
     review(videos: { video.id.to_s => { chapters: "0 | Opening" } })
     expect(response).to have_http_status(:unprocessable_content)
 
-    review(videos: { video.id.to_s => { title: "Full run", chapters: "0 | Opening\n1.25 | Finish" } })
+    review(videos: { video.id.to_s => { title: "Highlights", is_sample: "true", chapters: "0 | Opening\n1.25 | Finish" } })
     expect(response).to have_http_status(:ok)
     post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
     expect(response).to have_http_status(:see_other)
-    expect(video.reload).to have_attributes(title: "Full run", chapters: [
+    expect(video.reload).to have_attributes(title: "Highlights", is_sample: true, chapters: [
       { "start" => 0.0, "title" => "Opening" }, { "start" => 1.25, "title" => "Finish" }
     ])
   end

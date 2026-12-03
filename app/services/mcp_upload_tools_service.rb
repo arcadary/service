@@ -50,8 +50,9 @@ class McpUploadToolsService
     "upload_video" => {
       description: "Publish a confirmed video for the game and system of the exact recorded file. Include a title for a new video. " \
         "Supply video_id to replace the encoding and keep its ID and position.",
-      input: { upload_id: UPLOAD_ID, sha1: SCHEMA::SHA1, kind: { type: "string", enum: Video::KINDS }, title: TEXT, video_id: TEXT },
-      optional: %w[title video_id], output: VIDEO, annotations: EDIT
+      input: { upload_id: UPLOAD_ID, sha1: SCHEMA::SHA1, kind: { type: "string", enum: Video::KINDS }, title: TEXT, video_id: TEXT,
+        is_sample: { type: "boolean", description: "New videos default to full playthroughs; omitting this on replacement keeps the current value." } },
+      optional: %w[title video_id is_sample], output: VIDEO, annotations: EDIT
     },
     "upload_recording" => {
       description: "Publish a confirmed recording.json for a video and the release of the exact file it was checked with. " \
@@ -80,8 +81,8 @@ class McpUploadToolsService
       input: { game_id: TEXT, system: TEXT }, optional: %w[system], output: SCHEMA.array(VIDEO), annotations: READ
     },
     "update_video" => {
-      description: "Change a video's title or zero-based position among its game, system and kind.",
-      input: { video_id: TEXT, title: TEXT, position: { type: "integer", minimum: 0 } }, optional: %w[title position],
+      description: "Change a video's sample designation, title or zero-based position among its game, system and kind.",
+      input: { video_id: TEXT, title: TEXT, position: { type: "integer", minimum: 0 }, is_sample: { type: "boolean" } }, optional: %w[title position is_sample],
       output: VIDEO, annotations: EDIT.merge(idempotent_hint: true)
     },
     "remove_video" => {

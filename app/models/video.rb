@@ -16,6 +16,7 @@ class Video < ApplicationRecord
   attribute :public_id, :string, default: -> { SecureRandom.uuid }
   attr_readonly :public_id
 
+  validates :is_sample, inclusion: { in: [ true, false ] }
   validates :kind, inclusion: { in: KINDS }
   validates :position, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :duration, numericality: { only_integer: true, greater_than: 0 }

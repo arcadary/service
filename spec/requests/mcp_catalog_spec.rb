@@ -84,6 +84,15 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(game.reload.controls).to eq([])
   end
 
+  it "publishes the NES Zapper only for the selected release and can restore the default" do
+    release = create(:release, dat_name: "Duck Hunt (World)")
+    override = { "controller_port_2" => "zapper" }
+    expect(mcp_tool(name: "edit_release", id: release.id, input_overrides: override)).to include("input_overrides" => override)
+    get "/v1/games/#{release.game.public_id}.json"
+    expect(response.parsed_body.fetch("releases").first.fetch("input_overrides")).to eq(override)
+    expect(mcp_tool(name: "edit_release", id: release.id, input_overrides: { controller_port_2: nil })).to include("input_overrides" => {})
+  end
+
   describe "input overrides on Lode Runner (USA)" do
     let(:sha1) { "d456fbffdf41bbba327d16cd1d776a6bdeddb586" }
     let!(:game) { create(:game, public_id: "lode-runner", title: "Lode Runner") }
@@ -172,6 +181,21 @@ RSpec.describe "Catalog curation over MCP", type: :request do
       expect(mcp_tool(name: "create_release", **inputs, sha1: existing.sha1)).to eq("code" => "invalid_input")
       expect(mcp_tool(name: "create_release", **inputs.merge(dat_name: existing.release.dat_name), sha1: "a" * 40)).to eq("code" => "invalid_input")
     }.not_to change(Release, :count)
+  end
+
+  it "resolves each Atari system by its exact checksum when the game and entry name match" do
+    game = create(:game)
+    entry = { game_id: game.public_id, dat_name: "Orbit Quest (USA)", status: "verified" }
+    atari_2600 = mcp_tool(name: "create_release", **entry, system: "atari2600", sha1: "2" * 40)
+    atari_7800 = mcp_tool(name: "create_release", **entry, system: "atari7800", sha1: "7" * 40)
+
+    [ [ atari_2600, "atari2600", "2" * 40 ], [ atari_7800, "atari7800", "7" * 40 ] ].each do |release, system, sha1|
+      expect(release).to include("system" => system)
+      expect(mcp_tool(name: "get_release", sha1: sha1)).to include("id" => release.fetch("id"), "system" => system)
+      get "/v1/files/#{sha1}.json"
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("system" => system, "game_id" => game.public_id, "sha1" => sha1)
+    end
   end
 
   it "edits release identity metadata and refreshes the game and checksum lookup" do

@@ -23,6 +23,7 @@ class MediaUpload
   POLL_INTERVAL = 1
   FFMPEG_ENV = { "ARCADARY_CATALOG_AUTHORIZATION" => nil }.freeze
   CHAPTER_ENCODERS = %w[libsvtav1 libopus].freeze
+  NATIVE_SCREENSHOT_SIZES = [ [ 256, 240 ], [ 160, 228 ], [ 160, 268 ], [ 320, 223 ], [ 320, 272 ] ].freeze
   TRANSIENT_HTTP_STATUSES = [ 408, 409, 429, 500, 502, 503, 504 ].freeze
   TYPES = { ".vtt" => "text/vtt", ".webm" => "video/webm" }.freeze
   PackageFile = Data.define(:path, :name, :type) do
@@ -38,14 +39,14 @@ class MediaUpload
     return false unless header.start_with?("\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".b) && header.bytesize == 24
 
     width, height = header.byteslice(16, 8).unpack("NN")
-    [ [ 256, 240 ], [ 320, 223 ], [ 320, 272 ] ].include?([ width, height ]) ||
+    NATIVE_SCREENSHOT_SIZES.include?([ width, height ]) ||
       (width.positive? && height <= 960 && width * 3 == height * 2)
   end
 
   def self.run(args)
     case args
     in [ "screenshot", path ]
-      raise Error, "Use a native NES or Atari 7800 PNG, or a 2:3 cover PNG up to 960 pixels high." unless screenshot?(path)
+      raise Error, "Use a native NES, Atari 2600 or Atari 7800 PNG, or a 2:3 cover PNG up to 960 pixels high." unless screenshot?(path)
 
       new.upload(type: "screenshot", files: [ PackageFile.new(path: path, name: "screenshot.png", type: "image/png") ])
     in [ "video", path, "--chapters", chapters ]

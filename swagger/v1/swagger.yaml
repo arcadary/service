@@ -349,6 +349,10 @@ paths:
                           type: object
                           additionalProperties: false
                           properties:
+                            controller_port_2:
+                              type: string
+                              enum:
+                              - zapper
                             expansion_port:
                               type: string
                               enum:
@@ -395,6 +399,7 @@ paths:
                       - kind
                       - title
                       - position
+                      - is_sample
                       - duration
                       - chapters
                       properties:
@@ -410,6 +415,8 @@ paths:
                           type: string
                         position:
                           type: integer
+                        is_sample:
+                          type: boolean
                         duration:
                           type: integer
                         chapters:
