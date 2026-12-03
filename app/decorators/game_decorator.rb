@@ -1,9 +1,9 @@
 class GameDecorator
-  DOC_VERSION = 3
+  DOC_VERSION = 4
 
   def self.decorate(game)
     cover = game.cover
-    game.slice(:title, :developer, :genre, :players, :about, :impact, :significance).merge(
+    game.slice(:title, :developer, :genre, :players, :about, :impact, :significance, :controls).merge(
       "id" => game.public_id, "year" => game.year,
       "cover_picture" => cover && PictureDecorator.decorate(cover),
       "releases" => game.releases.map { |release| ReleaseDecorator.decorate(release) },

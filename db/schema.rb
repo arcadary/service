@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_123000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
   create_table "files", force: :cascade do |t|
     t.text "sha1", null: false
     t.integer "release_id", null: false
@@ -52,6 +52,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_123000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "cover_picture_id"
+    t.json "controls", default: [], null: false
     t.index ["public_id"], name: "index_games_on_public_id", unique: true
   end
 
