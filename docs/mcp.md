@@ -138,8 +138,8 @@ these fields and ignores every other key:
 
 | Field | Accepted |
 | --- | --- |
-| `system` | `nes` |
-| `coreName`, `coreVersion` | `Mesen` and a plain version of up to 32 letters, digits, `.`, `+` or `-` |
+| `system` | `nes` or `atari2600` |
+| `coreName`, `coreVersion` | `Mesen` for `nes` or `tia` for `atari2600`, and a plain version of up to 32 letters, digits, `.`, `+` or `-` |
 | `options` | Absent or `{}` |
 | `chapters` | 1 to 1024 chapters. Each has `runs`, a non-empty list of `[buttons, frames]` with the player-one RetroPad bitmask from 0 to 65535 and at least one frame, and `pictureSha1`, 40 lowercase hexadecimal digits for the picture after the chapter's last frame. At most 8,000,000 frames in total. |
 | `videoStart` | The number of frames run before the first filmed chapter: 0 or the frame count at which a later chapter starts |
@@ -151,9 +151,10 @@ JSON is refused at the PUT with HTTP 400. `upload_recording` stores the runs
 joined from power-on, one checkpoint per chapter, the core name and version
 and the video start. It drops `media`, `game` and `gameSha1`. The recording
 belongs to the video and to the release of the given `sha1`, which must be on
-the video's game and system or the tool returns `target_mismatch`. Attaching
-to a video and release that already have a recording replaces it under a new
-ID. Staging a recording does not need media storage.
+the video's game and system. The recording must also match that system. A
+mismatch returns `target_mismatch`. Attaching to a video and release that
+already have a recording replaces it under a new ID. Staging a recording does
+not need media storage.
 
 ### Upload local media
 
