@@ -43,7 +43,7 @@ module AdminHelper
     mark_styles = case status
     when "works" then "border-green-500 bg-green-500 text-zinc-950"
     when "attention" then "border-amber-400 bg-amber-400 text-zinc-950"
-    when "does_not_work" then "border-strong text-muted"
+    when "does_not_work" then "border-zinc-500 text-zinc-600 dark:border-strong dark:text-muted"
     when "unknown" then "border-dashed text-muted"
     end
 
