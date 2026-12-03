@@ -40,7 +40,7 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     get path
     old_etag = response.headers.fetch("ETag")
     controls = [
-      { "button" => "a", "action" => "Toss jellybean" },
+      { "button" => "a", "action" => "Toss bean" },
       { "button" => "dpad", "action" => "Walk", "detail" => "Left and Right walk. On a trampoline, Up and Down raise or lower the bounce." }
     ]
 
@@ -54,9 +54,31 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(mcp_tool(name: "edit_game", id: game.public_id, controls: [])).to include("controls" => [])
   end
 
+  it "accepts a single-line action at the limit and rejects longer or multiline replacements" do
+    game = create(:game)
+    controls = [ { "button" => "select", "action" => "Change modes", "detail" => "Press View to choose the game mode before starting." } ]
+    expect(mcp_tool(name: "edit_game", id: game.public_id, controls: controls)).to include("controls" => controls)
+
+    [ "Choose game mode", "Game\nmode", "Game\rmode", "Game\u2028mode", "Game mode\n" ].each do |action|
+      expect(mcp_tool(name: "edit_game", id: game.public_id, controls: [ controls.first.merge("action" => action) ]))
+        .to eq("code" => "invalid_input")
+    end
+    expect(game.reload.controls).to eq(controls)
+  end
+
+  it "keeps older control labels readable while editing other game facts" do
+    game = create(:game)
+    old_controls = [ { "button" => "select", "action" => "Choose game mode" } ]
+    game.update_column(:controls, old_controls)
+
+    expect(mcp_tool(name: "edit_game", id: game.public_id, players: 2)).to include("controls" => old_controls)
+    get "/v1/games/#{game.public_id}.json"
+    expect(response.parsed_body.fetch("controls")).to eq(old_controls)
+  end
+
   it "refuses conflicting actions for the same control" do
     game = create(:game)
-    controls = [ { button: "a", action: "Toss jellybean" }, { button: "a", action: "Whistle" } ]
+    controls = [ { button: "a", action: "Toss bean" }, { button: "a", action: "Whistle" } ]
 
     expect(mcp_tool(name: "edit_game", id: game.public_id, controls: controls)).to eq("code" => "invalid_input")
     expect(game.reload.controls).to eq([])

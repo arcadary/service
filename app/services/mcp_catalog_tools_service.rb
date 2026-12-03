@@ -54,9 +54,10 @@ class McpCatalogToolsService
       optional: %w[public_id developer genre players about impact significance], output: ADMIN_GAME, annotations: NEW
     },
     "edit_game" => {
-      description: "Update game facts, text or NES control labels. Pass an empty controls array to clear the labels. " \
+      description: "Update game facts, text or NES controls. Use one line of up to #{Game::CONTROL_LABEL_LIMIT} characters for each action. " \
+        "Put longer instructions in detail. Pass an empty controls array to clear the labels. " \
         "Set cover_picture_id to a picture of this game, or null to restore the title screenshot fallback.",
-      input: { id: TEXT, **EDITABLE_GAME, controls: Game::CONTROLS_SCHEMA },
+      input: { id: TEXT, **EDITABLE_GAME, controls: Game::CONTROL_EDIT_SCHEMA },
       optional: [ *EDITABLE_GAME.keys.map(&:to_s), "controls" ], output: ADMIN_GAME, annotations: EDIT
     },
     "create_release" => {
