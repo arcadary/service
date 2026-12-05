@@ -124,6 +124,27 @@ RSpec.describe "Admin uploads", type: :request do
     expect(upload.reload.state).to eq("used")
   end
 
+  it "attaches SNES media to the source release's system" do
+    game = create(:game)
+    create(:release, game: game)
+    release = create(:release, game: game, system: "snes")
+    file = create(:catalog_file, release: release)
+    screenshot = confirmed_screenshot(bytes: png(width: 512, height: 448))
+    video = confirmed_upload(kind: "video", files: video_package_files)
+
+    get admin_attach_upload_path(screenshot.public_id), headers: headers
+    expect(response.body).to include("SNES · #{release.dat_name}")
+
+    post admin_attach_upload_path(screenshot.public_id),
+      params: { release_id: release.id, kind: "title", licence: "CC BY 4.0" }, headers: headers
+    expect(response).to redirect_to(admin_game_path(game.public_id, anchor: "pictures"))
+    expect(game.pictures.sole).to have_attributes(system: "snes", release: release, width: 512, height: 448)
+
+    post admin_attach_upload_path(video.public_id), params: { sha1: file.sha1, title: "SNES playthrough" }, headers: headers
+    expect(response).to redirect_to(admin_game_path(game.public_id, anchor: "videos"))
+    expect(game.videos.sole).to have_attributes(system: "snes", file: file)
+  end
+
   it "keeps a confirmed screenshot when its pixels already belong to another system on the game" do
     nes = create(:release)
     atari = create(:release, game: nes.game, system: "atari7800")

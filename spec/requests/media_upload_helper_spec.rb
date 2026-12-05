@@ -83,13 +83,13 @@ RSpec.describe "Local media upload helper", type: :request do
     end
   end
 
-  [ [ 160, 228 ], [ 160, 268 ], [ 320, 223 ] ].each do |width, height|
-    it "stages a native #{width}×#{height} Atari screenshot unchanged through confirmation" do
+  [ [ 160, 228 ], [ 160, 268 ], [ 320, 223 ], [ 512, 448 ] ].each do |width, height|
+    it "stages a native #{width}×#{height} screenshot unchanged through confirmation" do
       bytes = png(width: width, height: height)
       fake_http { |request| dispatch(request) }
 
       Dir.mktmpdir do |folder|
-        path = File.join(folder, "atari.png")
+        path = File.join(folder, "native.png")
         File.binwrite(path, bytes)
         id, state = MediaUpload.run([ "screenshot", path ])
 

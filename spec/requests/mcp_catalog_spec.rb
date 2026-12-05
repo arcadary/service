@@ -183,13 +183,11 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     }.not_to change(Release, :count)
   end
 
-  it "resolves each Atari system by its exact checksum when the game and entry name match" do
+  it "resolves releases by checksum when the game and entry name match across systems" do
     game = create(:game)
     entry = { game_id: game.public_id, dat_name: "Orbit Quest (USA)", status: "verified" }
-    atari_2600 = mcp_tool(name: "create_release", **entry, system: "atari2600", sha1: "2" * 40)
-    atari_7800 = mcp_tool(name: "create_release", **entry, system: "atari7800", sha1: "7" * 40)
-
-    [ [ atari_2600, "atari2600", "2" * 40 ], [ atari_7800, "atari7800", "7" * 40 ] ].each do |release, system, sha1|
+    { "atari2600" => "2" * 40, "atari7800" => "7" * 40, "snes" => "5" * 40 }.each do |system, sha1|
+      release = mcp_tool(name: "create_release", **entry, system: system, sha1: sha1)
       expect(release).to include("system" => system)
       expect(mcp_tool(name: "get_release", sha1: sha1)).to include("id" => release.fetch("id"), "system" => system)
       get "/v1/files/#{sha1}.json"
