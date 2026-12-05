@@ -2,7 +2,7 @@ class CatalogService
   ORIGIN = "https://api.arcadary.org"
 
   def self.game(public_id:)
-    game = Game.includes(:cover_picture, :pictures, { videos: :file }, releases: [ :files, { recordings: :video } ]).find_by(public_id: public_id)
+    game = Game.includes(:cover_picture, :pictures, { videos: :file }, releases: [ :controller_profile, :files, { recordings: :video } ]).find_by(public_id: public_id)
     raise Game::NotFound unless game
 
     game
@@ -18,7 +18,7 @@ class CatalogService
   end
 
   def self.release(id:)
-    release = Release.includes(:game, :files, recordings: :video).find_by(id: id)
+    release = Release.includes(:game, :controller_profile, :files, recordings: :video).find_by(id: id)
     raise Release::NotFound unless release
 
     release

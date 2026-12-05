@@ -1,6 +1,7 @@
 class ReleaseDecorator
   def self.decorate(release)
-    release.slice(:system, :region, :revision, :label, :year, :publisher, :input_overrides).merge(
+    release.slice(:system, :region, :revision, :label, :year, :publisher).merge(
+      "input_overrides" => release.input_overrides.merge(release.controller_profile&.bindings || {}),
       "files" => release.files.map { |file| file.slice(:sha1, :status) },
       "verification" => Release::VERIFICATION_LAYERS.transform_values { |layer| verification(release: release, layer: layer) }.stringify_keys,
       "recordings" => release.recordings.map { |recording| RecordingDecorator.reference(recording) }

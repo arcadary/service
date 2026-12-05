@@ -1,0 +1,38 @@
+<section class="mt-4 rounded-lg border border-border bg-panel p-4">
+  <h2 class="font-semibold">SNES controller profiles</h2>
+  <% profiles = @game.controller_profiles.where(system: "snes").order(:name).includes(:releases).to_a %>
+  <% (profiles + [ ControllerProfile.new(system: "snes") ]).each do |profile| %>
+    <% input = @draft[:controller_profile] || {} %>
+    <% draft = (profile.name == input[:name] || (profile.new_record? && profiles.none? { |item| item.name == input[:name] })) ? input : {} %>
+    <% bindings = draft.fetch(:bindings, profile.bindings).to_h.stringify_keys %>
+    <% selected = (draft.present? ? Array(draft[:release_ids]) : profile.releases.map(&:id)).map(&:to_s) %>
+    <details class="mt-3">
+      <summary><%= profile.name || "New controller profile" %></summary>
+      <%= form_with url: admin_review_game_path(@game.public_id), class: "mt-3 grid gap-3", data: { turbo: false } do %>
+        <%= hidden_field_tag :version, GameEditorService.version(game: @game), id: nil %>
+        <%= hidden_field_tag "draft[controller_profile][system]", "snes", id: nil %>
+        <label>Profile name
+          <%= text_field_tag "draft[controller_profile][name]", draft.fetch(:name, profile.name), id: nil,
+            required: true, maxlength: 80, readonly: profile.persisted? %>
+        </label>
+        <fieldset class="grid gap-2 sm:grid-cols-2">
+          <legend>Button assignments</legend>
+          <% ControllerProfile::PAD_INPUTS.each do |key, label| %>
+            <label><%= label %>
+              <%= select_tag "draft[controller_profile][bindings][#{key}]", options_for_select(
+                [ [ "Standard assignment", "" ], *ControllerProfile::BUTTONS.map { |value| [ value.upcase, value ] } ], bindings[key]), id: nil %>
+            </label>
+          <% end %>
+        </fieldset>
+        <fieldset class="grid gap-1">
+          <legend>Releases using this profile</legend>
+          <% @game.releases.select { |release| release.system == "snes" }.each do |release| %>
+            <label><%= check_box_tag "draft[controller_profile][release_ids][]", release.id, selected.include?(release.id.to_s), id: nil %>
+              <%= release.dat_name %></label>
+          <% end %>
+        </fieldset>
+        <%= render ButtonComponent.new(type: "submit") do %>Review profile<% end %>
+      <% end %>
+    </details>
+  <% end %>
+</section>

@@ -57,6 +57,29 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(response.body).to include("Changes published")
   end
 
+  it "reviews one controller mapping and publishes it for the checked releases" do
+    jp = create(:release, game: game, system: "snes", dat_name: "Lemmings (Japan)")
+    eu = create(:release, game: game, system: "snes", dat_name: "Lemmings (Europe)")
+    get admin_game_path(game.public_id), headers: headers
+    html = Nokogiri::HTML(response.body)
+    expect(html.css('input[name="draft[controller_profile][release_ids][]"]').map { |field| field["value"] })
+      .to contain_exactly(eu.id.to_s, jp.id.to_s)
+    input = { system: "snes", name: "Gamepad", bindings: { pad_lt: "l", pad_rt: "r", pad_lb: "" }, release_ids: [ eu.id, jp.id ] }
+    review(controller_profile: input)
+    expect(response).to have_http_status(:ok)
+    expect(game.controller_profiles).to be_empty
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    expect(eu.reload.controller_profile_id).to eq(jp.reload.controller_profile.id)
+    expect(eu.controller_profile.bindings).to eq("pad_lt" => "l", "pad_rt" => "r")
+
+    review(controller_profile: input.except(:release_ids))
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    expect(eu.reload.controller_profile_id).to be_nil
+    expect(jp.reload.controller_profile_id).to be_nil
+  end
+
   it "sets, keeps and clears a release's input override through review and publish" do
     field = "draft[releases][#{release.id}][input_overrides][expansion_port]"
     publish = lambda do |draft|

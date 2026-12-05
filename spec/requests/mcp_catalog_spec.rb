@@ -84,6 +84,43 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(game.reload.controls).to eq([])
   end
 
+  it "shares one controller profile across four SNES releases and refreshes their public bindings together" do
+    game = create(:game)
+    releases = %w[Europe Japan USA USA-Rev1].map { |region| create(:release, game: game, system: "snes", dat_name: "Lemmings (#{region})") }
+    ids = releases.map(&:id)
+    args = { name: "set_controller_profile", game_id: game.public_id, system: "snes" }
+    save = ->(profile, bindings, **options) { mcp_tool(**args, profile_name: profile, bindings: bindings, **options) }
+    bindings = { "pad_south" => "a", "pad_east" => "b", "pad_lt" => "l", "pad_rt" => "r" }
+
+    expect(save.call("Standard", bindings, release_ids: ids)).to include("release_ids" => ids)
+    expect(game.controller_profiles.count).to eq(1)
+    expect(releases.map { |r| r.reload.input_overrides }).to all(eq({}))
+    get "/v1/games/#{game.public_id}.json"
+    tag = response.headers.fetch("ETag")
+    expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to all(eq(bindings))
+
+    updated = bindings.except("pad_lt")
+    expect(save.call("Standard", updated)).to include("release_ids" => ids)
+    get "/v1/games/#{game.public_id}.json", headers: { "If-None-Match" => tag }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to eq([ updated ] * 4)
+
+    other = { "pad_rt" => "a" }
+    expect(save.call("Alternate", other, release_ids: [ ids.last ])).to include("release_ids" => [ ids.last ])
+    expect(save.call("Standard", updated, release_ids: ids.take(2))).to include("release_ids" => ids.take(2))
+    expect(mcp_tool(name: "get_game", id: game.public_id).fetch("controller_profiles").pluck("name")).to eq(%w[Alternate Standard])
+    get "/v1/games/#{game.public_id}.json"
+    expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to eq([ updated, updated, {}, other ])
+
+    wrong_game = create(:release, system: "snes")
+    wrong_system = create(:release, game: game, system: "nes")
+    [ wrong_game, wrong_system ].each do |wrong|
+      expect(save.call("Standard", other, release_ids: [ ids.first, wrong.id ])).to eq("code" => "not_found")
+    end
+    expect(game.controller_profiles.find_by!(name: "Standard").bindings).to eq(updated)
+    expect(save.call("Standard", { "pad_lt" => "typo" })).to eq("code" => "invalid_input")
+  end
+
   it "publishes the NES Zapper only for the selected release and can restore the default" do
     release = create(:release, dat_name: "Duck Hunt (World)")
     override = { "controller_port_2" => "zapper" }
