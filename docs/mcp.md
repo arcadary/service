@@ -139,8 +139,9 @@ these fields and ignores every other key:
 
 | Field | Accepted |
 | --- | --- |
-| `system` | `nes` or `atari2600` |
-| `coreName`, `coreVersion` | `Mesen` for `nes` or `tia` for `atari2600`, and a plain version of up to 32 letters, digits, `.`, `+` or `-` |
+| `system` | `nes`, `snes`, `atari2600` or `atari7800` |
+| `coreName` | `Mesen` for NES, `bsnes` for SNES, `tia` for Atari 2600 or `ProSystem` for Atari 7800 |
+| `coreVersion` | The exact version reported by the core, up to 32 characters. Use letters, digits, `.`, `+` or `-`. A single internal space can precede a letter or digit, as in `1.3e 8a88014`. |
 | `options` | Absent or `{}` |
 | `chapters` | 1 to 1024 chapters. Each has `runs`, a non-empty list of `[buttons, frames]` with the player-one RetroPad bitmask from 0 to 65535 and at least one frame, and `pictureSha1`, 40 lowercase hexadecimal digits for the picture after the chapter's last frame. At most 8,000,000 frames in total. |
 | `videoStart` | The number of frames run before the first filmed chapter: 0 or the frame count at which a later chapter starts |
