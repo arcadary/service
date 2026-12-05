@@ -88,6 +88,7 @@ class GameEditorService
 
     edit_facts
     edit_releases
+    edit_controller_profile if @draft.key?(:controller_profile)
     edit_pictures
     edit_videos
     raise InvalidDraft, "Change at least one field before reviewing." if @changes.empty?
@@ -140,6 +141,27 @@ class GameEditorService
       return if text.length <= TEXT_LIMIT && text.lines.size <= LINE_LIMIT
 
       raise InvalidDraft, "#{label} must be at most #{TEXT_LIMIT} characters and #{LINE_LIMIT} lines."
+    end
+
+    def edit_controller_profile
+      input = @draft.fetch(:controller_profile)
+      system = input[:system].to_s
+      name = input[:name].to_s.strip
+      previous = @edited_game.controller_profiles.find_by(system: system, name: name)
+      old_bindings = previous&.bindings || {}
+      releases = @edited_game.releases.where(system: system).includes(:controller_profile).to_a
+      before = releases.to_h { |release| [ release.id, release.controller_profile&.name ] }
+      ids = Array(input[:release_ids]).compact_blank
+      bindings = input.fetch(:bindings, {}).compact_blank
+      profile = ControllerProfileService.save(game: @edited_game, system: system, name: name, bindings: bindings, release_ids: ids)
+      compare(label: "Controller profile", before: previous&.name, after: profile.name)
+      ControllerProfile::PAD_INPUTS.each do |key, label|
+        compare(label: "#{name} · #{label}", before: old_bindings[key], after: profile.bindings[key])
+      end
+      releases.each do |release|
+        after = release.reload.controller_profile&.name
+        compare(label: release.dat_name, before: before[release.id], after: after)
+      end
     end
 
     def edit_releases

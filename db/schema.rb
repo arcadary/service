@@ -10,7 +10,18 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_160000) do
+  create_table "controller_profiles", force: :cascade do |t|
+    t.integer "game_id", null: false
+    t.string "system", null: false
+    t.string "name", null: false
+    t.json "bindings", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id", "system", "name"], name: "index_controller_profiles_on_game_id_and_system_and_name", unique: true
+    t.index ["game_id"], name: "index_controller_profiles_on_game_id"
+  end
+
   create_table "files", force: :cascade do |t|
     t.text "sha1", null: false
     t.integer "release_id", null: false
@@ -123,6 +134,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_140000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.json "input_overrides", default: {}, null: false
+    t.integer "controller_profile_id"
+    t.index ["controller_profile_id"], name: "index_releases_on_controller_profile_id"
     t.index ["game_id"], name: "index_releases_on_game_id"
     t.index ["system", "dat_name"], name: "index_releases_on_system_and_dat_name", unique: true
     t.check_constraint "deck_status != 'attention' OR length(trim(coalesce(deck_reason, ''))) > 0", name: "releases_deck_attention_reason"
@@ -181,6 +194,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_140000) do
     t.check_constraint "kind IN ('playthrough')", name: "videos_kind"
   end
 
+  add_foreign_key "controller_profiles", "games"
   add_foreign_key "files", "releases"
   add_foreign_key "games", "pictures", column: "cover_picture_id", on_delete: :nullify
   add_foreign_key "pictures", "games"
@@ -189,6 +203,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_140000) do
   add_foreign_key "recordings", "files"
   add_foreign_key "recordings", "releases"
   add_foreign_key "recordings", "videos"
+  add_foreign_key "releases", "controller_profiles"
   add_foreign_key "releases", "games"
   add_foreign_key "upload_files", "uploads"
   add_foreign_key "videos", "files"

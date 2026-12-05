@@ -15,7 +15,10 @@ class McpCatalogToolsService
   ADMIN_FILE = SCHEMA.object(sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS, source: SCHEMA::TEXT, note: SCHEMA::NULL_TEXT, size: SCHEMA::NULL_NUMBER)
   ADMIN_RELEASE = SCHEMA.object(**SCHEMA::RELEASE.fetch(:properties).merge(id: POSITIVE_INTEGER, game_id: SCHEMA::TEXT,
     dat_name: SCHEMA::TEXT, files: SCHEMA.array(ADMIN_FILE)))
-  ADMIN_GAME = SCHEMA.object(**SCHEMA::GAME.fetch(:properties).merge(releases: SCHEMA.array(ADMIN_RELEASE)))
+  PROFILE_BINDINGS = InputOverrides.schema(settings: ControllerProfile::SETTINGS)
+  PROFILE_RELEASE_IDS = SCHEMA.array(POSITIVE_INTEGER).merge(uniqueItems: true)
+  PROFILE = SCHEMA.object(system: TEXT, name: TEXT, bindings: PROFILE_BINDINGS, release_ids: PROFILE_RELEASE_IDS)
+  ADMIN_GAME = SCHEMA.object(**SCHEMA::GAME.fetch(:properties).merge(releases: SCHEMA.array(ADMIN_RELEASE), controller_profiles: SCHEMA.array(PROFILE)))
   SEARCH_GAME = SCHEMA.object(items: SCHEMA.array(GAME_SUMMARY), next_after_id: SCHEMA::NULL_NUMBER)
   SEARCH_RELEASE = SCHEMA.object(items: SCHEMA.array(ADMIN_RELEASE), next_after_id: SCHEMA::NULL_NUMBER)
   READ = { read_only_hint: true, idempotent_hint: true }.freeze
@@ -66,11 +69,17 @@ class McpCatalogToolsService
       input: { game_id: TEXT, system: { type: "string", enum: Release::SYSTEMS.keys }, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS,
         **EDITABLE_RELEASE }, optional: %w[region revision label year publisher input_overrides], output: ADMIN_RELEASE, annotations: NEW
     },
+    "set_controller_profile" => {
+      description: "Save a named, shared SNES gamepad profile for a game. Bindings replace the whole map. " \
+        "Supply release_ids to replace its membership, moving selected releases from any other profile. Omit release_ids to retain links.",
+      input: { game_id: TEXT, system: { type: "string", enum: %w[snes] }, profile_name: TEXT.merge(maxLength: 80),
+        bindings: PROFILE_BINDINGS, release_ids: PROFILE_RELEASE_IDS }, optional: %w[release_ids], output: PROFILE, annotations: EDIT
+    },
     "edit_release" => {
       description: "Update a release's DAT entry name, region, revision, label, year, publisher or input_overrides. Null clears optional fields. " \
-        "input_overrides set emulated console hardware for the release's system: a setting with a value sets it, null restores the " \
+        "input_overrides configure inputs for the release's system: a setting with a value sets it, null restores the " \
         "emulator default, and settings left out keep their value. On NES, expansion_port none disconnects an expansion device " \
-        "the emulator would select. Set controller_port_2 to zapper to aim and shoot with a gamepad.",
+        "the emulator would select. Set controller_port_2 to zapper to aim and shoot with a gamepad. Use set_controller_profile for SNES gamepad bindings.",
       input: { id: POSITIVE_INTEGER, **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s),
       output: ADMIN_RELEASE, annotations: EDIT
     },
@@ -109,7 +118,7 @@ class McpCatalogToolsService
   def self.perform(tool:, input:)
     case tool
     when "search_games" then search(scope: Game.all, **input) { |game| { "id" => game.public_id, "title" => game.title } }
-    when "search_releases" then search(scope: Release.joins(:game).includes(:game, :files, recordings: :video), **input) { |release| release_json(release: release) }
+    when "search_releases" then search(scope: Release.joins(:game).includes(:game, :controller_profile, :files, recordings: :video), **input) { |release| release_json(release: release) }
     when "get_game" then game_json(game: get_game(**input))
     when "get_release" then release_json(release: get_release(**input))
     when "create_game" then game_json(game: CatalogEditService.create_game(attributes: input))
@@ -117,6 +126,8 @@ class McpCatalogToolsService
     when "create_release"
       release_json(release: CatalogEditService.create_release(game_id: input.fetch(:game_id),
         attributes: input.except(:game_id, :sha1, :status), first_file: input.slice(:sha1, :status)))
+    when "set_controller_profile"
+      profile_json(profile: ControllerProfileService.save(game: CatalogService.game(public_id: input.fetch(:game_id)), name: input.fetch(:profile_name), **input.except(:game_id, :profile_name)))
     when "edit_release" then release_json(release: CatalogEditService.release(id: input.fetch(:id), attributes: input.except(:id)))
     when "add_file" then file_json(file: CatalogEditService.add_file(**input))
     when "move_file" then file_json(file: CatalogEditService.move_file(**input))
@@ -157,7 +168,8 @@ class McpCatalogToolsService
   private_class_method :get_release
 
   def self.game_json(game:)
-    GameDecorator.decorate(game).merge("releases" => game.releases.map { |release| release_json(release: release) })
+    GameDecorator.decorate(game).merge("releases" => game.releases.map { |release| release_json(release: release) },
+      "controller_profiles" => game.controller_profiles.order(:system, :name).includes(:releases).map { |profile| profile_json(profile: profile) })
   end
   private_class_method :game_json
 
@@ -166,6 +178,11 @@ class McpCatalogToolsService
       "files" => release.files.map { |file| file_json(file: file) })
   end
   private_class_method :release_json
+
+  def self.profile_json(profile:)
+    profile.slice(:system, :name, :bindings).merge("release_ids" => profile.releases.map(&:id).sort)
+  end
+  private_class_method :profile_json
 
   def self.file_json(file:)
     file.slice(:sha1, :status, :source, :note, :size)

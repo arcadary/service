@@ -357,6 +357,78 @@ paths:
                               type: string
                               enum:
                               - none
+                            pad_south:
+                              type: string
+                              enum:
+                              - a
+                              - b
+                              - x
+                              - "y"
+                              - l
+                              - r
+                            pad_east:
+                              type: string
+                              enum:
+                              - a
+                              - b
+                              - x
+                              - "y"
+                              - l
+                              - r
+                            pad_west:
+                              type: string
+                              enum:
+                              - a
+                              - b
+                              - x
+                              - "y"
+                              - l
+                              - r
+                            pad_north:
+                              type: string
+                              enum:
+                              - a
+                              - b
+                              - x
+                              - "y"
+                              - l
+                              - r
+                            pad_lb:
+                              type: string
+                              enum:
+                              - a
+                              - b
+                              - x
+                              - "y"
+                              - l
+                              - r
+                            pad_rb:
+                              type: string
+                              enum:
+                              - a
+                              - b
+                              - x
+                              - "y"
+                              - l
+                              - r
+                            pad_lt:
+                              type: string
+                              enum:
+                              - a
+                              - b
+                              - x
+                              - "y"
+                              - l
+                              - r
+                            pad_rt:
+                              type: string
+                              enum:
+                              - a
+                              - b
+                              - x
+                              - "y"
+                              - l
+                              - r
                   pictures:
                     type: array
                     items:
@@ -437,7 +509,7 @@ paths:
                                 type: string
                   controls:
                     type: array
-                    maxItems: 5
+                    maxItems: 9
                     items:
                       type: object
                       additionalProperties: false
@@ -453,6 +525,10 @@ paths:
                           - select
                           - start
                           - dpad
+                          - x
+                          - "y"
+                          - l
+                          - r
                         action:
                           type: string
                           pattern: "\\S"

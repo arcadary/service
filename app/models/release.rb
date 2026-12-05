@@ -9,6 +9,7 @@ class Release < ApplicationRecord
   STATUS_LABELS = { "works" => "Works", "attention" => "Needs attention", "does_not_work" => "Does not work", "unknown" => "Unknown" }.freeze
   LAYER_LABELS = { "emulator" => "Emulator", "machine" => "Steam Machine", "deck" => "Steam Deck" }.freeze
 
+  belongs_to :controller_profile, optional: true
   belongs_to :game, touch: true
   has_many :files, -> { order(:id) }, class_name: "CatalogFile", inverse_of: :release
   has_many :pictures
@@ -22,6 +23,7 @@ class Release < ApplicationRecord
     validates "#{layer}_reason", presence: true, if: -> { public_send("#{layer}_status") == "attention" }
   end
 
+  validate :matching_controller_profile
   validate :valid_input_overrides, if: -> { will_save_change_to_input_overrides? || will_save_change_to_system? }
 
   after_update :schedule_lookup_purge, if: -> { (saved_changes.keys & LOOKUP_FIELDS).any? }
@@ -35,6 +37,12 @@ class Release < ApplicationRecord
   end
 
   private
+    def matching_controller_profile
+      if controller_profile && (controller_profile.game_id != game_id || controller_profile.system != system)
+        errors.add(:controller_profile, :invalid)
+      end
+    end
+
     def valid_input_overrides
       errors.add(:input_overrides, :invalid) unless InputOverrides.valid?(system: system, overrides: input_overrides)
     end

@@ -63,6 +63,10 @@
   </div>
 <% end %>
 
+<% if @game.persisted? && @game.releases.any? { |release| release.system == "snes" } %>
+  <%= render "controller_profiles" %>
+<% end %>
+
 <% if @review %><%= render "review" %><% end %>
 <% if flash[:notice] %><%= render ToastComponent.new(title: flash[:notice]) %><% end %>
 <% if @purge_receipt.present? %><%= render "purge" %><% end %>

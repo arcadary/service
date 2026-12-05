@@ -3,11 +3,11 @@ class Game < ApplicationRecord
 
   PUBLIC_ID = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
   CONTROLS_SCHEMA = {
-    type: "array", maxItems: 5,
+    type: "array", maxItems: 9,
     items: {
       type: "object", additionalProperties: false, required: %w[button action],
       properties: {
-        button: { type: "string", enum: %w[a b select start dpad] },
+        button: { type: "string", enum: %w[a b select start dpad x y l r] },
         action: { type: "string", pattern: "\\S", maxLength: 24 },
         detail: { type: "string", pattern: "\\S" }
       }
@@ -21,6 +21,7 @@ class Game < ApplicationRecord
 
   belongs_to :cover_picture, class_name: "Picture", optional: true
   has_many :releases, -> { order(:id) }, inverse_of: :game
+  has_many :controller_profiles, dependent: :destroy
   has_many :pictures, -> { order(:system, :kind, :position) }, inverse_of: :game
   has_many :videos, -> { order(:system, :kind, :position) }, inverse_of: :game
 

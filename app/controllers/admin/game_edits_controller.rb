@@ -43,6 +43,7 @@ module Admin
         @draft = params.fetch(:draft, ActionController::Parameters.new).permit(
           :public_id, :cover_picture_id,
           facts: GameEditorService::FACTS,
+          controller_profile: [ :system, :name, { bindings: ControllerProfile::PAD_INPUTS.keys, release_ids: [] } ],
           new_release: [ :system, *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE } ],
           releases: [ *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE, moves: [ :destination ], input_overrides: InputOverrides.settings.keys } ],
           pictures: [ :position, :remove ],
