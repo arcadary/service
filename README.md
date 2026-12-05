@@ -88,8 +88,8 @@ omitted. Use `update_video(video_id, is_sample)` to change it independently of
 the video files.
 
 A recording stores a playthrough video's inputs for the player's own copy.
-The service accepts `Mesen` recordings for NES and `tia` recordings for
-Atari 2600. The recording, video and release must match by system. Each
+The service accepts `Mesen` for NES, `bsnes` for SNES,
+`tia` for Atari 2600 and `ProSystem` for Atari 7800. The recording, video and release must match by system. Each
 release lists its recordings as `{id, video_id}`. The launcher offers
 Play from here on supported releases with a matching recording. The
 recording document has the emulator `core` name and

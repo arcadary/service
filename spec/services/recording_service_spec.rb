@@ -16,10 +16,13 @@ RSpec.describe RecordingService do
   it "names the rule that refused a recording" do
     chapter = recording_source.fetch("chapters").first
     {
-      { "system" => "snes" } => "unsupported_system",
+      { "system" => "unknown" } => "unsupported_system",
+      { "system" => "snes" } => "unsupported_core",
       { "coreName" => "FCEUmm" } => "unsupported_core",
       { "system" => "atari2600" } => "unsupported_core",
       { "coreVersion" => " " } => "unsupported_core",
+      { "coreVersion" => "1.3e " } => "unsupported_core",
+      { "coreVersion" => "1.3e  8a88014" } => "unsupported_core",
       { "options" => { "mesen_overclock" => "enabled" } } => "unsupported_options",
       { "chapters" => [] } => "invalid_recording_chapters",
       { "chapters" => [ chapter.merge("runs" => [ [ 65_536, 3 ] ]) ] } => "invalid_recording_chapters",

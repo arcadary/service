@@ -2,8 +2,8 @@ class Recording < ApplicationRecord
   class NotFound < StandardError; end
 
   PUBLIC_ID = /\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/
-  CORES_BY_SYSTEM = { "nes" => "Mesen", "atari2600" => "tia" }.freeze
-  CORE_VERSION = /\A[0-9A-Za-z][0-9A-Za-z.+-]{0,31}\z/
+  CORES_BY_SYSTEM = { "nes" => "Mesen", "snes" => "bsnes", "atari2600" => "tia", "atari7800" => "ProSystem" }.freeze
+  CORE_VERSION = /\A[0-9A-Za-z](?:[0-9A-Za-z.+-]| (?=[0-9A-Za-z])){0,31}\z/
   FILE_BYTES = 4.megabytes
   MAX_FRAMES = 8_000_000
 

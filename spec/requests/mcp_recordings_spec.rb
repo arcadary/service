@@ -82,28 +82,33 @@ RSpec.describe "Playthrough recordings over MCP", type: :request do
     expect(video.recordings).to be_empty
   end
 
-  it "publishes Atari 2600 inputs only for an Atari 2600 release and video" do
-    game = create(:game)
-    nes_file = create(:catalog_file, release: create(:release, game: game))
-    atari_file = create(:catalog_file, release: create(:release, game: game, system: "atari2600"))
-    nes_video = published_video(file: nes_file)
-    atari_video = published_video(file: atari_file)
-    version = "20+6ae5bf9"
-    upload_id = stage_recording(recording_source(system: "atari2600", coreName: "tia", coreVersion: version))
+  [
+    [ "atari2600", "tia", "20+6ae5bf9" ],
+    [ "atari7800", "ProSystem", "1.3e 8a88014" ],
+    [ "snes", "bsnes", "115" ]
+  ].each do |system, core, version|
+    it "publishes #{core} inputs only on the matching #{system} release and video" do
+      game = create(:game)
+      nes_file = create(:catalog_file, release: create(:release, game: game))
+      file = create(:catalog_file, release: create(:release, game: game, system: system))
+      nes_video = published_video(file: nes_file)
+      video = published_video(file: file)
+      upload_id = stage_recording(recording_source(system: system, coreName: core, coreVersion: version))
 
-    expect(mcp_tool(name: "upload_recording", upload_id: upload_id, video_id: nes_video.public_id, sha1: nes_file.sha1))
-      .to eq("code" => "target_mismatch")
-    expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "confirmed")
-    expect(nes_video.recordings).to be_empty
+      expect(mcp_tool(name: "upload_recording", upload_id: upload_id, video_id: nes_video.public_id, sha1: nes_file.sha1))
+        .to eq("code" => "target_mismatch")
+      expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "confirmed")
+      expect(nes_video.recordings).to be_empty
 
-    published = mcp_tool(name: "upload_recording", upload_id: upload_id, video_id: atari_video.public_id, sha1: atari_file.sha1)
-    expect(published).to include("release_id" => atari_file.release_id, "sha1" => atari_file.sha1, "core_version" => version)
-    get "/v1/recordings/#{published.fetch("id")}.json"
-    expect(response.parsed_body).to eq(recording_document.merge("id" => published.fetch("id"),
-      "video_id" => atari_video.public_id, "core" => { "name" => "tia", "version" => version }))
-    get "/v1/games/#{game.public_id}.json"
-    releases = response.parsed_body.fetch("releases").index_by { |release| release.fetch("system") }
-    expect(releases.fetch("nes").fetch("recordings")).to eq([])
-    expect(releases.fetch("atari2600").fetch("recordings")).to eq([ { "id" => published.fetch("id"), "video_id" => atari_video.public_id } ])
+      published = mcp_tool(name: "upload_recording", upload_id: upload_id, video_id: video.public_id, sha1: file.sha1)
+      expect(published).to include("release_id" => file.release_id, "sha1" => file.sha1, "core_version" => version)
+      get "/v1/recordings/#{published.fetch("id")}.json"
+      expect(response.parsed_body).to eq(recording_document.merge("id" => published.fetch("id"),
+        "video_id" => video.public_id, "core" => { "name" => core, "version" => version }))
+      get "/v1/games/#{game.public_id}.json"
+      releases = response.parsed_body.fetch("releases").index_by { |release| release.fetch("system") }
+      expect(releases.fetch("nes").fetch("recordings")).to eq([])
+      expect(releases.fetch(system).fetch("recordings")).to eq([ { "id" => published.fetch("id"), "video_id" => video.public_id } ])
+    end
   end
 end
