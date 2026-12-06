@@ -270,6 +270,20 @@ RSpec.describe "Catalog media over MCP", type: :request do
     expect(keys.select { |key| storage.exist?(key) }).to be_empty
   end
 
+  it "publishes one poster and one landscape per game and system in a fitting orientation" do
+    release = create(:release)
+    attach = lambda do |kind, width, height|
+      upload = confirmed_screenshot(bytes: png(width: width, height: height))
+      mcp_tool(name: "upload_screenshot", upload_id: upload.public_id, release_id: release.id, kind: kind, licence: "CC BY 4.0")
+    end
+
+    expect(attach.call("poster", 16, 9)).to eq("code" => "invalid_input")
+    expect(attach.call("poster", 2, 3)).to include("kind" => "poster", "position" => 0)
+    expect(attach.call("landscape", 16, 9)).to include("kind" => "landscape", "position" => 0)
+    expect(attach.call("poster", 4, 6)).to eq("code" => "invalid_input")
+    expect(release.game.pictures.pluck(:kind)).to eq(%w[landscape poster])
+  end
+
   it "updates and orders screenshots by kind, purging the game page" do
     allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
     release = create(:release)

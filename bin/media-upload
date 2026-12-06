@@ -44,13 +44,14 @@ class MediaUpload
 
     width, height = header.byteslice(16, 8).unpack("NN")
     (NATIVE_SCREENSHOT_SIZES + SNES_SCREENSHOT_SIZES).include?([ width, height ]) ||
-      (width.positive? && height <= 960 && width * 3 == height * 2)
+      (width.positive? && height <= 960 && width * 3 == height * 2) ||
+      (height.positive? && width <= 1024 && width * 9 == height * 16)
   end
 
   def self.run(args)
     case args
     in [ "screenshot", path ]
-      raise Error, "Use a native gallery PNG or a 2:3 cover PNG up to 960 pixels high." unless screenshot?(path)
+      raise Error, "Use a native gallery PNG, a 2:3 poster PNG up to 960 pixels high or a 16:9 landscape PNG up to 1024 pixels wide." unless screenshot?(path)
 
       new.upload(type: "screenshot", files: [ PackageFile.new(path: path, name: "screenshot.png", type: "image/png") ])
     in [ "video", path, "--chapters", chapters ]

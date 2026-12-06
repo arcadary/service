@@ -17,7 +17,7 @@
     </label>
     <% @game.pictures.group_by { |picture| [picture.system, picture.kind] }.each do |(system, kind), pictures| %>
       <section class="space-y-2">
-        <h3><%= Release.system_label(system) %> · <%= kind.humanize %> screenshots <span class="text-muted">(<%= pictures.size %>)</span></h3>
+        <h3><%= Release.system_label(system) %> · <%= kind.humanize %> pictures <span class="text-muted">(<%= pictures.size %>)</span></h3>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" data-picture-order-group>
           <% pictures.sort_by { |picture| @draft.dig(:pictures, picture.id.to_s.to_sym, :position)&.to_i || picture.position }.each do |picture| %>
             <% key = "draft[pictures][#{picture.id}]" %>

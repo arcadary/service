@@ -78,7 +78,7 @@ with returns `file_has_recordings`. Removal guards also return `last_file`,
    returns `upload_incomplete`. If checking returns to `open`, retry
    confirmation.
 4. Using the same Basic username, call `upload_screenshot` with the upload ID,
-   release ID, `kind` (`title` or `gameplay`) and image `licence`. Call
+   release ID, `kind` (`title`, `gameplay`, `poster` or `landscape`) and image `licence`. Call
    `upload_video` with the upload ID, exact recorded `sha1`, `kind: playthrough`
    and a title. For a replacement, pass the existing `video_id`. Call
    `upload_recording` with the upload ID, the `video_id` and the exact `sha1`
@@ -128,6 +128,7 @@ or count. Replacement and removal delete the old package and purge its cached
 files.
 
 A screenshot upload accepts one PNG up to 1024 pixels wide and 960 pixels high.
+Posters and landscapes may use that full size on every system.
 The source release determines the screenshot's system. Uploading the same
 picture again on that system returns the existing picture. Attaching identical
 pixels from the same game to a different system returns `target_mismatch`.
@@ -176,7 +177,10 @@ The helper accepts NES at 256×240, Atari 2600 at 160×228 (NTSC) or 160×268 (P
 and Atari 7800 at 320×223 (NTSC) or 320×272 (PAL).
 SNES captures can be 256 or 512 pixels wide and 224, 239, 240, 448, 478 or 480 pixels high.
 The helper accepts Nintendo 64 captures at 320×240 or 640×480.
-The helper also accepts a 2:3 PNG up to 960 pixels high for a Library cover.
+The helper also accepts a 2:3 PNG up to 960 pixels high for a Library cover or
+`poster`, and a 16:9 PNG up to 1024 pixels wide for a `landscape`. A poster must
+be taller than wide and a landscape wider than tall. Each game and system has at
+most one of each; remove the current one before attaching a replacement.
 Attach a confirmed portrait as a gameplay screenshot and select its ID with
 `edit_game` and `cover_picture_id`. Keep the original gallery images.
 Uploaded screenshots can be reviewed in the admin or with `approve_screenshot`.

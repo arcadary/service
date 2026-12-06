@@ -77,7 +77,12 @@ test applies to equivalent files registered on the same release. Each file
 keeps its own known-copy status. The launcher shows its current device layer.
 
 Pictures and videos apply to all releases of the game on their system. The
-cover defaults to the first title screenshot. Videos are stand-alone and
+cover defaults to the first title screenshot. A picture's `kind` is `title` or
+`gameplay` for screenshots, `poster` for portrait 2:3 artwork, taller than
+wide, and `landscape` for 16:9 backdrop artwork, wider than tall. Posters and
+landscapes may be generated artwork. A game has at most one poster and one
+landscape per system, always at position 0, and neither becomes the default
+cover. Videos are stand-alone and
 ordered within their system and kind. Each chapter has a `start` in seconds,
 a `title` and a `url` for the AV1 + Opus WebM file the launcher downloads
 and plays locally. The video `duration` is the end of the last WebVTT cue,

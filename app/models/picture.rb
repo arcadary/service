@@ -5,7 +5,8 @@ class Picture < ApplicationRecord
   class TargetMismatch < StandardError; end
   class StorageUnavailable < StandardError; end
 
-  KINDS = %w[title gameplay].freeze
+  ARTWORK_KINDS = %w[poster landscape].freeze
+  KINDS = [ "title", "gameplay", *ARTWORK_KINDS ].freeze
   REVIEW_STATUSES = %w[pending approved rejected].freeze
 
   belongs_to :game, touch: true
@@ -19,8 +20,22 @@ class Picture < ApplicationRecord
   validates :width, :height, numericality: { only_integer: true, greater_than: 0 }
   validates :storage_key, :licence, presence: true
   validate :source_matches_game
+  validate :artwork_fits, if: -> { ARTWORK_KINDS.include?(kind) }
+
+  def self.fits_kind?(kind:, width:, height:)
+    case kind
+    when "poster" then height > width
+    when "landscape" then width > height
+    else true
+    end
+  end
 
   private
+    def artwork_fits
+      errors.add(:kind, :taken) if position.to_i.positive?
+      errors.add(:kind, :invalid) unless self.class.fits_kind?(kind: kind, width: width.to_i, height: height.to_i)
+    end
+
     def source_matches_game
       errors.add(:release, :invalid) unless release && release.game_id == game_id && release.system == system
     end

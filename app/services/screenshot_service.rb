@@ -4,7 +4,9 @@ class ScreenshotService
 
     release = CatalogService.release(id: release_id)
     UploadService.use(upload_id: upload_id, kind: "screenshot", uploader: uploader) do |upload|
-      png = decode(upload: upload, system: release.system)
+      png = decode(upload: upload, system: Picture::ARTWORK_KINDS.include?(kind) ? nil : release.system)
+      raise Upload::InvalidInput unless Picture.fits_kind?(kind: kind, width: png.fetch(:width), height: png.fetch(:height))
+
       existing = existing_picture(release: release, sha256: png.fetch(:sha256))
       next select_cover(picture: existing, cover: cover) if existing
 
@@ -17,8 +19,8 @@ class ScreenshotService
   def self.place(upload:, release:, kind:, licence:, key:, png:, cover:)
     Picture.transaction do
       pictures = release.game.pictures.where(system: release.system, kind: kind)
-      position = pictures.maximum(:position).to_i + (pictures.exists? ? 1 : 0)
-      picture = pictures.create!(png.except(:bytes).merge(release: release, upload: upload, position: position, licence: licence, storage_key: key, review_status: "pending"))
+      picture = pictures.create!(png.except(:bytes).merge(release: release, upload: upload, position: next_position(pictures: pictures),
+        licence: licence, storage_key: key, review_status: "pending"))
       select_cover(picture: picture, cover: cover)
     end
   rescue ActiveRecord::RecordNotUnique
@@ -70,12 +72,17 @@ class ScreenshotService
 
   def self.move(picture:, kind:)
     old_kind = picture.kind
-    picture.update!(kind: kind, position: picture_group(picture: picture, kind: kind).maximum(:position).to_i + 1)
+    picture.update!(kind: kind, position: next_position(pictures: picture_group(picture: picture, kind: kind)))
     MediaOrderingService.arrange(records: picture_group(picture: picture, kind: old_kind).to_a)
     MediaOrderingService.arrange(records: picture_group(picture: picture, kind: kind).to_a)
     picture.reload
   end
   private_class_method :move
+
+  def self.next_position(pictures:)
+    pictures.maximum(:position)&.succ || 0
+  end
+  private_class_method :next_position
 
   def self.picture_group(picture:, kind:)
     picture.game.pictures.where(system: picture.system, kind: kind)

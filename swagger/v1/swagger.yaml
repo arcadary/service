@@ -184,6 +184,8 @@ paths:
                         enum:
                         - title
                         - gameplay
+                        - poster
+                        - landscape
                       position:
                         type: integer
                       width:
@@ -450,6 +452,8 @@ paths:
                           enum:
                           - title
                           - gameplay
+                          - poster
+                          - landscape
                         position:
                           type: integer
                         width:

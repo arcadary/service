@@ -43,7 +43,8 @@ class McpUploadToolsService
       input: { upload_id: UPLOAD_ID }, output: UPLOAD, annotations: NEW.merge(idempotent_hint: true)
     },
     "upload_screenshot" => {
-      description: "Publish a confirmed PNG for a game and system, with its source release and licence. A duplicate on the same system returns the existing picture.",
+      description: "Publish a confirmed PNG for a game and system, with its source release and licence. A duplicate on the same system returns the existing picture. " \
+        "Each game and system has at most one poster (portrait artwork, taller than wide) and one landscape (wide backdrop artwork, wider than tall).",
       input: { upload_id: UPLOAD_ID, release_id: ID, kind: { type: "string", enum: Picture::KINDS }, licence: TEXT },
       output: PICTURE, annotations: NEW
     },
