@@ -83,7 +83,7 @@ RSpec.describe "Local media upload helper", type: :request do
     end
   end
 
-  [ [ 160, 228 ], [ 160, 268 ], [ 320, 223 ], [ 512, 448 ] ].each do |width, height|
+  [ [ 160, 228 ], [ 160, 268 ], [ 320, 223 ], [ 512, 448 ], [ 640, 480 ] ].each do |width, height|
     it "stages a native #{width}×#{height} screenshot unchanged through confirmation" do
       bytes = png(width: width, height: height)
       fake_http { |request| dispatch(request) }

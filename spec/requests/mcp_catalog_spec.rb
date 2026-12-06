@@ -223,7 +223,7 @@ RSpec.describe "Catalog curation over MCP", type: :request do
   it "resolves releases by checksum when the game and entry name match across systems" do
     game = create(:game)
     entry = { game_id: game.public_id, dat_name: "Orbit Quest (USA)", status: "verified" }
-    { "atari2600" => "2" * 40, "atari7800" => "7" * 40, "snes" => "5" * 40 }.each do |system, sha1|
+    { "atari2600" => "2" * 40, "atari7800" => "7" * 40, "snes" => "5" * 40, "n64" => "6" * 40 }.each do |system, sha1|
       release = mcp_tool(name: "create_release", **entry, system: system, sha1: sha1)
       expect(release).to include("system" => system)
       expect(mcp_tool(name: "get_release", sha1: sha1)).to include("id" => release.fetch("id"), "system" => system)
