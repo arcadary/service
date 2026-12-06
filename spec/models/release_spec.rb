@@ -3,6 +3,12 @@ require "rails_helper"
 RSpec.describe Release, type: :model do
   it { is_expected.to belong_to(:game).touch(true) }
 
+  it "enforces one preferred release per game and system in the database" do
+    preferred = create(:release, preferred: true)
+    other = create(:release, game: preferred.game)
+    expect { other.update_column(:preferred, true) }.to raise_error(ActiveRecord::RecordNotUnique)
+  end
+
   it "accepts only the input overrides registered for its own system" do
     expect(build(:release, input_overrides: {})).to be_valid
     expect(build(:release, input_overrides: { "expansion_port" => "none" })).to be_valid

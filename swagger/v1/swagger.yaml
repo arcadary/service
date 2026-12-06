@@ -207,6 +207,7 @@ paths:
                       - label
                       - year
                       - publisher
+                      - preferred
                       - files
                       - verification
                       - recordings
@@ -229,6 +230,8 @@ paths:
                         publisher:
                           type: string
                           nullable: true
+                        preferred:
+                          type: boolean
                         files:
                           type: array
                           items:

@@ -75,7 +75,7 @@ RSpec.describe "Public game catalog", type: :request do
       response "200", "game page" do
         before do
           file.release.update!(year: 1990)
-          create(:release, game: game, year: 1988, machine_status: "works")
+          create(:release, game: game, year: 1988, preferred: true, machine_status: "works")
           published_recording(file: file)
         end
         schema openapi(CatalogDocumentSchema::GAME)
@@ -85,6 +85,7 @@ RSpec.describe "Public game catalog", type: :request do
         run_test! do
           expect(response.parsed_body).to include("year" => 1988, "cover_picture" => nil, "controls" => [])
           expect(response.parsed_body.dig("releases", 1, "verification", "steam_machine", "status")).to eq("works")
+          expect(response.parsed_body.fetch("releases").pluck("preferred")).to eq([ false, true ])
           expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to eq([ {}, {} ])
           expect(response.parsed_body.fetch("videos").sole).to include("title" => "Full run", "duration" => 3)
           expect(response.parsed_body.fetch("releases").pluck("recordings")).to eq(

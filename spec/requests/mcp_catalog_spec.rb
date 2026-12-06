@@ -84,6 +84,36 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(game.reload.controls).to eq([])
   end
 
+  it "replaces and clears the preferred release for only the selected game and system" do
+    original = create(:release, preferred: true)
+    game = original.game
+    other_system = create(:release, game: game, system: "snes", preferred: true)
+    other_game = create(:release, preferred: true)
+    path = "/v1/games/#{game.public_id}.json"
+    get path
+    etag = response.headers.fetch("ETag")
+
+    result = mcp_tool(name: "create_release", game_id: game.public_id, system: original.system, dat_name: "Another edition",
+      preferred: true, sha1: "a" * 40, status: "unverified")
+    id = result.fetch("id")
+    expect(result).to include("preferred" => true)
+    get path, headers: { "If-None-Match" => etag }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("releases").pluck("preferred")).to eq([ false, true, true ])
+    expect(mcp_tool(name: "edit_release", id: id, year: 1990)).to include("preferred" => true)
+    expect(mcp_tool(name: "edit_release", id: original.id, preferred: true)).to include("preferred" => true)
+    expect(mcp_tool(name: "get_release", id: id)).to include("preferred" => false)
+    expect(mcp_tool(name: "edit_release", id: original.id, preferred: false)).to include("preferred" => false)
+    expect(Release.where(preferred: true)).to contain_exactly(other_system, other_game)
+  end
+
+  it "keeps the previous preference when the proposed replacement cannot be saved" do
+    original = create(:release, preferred: true)
+    replacement = create(:release, game: original.game)
+    expect(mcp_tool(name: "edit_release", id: replacement.id, preferred: true, dat_name: original.dat_name)).to eq("code" => "invalid_input")
+    expect(Release.where(preferred: true)).to contain_exactly(original)
+  end
+
   it "shares one controller profile across four SNES releases and refreshes their public bindings together" do
     game = create(:game)
     releases = %w[Europe Japan USA USA-Rev1].map { |region| create(:release, game: game, system: "snes", dat_name: "Lemmings (#{region})") }

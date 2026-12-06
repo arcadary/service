@@ -16,6 +16,7 @@ class Release < ApplicationRecord
   has_many :pictures
   has_many :recordings, -> { order(:id) }, inverse_of: :release
 
+  validates :preferred, inclusion: { in: [ true, false ] }
   validates :system, format: { with: /\A[a-z0-9]+\z/ }
   validates :dat_name, presence: true, uniqueness: { scope: :system }
   validates :year, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true

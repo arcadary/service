@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_120000) do
   create_table "controller_profiles", force: :cascade do |t|
     t.integer "game_id", null: false
     t.string "system", null: false
@@ -135,7 +135,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_160000) do
     t.datetime "updated_at", null: false
     t.json "input_overrides", default: {}, null: false
     t.integer "controller_profile_id"
+    t.boolean "preferred", default: false, null: false
     t.index ["controller_profile_id"], name: "index_releases_on_controller_profile_id"
+    t.index ["game_id", "system"], name: "index_preferred_release_per_game_system", unique: true, where: "preferred = 1"
     t.index ["game_id"], name: "index_releases_on_game_id"
     t.index ["system", "dat_name"], name: "index_releases_on_system_and_dat_name", unique: true
     t.check_constraint "deck_status != 'attention' OR length(trim(coalesce(deck_reason, ''))) > 0", name: "releases_deck_attention_reason"
