@@ -10,8 +10,8 @@ class ScreenshotPngService
   }.freeze
   SIGNATURE = "\x89PNG\r\n\x1a\n".b.freeze
 
-  def initialize(bytes:, system:)
-    @bytes, @system = bytes, system
+  def initialize(bytes:, limit:)
+    @bytes, @limit = bytes, limit
   end
 
   def decode
@@ -29,7 +29,7 @@ class ScreenshotPngService
 
       pixels = Vips::Image.new_from_memory(memory, image.width, image.height, image.bands, image.format).copy(interpretation: image.interpretation)
       png = pixels.pngsave_buffer(strip: true)
-      { bytes: png, width: pixels.width, height: pixels.height, sha256: Digest::SHA256.hexdigest(png) }
+      { bytes: png, width: pixels.width, height: pixels.height, sha256: Digest::SHA256.hexdigest(png), content_type: "image/png" }
     rescue Vips::Error
       raise Picture::InvalidImage
     ensure
@@ -69,7 +69,7 @@ class ScreenshotPngService
     end
 
     def validate_dimensions(dimensions)
-      dimensions.zip(LIMITS.fetch(@system, UPLOAD_LIMIT)).each do |value, maximum|
+      dimensions.zip(@limit).each do |value, maximum|
         raise Picture::InvalidImage unless value.positive? && value <= maximum
       end
     end

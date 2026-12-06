@@ -68,18 +68,21 @@ RSpec.describe "Local media upload helper", type: :request do
     end
   end
 
-  it "uploads a 2:3 cover PNG unchanged through confirmation" do
-    bytes = png(width: 640, height: 960)
-    fake_http { |request| dispatch(request) }
+  { "2:3 poster PNG" => [ "screenshot.png", -> { png(width: 1280, height: 1920) } ],
+    "landscape JPEG" => [ "screenshot.jpg", -> { jpeg(width: 1584, height: 672) } ] }.each do |artwork, (name, image)|
+    it "uploads a 4K #{artwork} unchanged through confirmation" do
+      bytes = instance_exec(&image)
+      fake_http { |request| dispatch(request) }
 
-    Dir.mktmpdir do |folder|
-      path = File.join(folder, "cover.png")
-      File.binwrite(path, bytes)
-      id, state = MediaUpload.run([ "screenshot", path ])
+      Dir.mktmpdir do |folder|
+        path = File.join(folder, "artwork")
+        File.binwrite(path, bytes)
+        id, state = MediaUpload.run([ "screenshot", path ])
 
-      expect(state).to eq("confirmed")
-      upload = Upload.find_by!(public_id: id)
-      expect(UploadStorageService.read(upload: upload, name: "screenshot.png")).to eq(bytes)
+        expect(state).to eq("confirmed")
+        upload = Upload.find_by!(public_id: id)
+        expect(UploadStorageService.read(upload: upload, name: name)).to eq(bytes)
+      end
     end
   end
 

@@ -184,6 +184,8 @@ paths:
                         enum:
                         - title
                         - gameplay
+                        - poster
+                        - landscape
                       position:
                         type: integer
                       width:
@@ -450,6 +452,8 @@ paths:
                           enum:
                           - title
                           - gameplay
+                          - poster
+                          - landscape
                         position:
                           type: integer
                         width:
@@ -1095,6 +1099,10 @@ paths:
       requestBody:
         content:
           image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
             schema:
               type: string
               format: binary

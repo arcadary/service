@@ -77,7 +77,14 @@ test applies to equivalent files registered on the same release. Each file
 keeps its own known-copy status. The launcher shows its current device layer.
 
 Pictures and videos apply to all releases of the game on their system. The
-cover defaults to the first title screenshot. Videos are stand-alone and
+cover defaults to the first title screenshot. A picture's `kind` is `title` or
+`gameplay` for screenshots, `poster` for portrait 2:3 artwork, taller than
+wide, and `landscape` for 16:9 backdrop artwork, wider than tall. Posters and
+landscapes may be generated artwork. A game has at most one poster and one
+landscape per system, always at position 0, and neither becomes the default
+cover. A poster is up to 1280×1920 and a landscape up to 1920×1080, uploaded as PNG
+or JPEG and stored as WebP, sized for the 1080p game page; title and gameplay screenshots are
+PNGs. Videos are stand-alone and
 ordered within their system and kind. Each chapter has a `start` in seconds,
 a `title` and a `url` for the AV1 + Opus WebM file the launcher downloads
 and plays locally. The video `duration` is the end of the last WebVTT cue,
@@ -132,7 +139,7 @@ and inclusive. Query `GET /v1/uploads/{upload_id}.json` for each file's
 same login.
 
 Use [`bin/media-upload`](docs/mcp.md#upload-local-media) to stage a native NES,
-SNES, Nintendo 64, Atari 2600 or Atari 7800 PNG or package a local playthrough with one AV1 + Opus
+SNES, Nintendo 64, Atari 2600 or Atari 7800 PNG or poster or landscape artwork, or package a local playthrough with one AV1 + Opus
 WebM file per chapter and a `chapters.vtt` file. It also stages an NES playthrough's
 input `recording.json`. Use `update_screenshot` to change a published
 screenshot's kind, order or licence.

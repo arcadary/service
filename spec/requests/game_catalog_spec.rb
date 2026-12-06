@@ -1,10 +1,12 @@
 require "swagger_helper"
 require_relative "../support/log_helpers"
 require_relative "../support/recording_helpers"
+require_relative "../support/screenshot_helpers"
 
 RSpec.describe "Public game catalog", type: :request do
   include LogHelpers
   include RecordingHelpers
+  include ScreenshotHelpers
   include ActiveSupport::Testing::TimeHelpers
 
   let(:file) { create(:catalog_file) }
@@ -77,6 +79,8 @@ RSpec.describe "Public game catalog", type: :request do
           file.release.update!(year: 1990)
           create(:release, game: game, year: 1988, machine_status: "works")
           published_recording(file: file)
+          upload_screenshot(release: file.release, kind: "poster", bytes: png(width: 2, height: 3))
+          upload_screenshot(release: file.release, kind: "landscape", bytes: png(width: 16, height: 9))
         end
         schema openapi(CatalogDocumentSchema::GAME)
         header "Cache-Control", schema: cache.call(86400)
@@ -86,6 +90,8 @@ RSpec.describe "Public game catalog", type: :request do
           expect(response.parsed_body).to include("year" => 1988, "cover_picture" => nil, "controls" => [])
           expect(response.parsed_body.dig("releases", 1, "verification", "steam_machine", "status")).to eq("works")
           expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to eq([ {}, {} ])
+          expect(response.parsed_body.fetch("pictures")).to match([ include("system" => "nes", "kind" => "landscape", "position" => 0, "width" => 16, "height" => 9),
+            include("system" => "nes", "kind" => "poster", "position" => 0, "width" => 2, "height" => 3) ])
           expect(response.parsed_body.fetch("videos").sole).to include("title" => "Full run", "duration" => 3)
           expect(response.parsed_body.fetch("releases").pluck("recordings")).to eq(
             [ [ { "id" => Recording.sole.public_id, "video_id" => Video.sole.public_id } ], [] ])
