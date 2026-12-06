@@ -4,8 +4,7 @@ class McpCatalogToolsService
   POSITIVE_INTEGER = { type: "integer", minimum: 1 }.freeze
   EDITABLE_GAME = {
     title: TEXT, developer: SCHEMA::NULL_TEXT, genre: SCHEMA::NULL_TEXT, players: SCHEMA::NULL_NUMBER,
-    about: SCHEMA::NULL_TEXT.merge(maxLength: 300), impact: SCHEMA::NULL_TEXT, significance: SCHEMA::NULL_TEXT,
-    cover_picture_id: SCHEMA::NULL_NUMBER
+    about: SCHEMA::NULL_TEXT.merge(maxLength: 300), impact: SCHEMA::NULL_TEXT, significance: SCHEMA::NULL_TEXT
   }.freeze
   EDITABLE_RELEASE = { dat_name: TEXT, region: SCHEMA::NULL_TEXT, revision: SCHEMA::NULL_TEXT,
     label: SCHEMA::NULL_TEXT, year: SCHEMA::NULL_NUMBER, publisher: SCHEMA::NULL_TEXT,
@@ -54,13 +53,12 @@ class McpCatalogToolsService
     },
     "create_game" => {
       description: "Create a game with a stable public ID. Omit public_id to derive it from the title.",
-      input: { public_id: TEXT, **EDITABLE_GAME.except(:cover_picture_id) },
+      input: { public_id: TEXT, **EDITABLE_GAME },
       optional: %w[public_id developer genre players about impact significance], output: ADMIN_GAME, annotations: NEW
     },
     "edit_game" => {
       description: "Update game facts, text or NES controls. Use one line of up to #{Game::CONTROL_LABEL_LIMIT} characters for each action. " \
-        "Put longer instructions in detail. Pass an empty controls array to clear the labels. " \
-        "Set cover_picture_id to a picture of this game, or null to restore the title screenshot fallback.",
+        "Put longer instructions in detail. Pass an empty controls array to clear the labels.",
       input: { id: TEXT, **EDITABLE_GAME, controls: Game::CONTROL_EDIT_SCHEMA },
       optional: [ *EDITABLE_GAME.keys.map(&:to_s), "controls" ], output: ADMIN_GAME, annotations: EDIT
     },

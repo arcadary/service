@@ -20,7 +20,7 @@ class McpUploadToolsService
   UPLOAD = SCHEMA.object(upload_id: SCHEMA::TEXT, type: { type: "string", enum: Upload::LIMITS.keys },
     state: { type: "string", enum: Upload::STATES }, uploader: SCHEMA::TEXT,
     expires_at: { type: "string", format: "date-time" }, rejection_reason: SCHEMA::NULL_TEXT, files: SCHEMA.array(FILE)).freeze
-  PICTURE = SCHEMA.object(**SCHEMA::PICTURE.fetch(:properties).merge(id: ID, release_id: ID, uploader: SCHEMA::TEXT,
+  PICTURE = SCHEMA.object(**SCHEMA::PICTURE.fetch(:properties).merge(id: ID, release_id: SCHEMA::NULL_NUMBER, uploader: SCHEMA::TEXT,
     review_status: SCHEMA::NULL_TEXT.merge(enum: [ *Picture::REVIEW_STATUSES, nil ])))
   RECORDING = SCHEMA.object(id: SCHEMA::TEXT, release_id: ID, sha1: SCHEMA::SHA1, core_version: SCHEMA::TEXT, frames: ID).freeze
   VIDEO = SCHEMA.object(**SCHEMA::VIDEO.fetch(:properties).merge(sha1: SCHEMA::SHA1, uploader: SCHEMA::TEXT,
@@ -30,7 +30,7 @@ class McpUploadToolsService
   READ = { read_only_hint: true, idempotent_hint: true }.freeze
   TOOLS = {
     "request_upload" => {
-      description: "Start a 24-hour upload for a PNG screenshot, a video package with chapters.vtt and one AV1 + Opus WebM file per cue, " \
+      description: "Start a 24-hour upload for a PNG screenshot or a PNG or JPEG poster or landscape, a video package with chapters.vtt and one AV1 + Opus WebM file per cue, " \
         "or a playthrough recording.json. PUT each file to upload_url followed by its package-relative name. " \
         "Use Content-Digest for each request and Content-Range for files sent in parts.",
       input: { type: { type: "string", enum: Upload::LIMITS.keys } },
@@ -43,9 +43,12 @@ class McpUploadToolsService
       input: { upload_id: UPLOAD_ID }, output: UPLOAD, annotations: NEW.merge(idempotent_hint: true)
     },
     "upload_screenshot" => {
-      description: "Publish a confirmed PNG for a game and system, with its source release and licence. A duplicate on the same system returns the existing picture.",
-      input: { upload_id: UPLOAD_ID, release_id: ID, kind: { type: "string", enum: Picture::KINDS }, licence: TEXT },
-      output: PICTURE, annotations: NEW
+      description: "Publish a confirmed image with its licence. Supply release_id, the source release, for a title or gameplay screenshot, and game_id for a poster or landscape. " \
+        "A duplicate on the same system returns the existing picture. Screenshots are PNGs up to 1 MiB within the system's capture size. " \
+        "Artwork applies to every system of the game, and a new one replaces the current one. Each game has at most one poster " \
+        "(portrait artwork, taller than wide, up to 1280x1920) and one landscape (wide backdrop artwork, wider than tall, up to 1920x1080), as PNG or JPEG; both are stored as WebP.",
+      input: { upload_id: UPLOAD_ID, release_id: ID, game_id: TEXT, kind: { type: "string", enum: Picture::KINDS }, licence: TEXT },
+      optional: %w[release_id game_id], output: PICTURE, annotations: NEW
     },
     "upload_video" => {
       description: "Publish a confirmed video for the game and system of the exact recorded file. Include a title for a new video. " \
@@ -60,20 +63,20 @@ class McpUploadToolsService
       input: { upload_id: UPLOAD_ID, video_id: TEXT, sha1: SCHEMA::SHA1 }, output: RECORDING, annotations: EDIT
     },
     "list_screenshots" => {
-      description: "List a game's pictures, their IDs and review status in display order. Supply system to filter the list.",
+      description: "List a game's pictures, their IDs and review status in display order. Supply system to list only that system's screenshots.",
       input: { game_id: TEXT, system: TEXT }, optional: %w[system], output: SCHEMA.array(PICTURE), annotations: READ
     },
     "approve_screenshot" => {
-      description: "Approve one screenshot or cover by picture ID. Repeat calls return the approved picture. Approval only records the review status.",
+      description: "Approve one screenshot, poster or landscape by picture ID. Repeat calls return the approved picture. Approval only records the review status.",
       input: { picture_id: ID }, output: PICTURE, annotations: NEW.merge(idempotent_hint: true)
     },
     "update_screenshot" => {
-      description: "Change a screenshot's licence, kind or zero-based position within its game, system and kind. A new kind defaults to its last slot.",
+      description: "Change a screenshot's licence, kind or zero-based position within its game, system and kind. A new kind defaults to its last slot. A screenshot moved to poster or landscape applies to the whole game and cannot move back.",
       input: { picture_id: ID, kind: { type: "string", enum: Picture::KINDS }, position: { type: "integer", minimum: 0 }, licence: TEXT },
       optional: %w[kind position licence], output: PICTURE, annotations: EDIT.merge(idempotent_hint: true)
     },
     "remove_screenshot" => {
-      description: "Remove a picture and queue deletion and cache purging of its PNG. If it is the cover, the first title screenshot becomes the fallback.",
+      description: "Remove a picture and queue deletion and cache purging of its image. Without a poster, the first title screenshot is the cover.",
       input: { picture_id: ID }, output: PICTURE, annotations: EDIT
     },
     "list_videos" => {

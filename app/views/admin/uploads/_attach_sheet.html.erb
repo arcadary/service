@@ -31,21 +31,21 @@
         <%= hidden_field_tag :query, @query.presence, id: nil %>
         <% if screenshot %>
           <% options = @targets.map { |release| ["#{release.game.title} · #{release.system_label} · #{release.dat_name}", release.id] } %>
-          <%= render FieldComponent.new(label: "From release", id: "attach-release") do %>
-            <%= select_tag :release_id, options_for_select(options, input[:release_id]), id: "attach-release", class: "input",
-              include_blank: "Choose the release", required: true %>
-          <% end %>
-          <%= render FieldComponent.new(label: "Screenshot kind", id: "attach-kind") do %>
+          <%= render FieldComponent.new(label: "Picture kind", id: "attach-kind") do %>
             <%= select_tag :kind, options_for_select(Picture::KINDS.map { |kind| [kind.humanize, kind] }, input.fetch(:kind, "gameplay")),
               id: "attach-kind", class: "input" %>
+          <% end %>
+          <%= render FieldComponent.new(label: "From release", id: "attach-release", hint: "For a title or gameplay screenshot.") do %>
+            <%= select_tag :release_id, options_for_select(options, input[:release_id]), id: "attach-release", class: "input",
+              include_blank: "Choose the release", aria: { describedby: "attach-release_hint" } %>
+          <% end %>
+          <%= render FieldComponent.new(label: "Game", id: "attach-artwork-game", hint: "For a poster or landscape. It replaces the game's current one on every system.") do %>
+            <%= select_tag :game_id, options_for_select(@games.map { |game| [game.title, game.public_id] }, input[:game_id]), id: "attach-artwork-game", class: "input",
+              include_blank: "Choose the game", aria: { describedby: "attach-artwork-game_hint" } %>
           <% end %>
           <%= render FieldComponent.new(label: "Image licence", id: "attach-licence") do %>
             <%= text_field_tag :licence, input[:licence], id: "attach-licence", class: "input", placeholder: "e.g. CC BY 4.0", required: true %>
           <% end %>
-          <label class="flex items-center justify-between rounded-lg border border-border p-3">
-            <span>Use as cover <span class="block text-xs text-muted">Replaces the game's current cover.</span></span>
-            <%= check_box_tag :cover, "1", input[:cover] == "1", class: "cover-switch", role: "switch" %>
-          </label>
         <% else %>
           <% files = @targets.flat_map { |release| release.files.map { |file| ["#{release.game.title} · #{release.system_label} · #{release.dat_name} · #{file.sha1}", file.sha1] } } %>
           <%= render FieldComponent.new(label: "Recorded from SHA-1", id: "attach-sha1") do %>

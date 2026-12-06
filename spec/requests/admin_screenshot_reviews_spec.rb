@@ -11,8 +11,7 @@ RSpec.describe "Admin screenshot reviews", type: :request do
   it "reviews one published portrait at a time without changing the cover or other pictures" do
     release = create(:release)
     original = upload_screenshot(release: release, kind: "title", bytes: red_png)
-    portrait = upload_screenshot(release: release, bytes: png(width: 4, height: 6))
-    release.game.update!(cover_picture: portrait)
+    portrait = upload_screenshot(release: release, kind: "poster", bytes: png(width: 4, height: 6))
 
     expect(portrait.review_status).to eq("pending")
     get admin_screenshot_reviews_path
@@ -34,7 +33,7 @@ RSpec.describe "Admin screenshot reviews", type: :request do
     expect(response).to have_http_status(:not_found)
     expect(portrait.reload.review_status).to eq("approved")
     expect(original.reload.review_status).to eq("pending")
-    expect(release.game.reload.cover_picture).to eq(portrait)
+    expect(release.game.reload.cover).to eq(portrait)
 
     get admin_screenshot_reviews_path, headers: headers
     expect(response.body).not_to include("picture_#{portrait.id}")
@@ -46,9 +45,8 @@ RSpec.describe "Admin screenshot reviews", type: :request do
   it "moves a rejected cover from Pending to Rejected while keeping its public image" do
     release = create(:release)
     original = upload_screenshot(release: release, kind: "title", bytes: red_png)
-    cover = upload_screenshot(release: release, bytes: png(width: 4, height: 6))
+    cover = upload_screenshot(release: release, kind: "poster", bytes: png(width: 4, height: 6))
     game = release.game
-    game.update!(cover_picture: cover)
     rejection = reject_admin_screenshot_review_path(cover)
 
     get admin_screenshot_reviews_path, headers: headers
@@ -70,7 +68,7 @@ RSpec.describe "Admin screenshot reviews", type: :request do
     expect(response).to have_http_status(:not_found)
     expect(cover.reload.review_status).to eq("rejected")
     expect(original.reload.review_status).to eq("pending")
-    expect(game.reload.cover_picture).to eq(cover)
+    expect(game.reload.cover).to eq(cover)
     expect(StorageConfigurationService.media_service.exist?(cover.storage_key)).to be(true)
 
     get admin_screenshot_reviews_path(status: "rejected"), headers: headers

@@ -14,18 +14,16 @@ RSpec.describe "Catalog media over MCP", type: :request do
     stub_admin_credentials
   end
 
-  it "publishes pictures for the game, selects the cover and falls back after cover removal" do
+  it "uses the poster as the cover and falls back to the title screenshot after its removal" do
     release = create(:release)
     upload = confirmed_screenshot(bytes: png)
     title = mcp_tool(name: "upload_screenshot", upload_id: upload.public_id, release_id: release.id, kind: "title",
       licence: "CC BY 4.0")
-    other_release = create(:release, game: release.game)
-    other = confirmed_screenshot(bytes: png(pixel: "\xff\0\0\xff".b))
-    picture = mcp_tool(name: "upload_screenshot", upload_id: other.public_id, release_id: other_release.id, kind: "gameplay",
-      licence: "CC BY 4.0")
+    create(:release, game: release.game)
     game_id = release.game.public_id
-    expect(mcp_tool(name: "edit_game", id: game_id, cover_picture_id: picture.fetch("id"))
-      .dig("cover_picture", "url")).to eq(picture.fetch("url"))
+    other = confirmed_screenshot(bytes: png(width: 2, height: 3))
+    picture = mcp_tool(name: "upload_screenshot", upload_id: other.public_id, game_id: game_id, kind: "poster", licence: "CC BY 4.0")
+    expect(mcp_tool(name: "get_game", id: game_id).dig("cover_picture", "url")).to eq(picture.fetch("url"))
     mcp_tool(name: "remove_screenshot", picture_id: picture.fetch("id"))
     get "/v1/games/#{game_id}.json"
     expect(response.parsed_body.dig("cover_picture", "url")).to eq(title.fetch("url"))
@@ -37,9 +35,8 @@ RSpec.describe "Catalog media over MCP", type: :request do
   it "approves the selected cover by picture ID without changing public media or another picture" do
     release = create(:release)
     screenshot = upload_screenshot(release: release, kind: "title", bytes: red_png)
-    cover = upload_screenshot(release: release, bytes: png(width: 4, height: 6))
+    cover = upload_screenshot(release: release, kind: "poster", bytes: png(width: 4, height: 6))
     game = release.game
-    game.update!(cover_picture: cover)
     public_path = "/v1/games/#{game.public_id}.json"
 
     get public_path
@@ -268,6 +265,48 @@ RSpec.describe "Catalog media over MCP", type: :request do
     expect { VideoFileCleanupJob.perform_now(upload.public_id) }.to have_enqueued_job(CdnPurgeJob)
       .with(files: [], prefixes: [ StorageConfigurationService.media_url(key: prefix).delete_prefix("https://") ])
     expect(keys.select { |key| storage.exist?(key) }).to be_empty
+  end
+
+  it "publishes one poster and one landscape per game in a fitting orientation" do
+    release = create(:release)
+    game_id = release.game.public_id
+    attach = lambda do |kind, width, height, target = { game_id: game_id }|
+      upload = confirmed_screenshot(bytes: png(width: width, height: height))
+      mcp_tool(name: "upload_screenshot", upload_id: upload.public_id, **target, kind: kind, licence: "CC BY 4.0")
+    end
+
+    expect(attach.call("poster", 16, 9)).to eq("code" => "invalid_input")
+    expect(attach.call("poster", 2, 3, { release_id: release.id })).to eq("code" => "invalid_input")
+    expect(attach.call("title", 2, 3)).to eq("code" => "invalid_input")
+    expect(attach.call("poster", 2, 3)).to include("kind" => "poster", "position" => 0, "system" => nil, "release_id" => nil)
+    expect(attach.call("landscape", 16, 9)).to include("kind" => "landscape", "position" => 0)
+    expect(attach.call("poster", 4, 6)).to include("width" => 4)
+    expect(release.game.pictures.pluck(:kind, :width)).to eq([ [ "landscape", 16 ], [ "poster", 4 ] ])
+
+    portrait = attach.call("gameplay", 6, 9, { release_id: release.id })
+    move = { name: "update_screenshot", picture_id: portrait.fetch("id"), kind: "poster" }
+    expect(mcp_tool(**move)).to eq("code" => "invalid_input")
+    mcp_tool(name: "remove_screenshot", picture_id: release.game.cover.id)
+    expect(mcp_tool(**move)).to include("kind" => "poster", "position" => 0, "system" => nil, "release_id" => nil)
+  end
+
+  it "publishes JPEG artwork as WebP while title and gameplay screenshots stay small PNGs" do
+    release = create(:release)
+    attach = lambda do |kind, bytes, content_type = "image/png"|
+      upload = confirmed_screenshot(bytes: bytes, content_type: content_type)
+      mcp_tool(name: "upload_screenshot", upload_id: upload.public_id, kind: kind,
+        **(Picture::ARTWORK_KINDS.include?(kind) ? { game_id: release.game.public_id } : { release_id: release.id }), licence: "CC BY 4.0")
+    end
+    storage = StorageConfigurationService.media_service
+    allow(StorageConfigurationService).to receive(:media_service).and_return(storage)
+    expect(storage).to receive(:upload).with(end_with(".webp"), anything, content_type: "image/webp").once.and_call_original
+
+    landscape = attach.call("landscape", jpeg(width: 1920, height: 1080), "image/jpeg")
+    expect(landscape).to include("kind" => "landscape", "width" => 1920, "height" => 1080)
+    expect(attach.call("poster", png(width: 1281, height: 1920))).to eq("code" => "upload_rejected")
+    expect(attach.call("title", jpeg(width: 4, height: 3), "image/jpeg")).to eq("code" => "invalid_input")
+    expect(attach.call("title", png(chunks: [ png_chunk("tEXt", "a" * Picture::SCREENSHOT_BYTES) ]))).to eq("code" => "invalid_input")
+    expect(mcp_tool(name: "update_screenshot", picture_id: landscape.fetch("id"), kind: "gameplay")).to eq("code" => "invalid_input")
   end
 
   it "updates and orders screenshots by kind, purging the game page" do

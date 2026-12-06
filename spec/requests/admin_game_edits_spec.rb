@@ -277,13 +277,12 @@ RSpec.describe "Admin game publishing", type: :request do
     end
   end
 
-  it "reorders pictures, changes the cover and deletes withdrawn media after publication" do
+  it "reorders pictures and deletes withdrawn media after publication" do
     title = upload_screenshot(release: release, kind: "title")
     first = upload_screenshot(release: release, bytes: red_png)
     second = upload_screenshot(release: release, bytes: green_png)
-    CatalogEditService.game(id: game.public_id, attributes: { cover_picture_id: first.id })
 
-    review(cover_picture_id: second.id, pictures: {
+    review(pictures: {
       title.id.to_s => { remove: "1", position: "0" }, first.id.to_s => { position: "1" }, second.id.to_s => { position: "0" }
     })
     expect(response).to have_http_status(:ok)
@@ -291,7 +290,6 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(title.reload).to be_persisted
     post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
     expect(response).to have_http_status(:see_other)
-    expect(game.reload.cover_picture_id).to eq(second.id)
     expect([ second.reload.position, first.reload.position ]).to eq([ 0, 1 ])
     expect(Picture.exists?(title.id)).to be(false)
 

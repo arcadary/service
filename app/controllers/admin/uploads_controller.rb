@@ -6,8 +6,9 @@ module Admin
     rescue_from ActiveRecord::RecordInvalid, with: :show_validation_error
     rescue_from Release::NotFound, CatalogFile::InvalidSha1, CatalogFile::NotFound, AdminUploadsService::InvalidTarget,
       with: -> { show_attach_error("Choose a supported release or its recorded file.") }
+    rescue_from Game::NotFound, with: -> { show_attach_error("Choose the game this artwork belongs to.") }
     rescue_from Picture::TargetMismatch, with: -> { show_attach_error("This screenshot is already attached to another system for this game.") }
-    rescue_from Upload::InvalidInput, with: -> { show_attach_error("Choose the screenshot kind and enter its licence.") }
+    rescue_from Upload::InvalidInput, with: -> { show_attach_error("Choose a picture kind that fits the image and enter its licence.") }
     rescue_from Upload::Rejected, Picture::InvalidImage, with: -> { show_attach_error("The checked media is no longer valid.") }
     rescue_from Video::InvalidInput, AdminUploadsService::InvalidPosition, with: -> { show_attach_error("Enter a title and a valid position within the video list.") }
     rescue_from Upload::StorageDisabled, Upload::StorageUnavailable, Picture::StorageUnavailable, Video::StorageUnavailable,
@@ -24,7 +25,8 @@ module Admin
     end
 
     def preview
-      send_data AdminUploadsService.preview(upload_id: params[:upload_id].to_s), type: "image/png", disposition: "inline"
+      image = AdminUploadsService.preview(upload_id: params[:upload_id].to_s)
+      send_data image.fetch(:bytes), type: image.fetch(:content_type), disposition: "inline"
     end
 
     def attach
@@ -44,13 +46,14 @@ module Admin
       def set_sheet
         @upload = AdminUploadsService.ready(upload_id: params[:upload_id].to_s)
         @targets = AdminUploadsService.targets(game_query: @game_query)
+        @games = AdminUploadsService.games(game_query: @game_query) if @upload.kind == "screenshot"
       end
 
       def attachment
-        @attachment = params.permit(:release_id, :kind, :licence, :cover, :sha1, :title, :position, :is_sample)
+        @attachment = params.permit(:game_id, :release_id, :kind, :licence, :sha1, :title, :position, :is_sample)
         {
-          release_id: @attachment[:release_id].to_s, kind: @attachment[:kind].to_s, licence: @attachment[:licence].to_s.strip,
-          cover: @attachment[:cover] == "1", sha1: @attachment[:sha1].to_s.strip, title: @attachment[:title].to_s.strip,
+          game_id: @attachment[:game_id].to_s, release_id: @attachment[:release_id].to_s, kind: @attachment[:kind].to_s, licence: @attachment[:licence].to_s.strip,
+          sha1: @attachment[:sha1].to_s.strip, title: @attachment[:title].to_s.strip,
           position: @attachment[:position].to_s, is_sample: @attachment[:is_sample] == "true"
         }
       end

@@ -1,10 +1,12 @@
 require "swagger_helper"
 require_relative "../support/log_helpers"
 require_relative "../support/recording_helpers"
+require_relative "../support/screenshot_helpers"
 
 RSpec.describe "Public game catalog", type: :request do
   include LogHelpers
   include RecordingHelpers
+  include ScreenshotHelpers
   include ActiveSupport::Testing::TimeHelpers
 
   let(:file) { create(:catalog_file) }
@@ -77,16 +79,20 @@ RSpec.describe "Public game catalog", type: :request do
           file.release.update!(year: 1990)
           create(:release, game: game, year: 1988, preferred: true, machine_status: "works")
           published_recording(file: file)
+          upload_screenshot(release: file.release, kind: "poster", bytes: png(width: 2, height: 3))
+          upload_screenshot(release: file.release, kind: "landscape", bytes: png(width: 16, height: 9))
         end
         schema openapi(CatalogDocumentSchema::GAME)
         header "Cache-Control", schema: cache.call(86400)
         header "ETag", schema: { type: :string }
         header "Last-Modified", schema: { type: :string }
         run_test! do
-          expect(response.parsed_body).to include("year" => 1988, "cover_picture" => nil, "controls" => [])
+          expect(response.parsed_body).to include("year" => 1988, "cover_picture" => include("system" => nil, "kind" => "poster"), "controls" => [])
           expect(response.parsed_body.dig("releases", 1, "verification", "steam_machine", "status")).to eq("works")
           expect(response.parsed_body.fetch("releases").pluck("preferred")).to eq([ false, true ])
           expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to eq([ {}, {} ])
+          expect(response.parsed_body.fetch("pictures")).to match([ include("system" => nil, "kind" => "landscape", "position" => 0, "width" => 16, "height" => 9),
+            include("system" => nil, "kind" => "poster", "position" => 0, "width" => 2, "height" => 3) ])
           expect(response.parsed_body.fetch("videos").sole).to include("title" => "Full run", "duration" => 3)
           expect(response.parsed_body.fetch("releases").pluck("recordings")).to eq(
             [ [ { "id" => Recording.sole.public_id, "video_id" => Video.sole.public_id } ], [] ])
@@ -188,11 +194,10 @@ RSpec.describe "Public game catalog", type: :request do
     end
   end
 
-  it "refreshes a version-4 game document so cached clients receive recordings" do
-    recording = published_recording(file: file)
+  it "refreshes a version-8 game document so cached clients receive preferred releases" do
     path = "/v1/games/#{game.public_id}.json"
     old_etag = RSpec::Mocks.with_temporary_scope do
-      stub_const("GameDecorator::DOC_VERSION", 4)
+      stub_const("GameDecorator::DOC_VERSION", 8)
       get path
       response.headers.fetch("ETag")
     end
@@ -201,8 +206,7 @@ RSpec.describe "Public game catalog", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(response.headers.fetch("ETag")).not_to eq(old_etag)
-    expect(response.parsed_body.dig("releases", 0, "recordings")).to eq(
-      [ { "id" => recording.public_id, "video_id" => recording.video.public_id } ])
+    expect(response.parsed_body.dig("releases", 0, "preferred")).to be(false)
   end
 
   it "changes the game validator after a file changes, without logging the lookup" do

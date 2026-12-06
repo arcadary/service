@@ -59,9 +59,6 @@ class CatalogEditService
     raise InvalidInput if attributes.empty?
 
     game = CatalogService.game(public_id: id)
-    if attributes.key?(:cover_picture_id) && attributes[:cover_picture_id] && !game.pictures.exists?(id: attributes[:cover_picture_id])
-      raise Picture::NotFound
-    end
     game.update!(attributes)
     CatalogService.game(public_id: id)
   end
