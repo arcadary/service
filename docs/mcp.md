@@ -54,8 +54,9 @@ with returns `file_has_recordings`. Removal guards also return `last_file`,
    values. Wait for Ben to confirm all three
    for this release before creating any records for it.
 3. Create the game if needed, then create the release with its system
-   (`nes`, `snes`, `atari2600` or `atari7800`) and first SHA-1. For NES, hash the ROM
+   (`nes`, `snes`, `n64`, `atari2600` or `atari7800`) and first SHA-1. For NES, hash the ROM
    without the 16-byte iNES header. For SNES, omit any 512-byte copier header.
+   For Nintendo 64, hash the ROM in big-endian `.z64` byte order.
    For Atari 2600, use the No-Intro SHA-1 for
    the whole cartridge file. For Atari 7800, use the No-Intro SHA-1 for the
    exact `.a78` file or headerless ROM payload. The exact checksum lookup
@@ -174,6 +175,7 @@ Capture gallery screenshots at native resolution without scaling or filters.
 The helper accepts NES at 256×240, Atari 2600 at 160×228 (NTSC) or 160×268 (PAL),
 and Atari 7800 at 320×223 (NTSC) or 320×272 (PAL).
 SNES captures can be 256 or 512 pixels wide and 224, 239, 240, 448, 478 or 480 pixels high.
+The helper accepts Nintendo 64 captures at 320×240 or 640×480.
 The helper also accepts a 2:3 PNG up to 960 pixels high for a Library cover.
 Attach a confirmed portrait as a gameplay screenshot and select its ID with
 `edit_game` and `cover_picture_id`. Keep the original gallery images.

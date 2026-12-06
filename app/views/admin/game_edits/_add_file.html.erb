@@ -1,5 +1,6 @@
 <% checksum_help = { "nes" => "NES uses the ROM SHA-1 with the 16-byte iNES header removed.",
   "snes" => "SNES uses the ROM SHA-1 with any 512-byte copier header removed.",
+  "n64" => "Nintendo 64 uses the SHA-1 of the ROM in big-endian .z64 byte order.",
   "atari2600" => "Atari 2600 uses the No-Intro SHA-1 for the whole cartridge file.",
   "atari7800" => "Atari 7800 uses the No-Intro SHA-1 for the exact .a78 file or headerless ROM payload." } %>
 <% hint = system ? checksum_help[system] : checksum_help.values.join(" ") %>
