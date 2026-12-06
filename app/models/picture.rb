@@ -7,6 +7,9 @@ class Picture < ApplicationRecord
 
   ARTWORK_KINDS = %w[poster landscape].freeze
   KINDS = [ "title", "gameplay", *ARTWORK_KINDS ].freeze
+  ARTWORK_LIMITS = { "poster" => [ 1280, 1920 ], "landscape" => [ 1920, 1080 ] }.freeze
+  ARTWORK_BYTES = 4.megabytes
+  SCREENSHOT_BYTES = 1.megabyte
   REVIEW_STATUSES = %w[pending approved rejected].freeze
 
   belongs_to :game, touch: true

@@ -127,8 +127,16 @@ cue rounded up to whole seconds. Replace the package to change chapter starts
 or count. Replacement and removal delete the old package and purge its cached
 files.
 
-A screenshot upload accepts one PNG up to 1024 pixels wide and 960 pixels high.
-Posters and landscapes may use that full size on every system.
+A screenshot upload accepts one PNG or JPEG file up to 4 MiB, 1920 pixels wide
+and 1920 pixels high. The kind chosen in `upload_screenshot` sets the final
+limit. A `title` or `gameplay` screenshot must be a PNG of at most 1 MiB, up to
+1024 pixels wide and 960 pixels high or the system's larger capture size. A
+`poster` may be up to 1280×1920 and a `landscape` up to 1920×1080, as PNG or
+JPEG on every system, sized for the 1080p game page. Posters and
+landscapes are stored re-encoded as WebP (quality 90) under a `.webp` URL. An image too large for its kind returns
+`upload_rejected`; a JPEG or a file over 1 MiB for a screenshot, or artwork in
+the wrong orientation, returns `invalid_input`, as does `update_screenshot`
+moving a picture to a kind it does not fit.
 The source release determines the screenshot's system. Uploading the same
 picture again on that system returns the existing picture. Attaching identical
 pixels from the same game to a different system returns `target_mismatch`.
@@ -168,6 +176,7 @@ to override the default origin `https://api.arcadary.org`, for example
 
 ```sh
 fnox exec -- bin/media-upload screenshot title.png
+fnox exec -- bin/media-upload screenshot landscape.jpg
 fnox exec -- bin/media-upload video recording.mp4 --chapters chapters.txt
 fnox exec -- bin/media-upload recording recording.json
 ```
@@ -177,8 +186,10 @@ The helper accepts NES at 256×240, Atari 2600 at 160×228 (NTSC) or 160×268 (P
 and Atari 7800 at 320×223 (NTSC) or 320×272 (PAL).
 SNES captures can be 256 or 512 pixels wide and 224, 239, 240, 448, 478 or 480 pixels high.
 The helper accepts Nintendo 64 captures at 320×240 or 640×480.
-The helper also accepts a 2:3 PNG up to 960 pixels high for a Library cover or
-`poster`, and a 16:9 PNG up to 1024 pixels wide for a `landscape`. A poster must
+The helper also accepts a portrait PNG or JPEG up to 1280×1920 for a
+`poster`, and a wide PNG or JPEG up to 1920×1080 for a `landscape`. A
+Library cover attached as a gameplay screenshot must stay a PNG up to 960
+pixels high. A poster must
 be taller than wide and a landscape wider than tall. Each game and system has at
 most one of each; remove the current one before attaching a replacement.
 Attach a confirmed portrait as a gameplay screenshot and select its ID with

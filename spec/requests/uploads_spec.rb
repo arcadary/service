@@ -25,7 +25,7 @@ RSpec.describe "Uploads", type: :request do
 
   path "/v1/uploads/{upload_id}/files/{name}" do
     put "Store one file of an upload" do
-      consumes "image/png", "text/vtt", "video/webm", "application/json"
+      consumes "image/png", "image/jpeg", "text/vtt", "video/webm", "application/json"
       produces "application/json"
       security [ private_service_basic: [] ]
       description "Stores one file, exactly as sent, on the service host's own disk until the upload is confirmed, used or expires 24 hours after request_upload. The upload_id comes from the MCP tool request_upload, whose limits apply; name is the file's package-relative path. Send the file's Content-Type and its SHA-256 in Content-Digest (sha-256=:BASE64:). A file over limits.part_bytes goes in parts with Content-Range, as https://github.com/arcadary/service/blob/main/README.md#large-files-in-parts describes. Sending a complete file again whole with the same digest changes nothing."
@@ -65,7 +65,7 @@ RSpec.describe "Uploads", type: :request do
           let(:"Content-Digest") { content_digest("other") } if status == "422"
           before { put_file && UploadService.confirm(upload_id: upload_id, uploader: "Uploader") } if status == "409"
           before { upload && travel(25.hours) } if status == "410"
-          let(:file) { png(chunks: [ png_chunk("tEXt", "a" * 1.megabyte) ]) } if status == "413"
+          let(:file) { png(chunks: [ png_chunk("tEXt", "a" * Picture::ARTWORK_BYTES) ]) } if status == "413"
           before { stub_const("Upload::QUOTA_BYTES", 10) } if status == "507"
           before { allow(UploadStorageService).to receive(:lock).and_raise(Upload::StorageUnavailable) } if status == "503"
           before { allow(UploadService).to receive(:receive).and_raise(Upload::InterruptedTransfer) } if status == "400"

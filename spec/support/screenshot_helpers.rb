@@ -22,8 +22,13 @@ module ScreenshotHelpers
     png(pixel: "\0\xff\0\xff".b)
   end
 
-  def confirmed_screenshot(bytes: png, uploader: admin_username)
-    confirmed_upload(kind: "screenshot", files: { "screenshot.png" => [ bytes, "image/png" ] }, uploader: uploader)
+  def jpeg(width: 2, height: 2)
+    require "vips"
+    Vips::Image.black(width, height, bands: 3).jpegsave_buffer
+  end
+
+  def confirmed_screenshot(bytes: png, uploader: admin_username, content_type: "image/png")
+    confirmed_upload(kind: "screenshot", files: { "screenshot.#{content_type.delete_prefix("image/")}" => [ bytes, content_type ] }, uploader: uploader)
   end
 
   def upload_screenshot(release:, kind: "gameplay", bytes: png)

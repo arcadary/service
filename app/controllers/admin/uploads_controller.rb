@@ -24,7 +24,8 @@ module Admin
     end
 
     def preview
-      send_data AdminUploadsService.preview(upload_id: params[:upload_id].to_s), type: "image/png", disposition: "inline"
+      image = AdminUploadsService.preview(upload_id: params[:upload_id].to_s)
+      send_data image.fetch(:bytes), type: image.fetch(:content_type), disposition: "inline"
     end
 
     def attach

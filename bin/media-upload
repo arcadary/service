@@ -30,30 +30,54 @@ class MediaUpload
   SNES_SCREENSHOT_SIZES = [ 256, 512 ].product([ 224, 239, 240, 448, 478, 480 ]).freeze
   TRANSIENT_HTTP_STATUSES = [ 408, 409, 429, 500, 502, 503, 504 ].freeze
   TYPES = { ".vtt" => "text/vtt", ".webm" => "video/webm" }.freeze
+  SCREENSHOT_NAMES = { "image/png" => "screenshot.png", "image/jpeg" => "screenshot.jpg" }.freeze
+  JPEG_SIGNATURE = "\xFF\xD8\xFF".b.freeze
+  JPEG_FRAME_MARKERS = [ *0xC0..0xC3, *0xC5..0xC7, *0xC9..0xCB, *0xCD..0xCF ].freeze
   PackageFile = Data.define(:path, :name, :type) do
     def size
       File.size(path)
     end
   end
 
-  def self.screenshot?(path)
-    return false unless File.file?(path)
+  def self.screenshot(path)
+    return unless File.file?(path)
 
-    header = File.binread(path, 24)
-    return false unless header.start_with?("\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".b) && header.bytesize == 24
+    bytes = File.binread(path)
+    type, (width, height) =
+      if bytes.start_with?("\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".b) && bytes.bytesize >= 24
+        [ "image/png", bytes.byteslice(16, 8).unpack("NN") ]
+      elsif bytes.start_with?(JPEG_SIGNATURE)
+        [ "image/jpeg", jpeg_size(bytes) ]
+      end
+    return unless width && height
+    return unless artwork?(width: width, height: height) ||
+      (type == "image/png" && (NATIVE_SCREENSHOT_SIZES + SNES_SCREENSHOT_SIZES).include?([ width, height ]))
 
-    width, height = header.byteslice(16, 8).unpack("NN")
-    (NATIVE_SCREENSHOT_SIZES + SNES_SCREENSHOT_SIZES).include?([ width, height ]) ||
-      (width.positive? && height <= 960 && width * 3 == height * 2) ||
-      (height.positive? && width <= 1024 && width * 9 == height * 16)
+    PackageFile.new(path: path, name: SCREENSHOT_NAMES.fetch(type), type: type)
+  end
+
+  def self.artwork?(width:, height:)
+    (width < height && width <= 1280 && height <= 1920) ||
+      (height < width && width <= 1920 && height <= 1080)
+  end
+
+  def self.jpeg_size(bytes)
+    offset = 2
+    while offset + 9 <= bytes.bytesize && bytes.getbyte(offset) == 0xFF
+      marker = bytes.getbyte(offset + 1)
+      return bytes.byteslice(offset + 5, 4).unpack("nn").reverse if JPEG_FRAME_MARKERS.include?(marker)
+
+      offset += 2 + bytes.byteslice(offset + 2, 2).unpack1("n")
+    end
   end
 
   def self.run(args)
     case args
     in [ "screenshot", path ]
-      raise Error, "Use a native gallery PNG, a 2:3 poster PNG up to 960 pixels high or a 16:9 landscape PNG up to 1024 pixels wide." unless screenshot?(path)
+      file = screenshot(path)
+      raise Error, "Use a native gallery PNG, a portrait poster PNG or JPEG up to 1280×1920 or a wide landscape PNG or JPEG up to 1920×1080." unless file
 
-      new.upload(type: "screenshot", files: [ PackageFile.new(path: path, name: "screenshot.png", type: "image/png") ])
+      new.upload(type: "screenshot", files: [ file ])
     in [ "video", path, "--chapters", chapters ]
       raise Error, "Choose a local recording and chapters file." unless File.file?(path) && File.file?(chapters)
 
@@ -66,7 +90,7 @@ class MediaUpload
 
       new.upload(type: "recording", files: [ PackageFile.new(path: path, name: "recording.json", type: "application/json") ])
     else
-      raise Error, "Usage: bin/media-upload screenshot <png> | video <recording> --chapters <file> | recording <recording.json>"
+      raise Error, "Usage: bin/media-upload screenshot <png or jpeg> | video <recording> --chapters <file> | recording <recording.json>"
     end
   end
 

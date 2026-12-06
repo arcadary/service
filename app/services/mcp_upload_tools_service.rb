@@ -30,7 +30,7 @@ class McpUploadToolsService
   READ = { read_only_hint: true, idempotent_hint: true }.freeze
   TOOLS = {
     "request_upload" => {
-      description: "Start a 24-hour upload for a PNG screenshot, a video package with chapters.vtt and one AV1 + Opus WebM file per cue, " \
+      description: "Start a 24-hour upload for a PNG screenshot or a PNG or JPEG poster or landscape, a video package with chapters.vtt and one AV1 + Opus WebM file per cue, " \
         "or a playthrough recording.json. PUT each file to upload_url followed by its package-relative name. " \
         "Use Content-Digest for each request and Content-Range for files sent in parts.",
       input: { type: { type: "string", enum: Upload::LIMITS.keys } },
@@ -43,8 +43,9 @@ class McpUploadToolsService
       input: { upload_id: UPLOAD_ID }, output: UPLOAD, annotations: NEW.merge(idempotent_hint: true)
     },
     "upload_screenshot" => {
-      description: "Publish a confirmed PNG for a game and system, with its source release and licence. A duplicate on the same system returns the existing picture. " \
-        "Each game and system has at most one poster (portrait artwork, taller than wide) and one landscape (wide backdrop artwork, wider than tall).",
+      description: "Publish a confirmed image for a game and system, with its source release and licence. A duplicate on the same system returns the existing picture. " \
+        "Title and gameplay screenshots are PNGs up to 1 MiB within the system's capture size. Each game and system has at most one poster " \
+        "(portrait artwork, taller than wide, up to 1280x1920) and one landscape (wide backdrop artwork, wider than tall, up to 1920x1080), as PNG or JPEG; both are stored as WebP.",
       input: { upload_id: UPLOAD_ID, release_id: ID, kind: { type: "string", enum: Picture::KINDS }, licence: TEXT },
       output: PICTURE, annotations: NEW
     },
@@ -74,7 +75,7 @@ class McpUploadToolsService
       optional: %w[kind position licence], output: PICTURE, annotations: EDIT.merge(idempotent_hint: true)
     },
     "remove_screenshot" => {
-      description: "Remove a picture and queue deletion and cache purging of its PNG. If it is the cover, the first title screenshot becomes the fallback.",
+      description: "Remove a picture and queue deletion and cache purging of its image. If it is the cover, the first title screenshot becomes the fallback.",
       input: { picture_id: ID }, output: PICTURE, annotations: EDIT
     },
     "list_videos" => {

@@ -284,6 +284,24 @@ RSpec.describe "Catalog media over MCP", type: :request do
     expect(release.game.pictures.pluck(:kind)).to eq(%w[landscape poster])
   end
 
+  it "publishes JPEG artwork as WebP while title and gameplay screenshots stay small PNGs" do
+    release = create(:release)
+    attach = lambda do |kind, bytes, content_type = "image/png"|
+      upload = confirmed_screenshot(bytes: bytes, content_type: content_type)
+      mcp_tool(name: "upload_screenshot", upload_id: upload.public_id, release_id: release.id, kind: kind, licence: "CC BY 4.0")
+    end
+    storage = StorageConfigurationService.media_service
+    allow(StorageConfigurationService).to receive(:media_service).and_return(storage)
+    expect(storage).to receive(:upload).with(end_with(".webp"), anything, content_type: "image/webp").once.and_call_original
+
+    landscape = attach.call("landscape", jpeg(width: 1920, height: 1080), "image/jpeg")
+    expect(landscape).to include("kind" => "landscape", "width" => 1920, "height" => 1080)
+    expect(attach.call("poster", png(width: 1281, height: 1920))).to eq("code" => "upload_rejected")
+    expect(attach.call("title", jpeg(width: 4, height: 3), "image/jpeg")).to eq("code" => "invalid_input")
+    expect(attach.call("title", png(chunks: [ png_chunk("tEXt", "a" * Picture::SCREENSHOT_BYTES) ]))).to eq("code" => "invalid_input")
+    expect(mcp_tool(name: "update_screenshot", picture_id: landscape.fetch("id"), kind: "gameplay")).to eq("code" => "invalid_input")
+  end
+
   it "updates and orders screenshots by kind, purging the game page" do
     allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
     release = create(:release)

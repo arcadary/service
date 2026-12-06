@@ -1102,6 +1102,10 @@ paths:
             schema:
               type: string
               format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
           text/vtt:
             schema:
               type: string

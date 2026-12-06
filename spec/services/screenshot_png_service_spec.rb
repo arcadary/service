@@ -5,7 +5,7 @@ RSpec.describe ScreenshotPngService do
   include ScreenshotHelpers
 
   def decode(bytes, system: "gb")
-    described_class.new(bytes: bytes, system: system).decode
+    described_class.new(bytes: bytes, limit: described_class::LIMITS.fetch(system)).decode
   end
 
   it "keeps only pixels and measures and hashes the stored PNG" do
