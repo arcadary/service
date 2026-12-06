@@ -107,6 +107,10 @@ chapter with the `frame` count reached and the `picture_sha1` of the picture
 at that frame. A recording never changes under its ID. Replacing it publishes
 a new ID and the old one returns 404.
 
+Each release includes a Boolean `preferred`. Curators can recommend one release
+per game and system or leave all releases unselected. The launcher can match
+the recommendation to an installed file independently of a player's launch default.
+
 Each release has `input_overrides`, an object of emulated console hardware
 settings the launcher applies for that release. A setting that is absent
 means the emulator's default, so most releases have `{}`. Settings and values

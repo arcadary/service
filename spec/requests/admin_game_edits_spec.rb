@@ -80,6 +80,29 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(jp.reload.controller_profile_id).to be_nil
   end
 
+  it "reviews, replaces and clears a system's recommended release" do
+    release.update!(preferred: true)
+    replacement = create(:release, game: game)
+    get admin_game_path(game.public_id, tab: "releases"), headers: headers
+    selector = Nokogiri::HTML(response.body).at_css('select[name="draft[preferred_releases][nes]"]')
+    expect(selector.at_css("option[selected]")["value"]).to eq(release.id.to_s)
+    expect(selector.css("option").map(&:text)).to eq([ "None", release.dat_name, replacement.dat_name ])
+
+    review(preferred_releases: { nes: replacement.id.to_s })
+    expect(response).to have_http_status(:ok)
+    changes = Nokogiri::HTML(response.body).at_css("#catalog-review dl")
+    expect(changes.text).to include("Preferred NES release", release.dat_name, replacement.dat_name)
+    expect(release.reload).to be_preferred
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    expect(game.releases.where(preferred: true)).to contain_exactly(replacement)
+
+    review(preferred_releases: { nes: "" })
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    expect(game.releases.where(preferred: true)).to be_empty
+  end
+
   it "sets, keeps and clears a release's input override through review and publish" do
     field = "draft[releases][#{release.id}][input_overrides][expansion_port]"
     publish = lambda do |draft|

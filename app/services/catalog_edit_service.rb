@@ -7,7 +7,8 @@ class CatalogEditService
 
   def self.create_release(game_id:, attributes:, first_file: nil)
     Release.transaction do
-      release = CatalogService.game(public_id: game_id).releases.create!(merge_input_overrides(attributes: attributes, current: {}))
+      release = CatalogService.game(public_id: game_id).releases.build
+      save_release(release: release, attributes: attributes)
       if first_file
         file = first_file.reverse_merge(note: "Initial file for #{release.dat_name}")
         add_file(release_id: release.id, **file)
@@ -65,10 +66,21 @@ class CatalogEditService
   def self.release(id:, attributes:)
     raise InvalidInput if attributes.empty?
 
-    CatalogService.release(id: id).tap do |release|
-      release.update!(merge_input_overrides(attributes: attributes, current: release.input_overrides))
+    Release.transaction do
+      save_release(release: CatalogService.release(id: id), attributes: attributes)
     end
   end
+
+  def self.save_release(release:, attributes:)
+    release.assign_attributes(merge_input_overrides(attributes: attributes, current: release.input_overrides))
+    if release.preferred?
+      previous = Release.where(game_id: release.game_id, system: release.system, preferred: true).where.not(id: release.id).first
+      previous&.update!(preferred: false)
+    end
+    release.save!
+    release
+  end
+  private_class_method :save_release
 
   def self.merge_input_overrides(attributes:, current:)
     return attributes unless attributes.key?(:input_overrides)

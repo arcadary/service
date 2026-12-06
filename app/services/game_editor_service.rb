@@ -88,6 +88,7 @@ class GameEditorService
 
     edit_facts
     edit_releases
+    edit_preferred_releases
     edit_controller_profile if @draft.key?(:controller_profile)
     edit_pictures
     edit_videos
@@ -141,6 +142,20 @@ class GameEditorService
       return if text.length <= TEXT_LIMIT && text.lines.size <= LINE_LIMIT
 
       raise InvalidDraft, "#{label} must be at most #{TEXT_LIMIT} characters and #{LINE_LIMIT} lines."
+    end
+
+    def edit_preferred_releases
+      @draft.fetch(:preferred_releases, {}).each do |system, id|
+        releases = @edited_game.releases.where(system: system.to_s)
+        current = releases.find_by(preferred: true)
+        selected = releases.find(integer(value: id, label: "Preferred release ID")) unless id == ""
+        next if current == selected
+
+        CatalogEditService.release(id: (selected || current).id, attributes: { preferred: selected.present? })
+        compare(label: "Preferred #{Release.system_label(system.to_s)} release", before: current&.dat_name, after: selected&.dat_name)
+      end
+    rescue ActiveRecord::RecordNotFound
+      raise Release::NotFound
     end
 
     def edit_controller_profile
