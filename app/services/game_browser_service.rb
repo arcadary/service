@@ -30,7 +30,7 @@ class GameBrowserService
     games = with_missing(games, releases: releases, field: missing)
     order = SORTS.fetch(sort, SORTS.fetch("title"))
     direction = direction == "desc" ? "DESC" : "ASC"
-    PageService.paginate(relation: games.order(Arel.sql("#{order} #{direction}"), :id).includes(:cover_picture, :pictures, :videos, releases: :files), page: page)
+    PageService.paginate(relation: games.order(Arel.sql("#{order} #{direction}"), :id).includes(:pictures, :videos, releases: :files), page: page)
   rescue ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout
     raise Unavailable
   end
@@ -42,7 +42,7 @@ class GameBrowserService
     when "significance"
       games.where(impact: [ nil, "" ]).where(significance: [ nil, "" ])
     when "cover"
-      games.where(cover_picture_id: nil).where.not(id: Picture.where(kind: "title").select(:game_id))
+      games.where.not(id: Picture.where(kind: %w[poster title]).select(:game_id))
     when "video"
       games.where.not(id: Video.select(:game_id))
     when "verification"

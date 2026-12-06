@@ -33,6 +33,7 @@ module ScreenshotHelpers
 
   def upload_screenshot(release:, kind: "gameplay", bytes: png)
     upload = confirmed_screenshot(bytes: bytes)
-    ScreenshotService.create(upload_id: upload.public_id, release_id: release.id, kind: kind, licence: "CC BY 4.0", uploader: upload.uploader)
+    target = Picture::ARTWORK_KINDS.include?(kind) ? { game_id: release.game.public_id } : { release_id: release.id }
+    ScreenshotService.create(upload_id: upload.public_id, **target, kind: kind, licence: "CC BY 4.0", uploader: upload.uploader)
   end
 end

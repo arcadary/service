@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_230000) do
   create_table "controller_profiles", force: :cascade do |t|
     t.integer "game_id", null: false
     t.string "system", null: false
@@ -69,8 +69,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000000) do
 
   create_table "pictures", force: :cascade do |t|
     t.integer "game_id", null: false
-    t.text "system", null: false
-    t.integer "release_id", null: false
+    t.text "system"
+    t.integer "release_id"
     t.integer "upload_id", null: false
     t.text "kind", null: false
     t.integer "position", null: false
@@ -82,10 +82,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "review_status"
+    t.index ["game_id", "kind"], name: "index_pictures_on_game_artwork", unique: true, where: "kind IN ('poster', 'landscape')"
     t.index ["game_id", "sha256"], name: "index_pictures_on_game_id_and_sha256", unique: true
     t.index ["game_id", "system", "kind", "position"], name: "index_pictures_on_game_id_and_system_and_kind_and_position", unique: true
     t.index ["review_status", "id"], name: "index_pictures_on_review_status_and_id"
     t.index ["storage_key"], name: "index_pictures_on_storage_key", unique: true
+    t.check_constraint "CASE WHEN kind IN ('poster', 'landscape') THEN system IS NULL AND release_id IS NULL ELSE system IS NOT NULL AND release_id IS NOT NULL END", name: "pictures_source"
     t.check_constraint "kind IN ('title', 'gameplay', 'poster', 'landscape')", name: "pictures_kind"
   end
 

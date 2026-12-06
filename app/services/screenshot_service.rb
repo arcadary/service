@@ -6,37 +6,43 @@ class ScreenshotService
   STORED_EXTENSIONS = { "image/png" => "png", "image/webp" => "webp" }.freeze
   CHECK_LIMIT = Picture::ARTWORK_LIMITS.values.transpose.map(&:max).freeze
 
-  def self.create(upload_id:, release_id:, kind:, licence:, uploader:, cover: false)
-    raise Upload::InvalidInput unless Picture::KINDS.include?(kind) && licence.present?
+  # Artwork belongs to a game. Screenshots belong to the release they were captured from.
+  def self.create(upload_id:, kind:, licence:, uploader:, game_id: nil, release_id: nil)
+    artwork = Picture::ARTWORK_KINDS.include?(kind)
+    raise Upload::InvalidInput unless Picture::KINDS.include?(kind) && licence.present? && (artwork ? game_id && !release_id : release_id && !game_id)
 
-    release = CatalogService.release(id: release_id)
+    release = CatalogService.release(id: release_id) unless artwork
+    game = release ? release.game : CatalogService.game(public_id: game_id)
     UploadService.use(upload_id: upload_id, kind: "screenshot", uploader: uploader) do |upload|
-      image = decode(upload: upload, limit: limit(kind: kind, system: release.system))
-      unless fits?(kind: kind, system: release.system, **image.slice(:width, :height, :content_type)) &&
-          (Picture::ARTWORK_KINDS.include?(kind) || upload.files.sole.byte_size <= Picture::SCREENSHOT_BYTES)
+      image = decode(upload: upload, limit: limit(kind: kind, system: release&.system))
+      unless fits?(kind: kind, system: release&.system, **image.slice(:width, :height, :content_type)) &&
+          (artwork || upload.files.sole.byte_size <= Picture::SCREENSHOT_BYTES)
         raise Upload::InvalidInput
       end
 
-      image = ArtworkWebpService.encode(image: image) if Picture::ARTWORK_KINDS.include?(kind)
-      existing = existing_picture(release: release, sha256: image.fetch(:sha256))
-      next select_cover(picture: existing, cover: cover) if existing
+      image = ArtworkWebpService.encode(image: image) if artwork
+      existing = existing_picture(game: game, system: release&.system, sha256: image.fetch(:sha256))
+      next existing if existing
 
-      key = "screenshots/#{release.game.public_id}/#{image.fetch(:sha256)}.#{STORED_EXTENSIONS.fetch(image.fetch(:content_type))}"
+      key = "screenshots/#{game.public_id}/#{image.fetch(:sha256)}.#{STORED_EXTENSIONS.fetch(image.fetch(:content_type))}"
       store(key: key, image: image)
-      place(upload: upload, release: release, kind: kind, licence: licence, key: key, image: image, cover: cover)
+      place(upload: upload, game: game, release: release, kind: kind, licence: licence, key: key, image: image)
     end
   end
 
-  def self.place(upload:, release:, kind:, licence:, key:, image:, cover:)
-    Picture.transaction do
-      pictures = release.game.pictures.where(system: release.system, kind: kind)
-      picture = pictures.create!(image.slice(:width, :height, :sha256).merge(release: release, upload: upload, position: next_position(pictures: pictures),
+  def self.place(upload:, game:, release:, kind:, licence:, key:, image:)
+    replaced = []
+    picture = Picture.transaction do
+      pictures = game.pictures.where(system: release&.system, kind: kind)
+      replaced = pictures.destroy_all if Picture::ARTWORK_KINDS.include?(kind)
+      pictures.create!(image.slice(:width, :height, :sha256).merge(release: release, upload: upload, position: next_position(pictures: pictures),
         licence: licence, storage_key: key, review_status: "pending"))
-      select_cover(picture: picture, cover: cover)
     end
+    replaced.each { |old| PictureCleanupJob.perform_later(old.storage_key) }
+    picture
   rescue ActiveRecord::RecordNotUnique
-    existing = existing_picture(release: release, sha256: image.fetch(:sha256))
-    return select_cover(picture: existing, cover: cover) if existing
+    existing = existing_picture(game: game, system: release&.system, sha256: image.fetch(:sha256))
+    return existing if existing
 
     PictureCleanupJob.perform_later(key)
     raise
@@ -46,19 +52,13 @@ class ScreenshotService
   end
   private_class_method :place
 
-  def self.existing_picture(release:, sha256:)
-    picture = release.game.pictures.find_by(sha256: sha256)
-    raise Picture::TargetMismatch if picture && picture.system != release.system
+  def self.existing_picture(game:, system:, sha256:)
+    picture = game.pictures.find_by(sha256: sha256)
+    raise Picture::TargetMismatch if picture && picture.system != system
 
     picture
   end
   private_class_method :existing_picture
-
-  def self.select_cover(picture:, cover:)
-    picture.game.update!(cover_picture: picture) if cover
-    picture
-  end
-  private_class_method :select_cover
 
   def self.preview(upload:)
     decode(upload: upload, limit: CHECK_LIMIT).slice(:bytes, :content_type)
@@ -82,14 +82,17 @@ class ScreenshotService
   end
 
   def self.move(picture:, kind:)
+    # Artwork has no release to return to as a screenshot.
+    raise Picture::InvalidInput if picture.artwork?
     unless fits?(kind: kind, system: picture.system, width: picture.width, height: picture.height,
         content_type: Rack::Mime.mime_type(File.extname(picture.storage_key)))
       raise Picture::InvalidInput
     end
 
-    old_kind = picture.kind
+    old_group = picture_group(picture: picture, kind: picture.kind)
+    picture.assign_attributes(release: nil, system: nil) if Picture::ARTWORK_KINDS.include?(kind)
     picture.update!(kind: kind, position: next_position(pictures: picture_group(picture: picture, kind: kind)))
-    MediaOrderingService.arrange(records: picture_group(picture: picture, kind: old_kind).to_a)
+    MediaOrderingService.arrange(records: old_group.to_a)
     MediaOrderingService.arrange(records: picture_group(picture: picture, kind: kind).to_a)
     picture.reload
   end

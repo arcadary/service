@@ -44,14 +44,21 @@ class AdminUploadsService
     releases.order("games.title", :dat_name).includes(:game, :files).limit(TARGET_LIMIT)
   end
 
-  def self.attach(upload_id:, actor:, release_id:, kind:, licence:, cover:, sha1:, title:, position:, is_sample: false)
+  def self.games(game_query:)
+    games = game_query.present? ? Game.matching(game_query, :title, :public_id) : Game.all
+    games.order(:title).limit(TARGET_LIMIT)
+  end
+
+  def self.attach(upload_id:, actor:, game_id:, release_id:, kind:, licence:, sha1:, title:, position:, is_sample: false)
     upload = ready(upload_id: upload_id)
-    if upload.kind == "screenshot"
+    if upload.kind == "screenshot" && Picture::ARTWORK_KINDS.include?(kind)
+      ScreenshotService.create(upload_id: upload.public_id, game_id: game_id, kind: kind, licence: licence, uploader: actor)
+    elsif upload.kind == "screenshot"
       release = CatalogService.release(id: release_id)
       raise InvalidTarget unless Release::SYSTEMS.key?(release.system)
 
       ScreenshotService.create(upload_id: upload.public_id, release_id: release.id, kind: kind,
-        licence: licence, uploader: actor, cover: cover)
+        licence: licence, uploader: actor)
     else
       file = CatalogService.file(sha1: sha1.downcase)
       raise InvalidTarget unless Release::SYSTEMS.key?(file.release.system)
