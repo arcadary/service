@@ -19,7 +19,8 @@ class Game < ApplicationRecord
     action: { maxLength: CONTROL_LABEL_LIMIT, not: { pattern: "[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]" } }
   } }).freeze
 
-  belongs_to :cover_picture, class_name: "Picture", optional: true
+  self.ignored_columns += [ "cover_picture_id" ]
+
   has_many :releases, -> { order(:id) }, inverse_of: :game
   has_many :controller_profiles, dependent: :destroy
   has_many :pictures, -> { order(:system, :kind, :position) }, inverse_of: :game
@@ -30,7 +31,6 @@ class Game < ApplicationRecord
   validates :players, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validates :about, length: { maximum: 300 }
   validate :stable_public_id, on: :update
-  validate :own_cover_picture
   validate :valid_controls, if: :will_save_change_to_controls?
 
   after_commit :purge_document
@@ -39,7 +39,7 @@ class Game < ApplicationRecord
   after_destroy :mark_cache_purge
 
   def cover
-    cover_picture || pictures.find { |picture| picture.kind == "title" }
+    pictures.find { |picture| picture.kind == "poster" } || pictures.find { |picture| picture.kind == "title" }
   end
 
   def year
@@ -53,10 +53,6 @@ class Game < ApplicationRecord
 
     def stable_public_id
       errors.add(:public_id, :immutable) if will_save_change_to_public_id?
-    end
-
-    def own_cover_picture
-      errors.add(:cover_picture, :invalid) if cover_picture && cover_picture.game_id != id
     end
 
     def valid_controls

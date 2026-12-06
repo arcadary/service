@@ -87,11 +87,11 @@ RSpec.describe "Public game catalog", type: :request do
         header "ETag", schema: { type: :string }
         header "Last-Modified", schema: { type: :string }
         run_test! do
-          expect(response.parsed_body).to include("year" => 1988, "cover_picture" => nil, "controls" => [])
+          expect(response.parsed_body).to include("year" => 1988, "cover_picture" => include("system" => nil, "kind" => "poster"), "controls" => [])
           expect(response.parsed_body.dig("releases", 1, "verification", "steam_machine", "status")).to eq("works")
           expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to eq([ {}, {} ])
-          expect(response.parsed_body.fetch("pictures")).to match([ include("system" => "nes", "kind" => "landscape", "position" => 0, "width" => 16, "height" => 9),
-            include("system" => "nes", "kind" => "poster", "position" => 0, "width" => 2, "height" => 3) ])
+          expect(response.parsed_body.fetch("pictures")).to match([ include("system" => nil, "kind" => "landscape", "position" => 0, "width" => 16, "height" => 9),
+            include("system" => nil, "kind" => "poster", "position" => 0, "width" => 2, "height" => 3) ])
           expect(response.parsed_body.fetch("videos").sole).to include("title" => "Full run", "duration" => 3)
           expect(response.parsed_body.fetch("releases").pluck("recordings")).to eq(
             [ [ { "id" => Recording.sole.public_id, "video_id" => Video.sole.public_id } ], [] ])

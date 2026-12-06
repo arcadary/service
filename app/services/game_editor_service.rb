@@ -252,20 +252,10 @@ class GameEditorService
     def edit_pictures
       pictures = @edited_game.pictures.to_a
       input = @draft.fetch(:pictures, {})
-      selected = @draft[:cover_picture_id]
-      if selected && selected.to_s != @edited_game.cover_picture_id.to_s
-        before = @edited_game
-        @edited_game = CatalogEditService.game(id: game_id, attributes: { cover_picture_id: integer(value: selected, label: "Cover picture") })
-        record_changes(before: before, after: @edited_game, fields: [ :cover_picture_id ])
-      end
-
       removed = pictures.select { |picture| input.dig(picture.id.to_s.to_sym, :remove) == "1" }
       removed.each do |picture|
         @removed_pictures << ScreenshotService.remove(picture_id: picture.id, cleanup: false).storage_key
-        @changes << Change.new(label: "Picture ##{picture.id}", before: "#{picture.kind.humanize} screenshot · #{picture.licence}", after: "Removed")
-      end
-      if removed.any? { |picture| picture.id == @edited_game.cover_picture_id }
-        @changes << Change.new(label: "Cover picture", before: @edited_game.cover_picture_id, after: "First title screenshot")
+        @changes << Change.new(label: "Picture ##{picture.id}", before: "#{picture.kind.humanize}#{" screenshot" unless picture.artwork?} · #{picture.licence}", after: "Removed")
       end
 
       (pictures - removed).group_by { |picture| [ picture.system, picture.kind ] }.each_value do |group|

@@ -14,7 +14,7 @@ authenticated upload URLs for binary content. A tool returns either
 | `search_games`, `search_releases` | Filter by title or identifier/name with optional `query`. Continue with `next_after_id` as `after_id`. Up to 50 items per call. |
 | `get_game`, `get_release` | Supply exactly one of `id` or `sha1`. Game IDs are stable slugs. Release IDs are integers returned by catalog tools. |
 | `create_game` | Supply `title` and optional developer, genre, players, about, impact and significance. The title supplies the stable `public_id` by default. If the slug is taken, supply a unique lowercase slug. |
-| `edit_game` | Edit title, developer, genre, players, About, impact, significance or `cover_picture_id`. Null clears an optional field. A null cover falls back to the first title screenshot. |
+| `edit_game` | Edit title, developer, genre, players, About, impact or significance. Null clears an optional field. |
 | `create_release` | Supply `game_id`, `system: nes`, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year, publisher and `input_overrides` are optional. The release and its first file are saved together. |
 | `edit_release` | Supply the release `id` and changes to `dat_name`, region, revision, label, year, publisher or `input_overrides`. Null clears optional fields. The DAT entry name must be unique on the system. |
 | `add_file` | Add a lowercase SHA-1 with `status` and a required equivalence `note`. The file's source is `admin`. |
@@ -78,7 +78,8 @@ with returns `file_has_recordings`. Removal guards also return `last_file`,
    returns `upload_incomplete`. If checking returns to `open`, retry
    confirmation.
 4. Using the same Basic username, call `upload_screenshot` with the upload ID,
-   release ID, `kind` (`title`, `gameplay`, `poster` or `landscape`) and image `licence`. Call
+   `kind` and image `licence`. Pass the source `release_id` for a `title` or `gameplay`
+   screenshot, or the `game_id` for a `poster` or `landscape`. Call
    `upload_video` with the upload ID, exact recorded `sha1`, `kind: playthrough`
    and a title. For a replacement, pass the existing `video_id`. Call
    `upload_recording` with the upload ID, the `video_id` and the exact `sha1`
@@ -101,14 +102,14 @@ recordings as `{id, release_id, sha1, core_version, frames}`. Use
 `remove_recording` with that `id` as `recording_id` to withdraw one.
 Removing a video removes its recordings.
 
-Find a screenshot or cover by `id` and `review_status` in `list_screenshots`.
+Find a screenshot or poster by `id` and `review_status` in `list_screenshots`.
 Use `pending` to identify a picture awaiting review. A null status means the
 picture is outside the review queue. Pass its ID as `picture_id` to
 `approve_screenshot` using the catalog admin login. It returns the picture with
 `review_status: approved`, including on repeat calls. A picture that is missing
 or ineligible for approval returns `not_found`.
 Approval records the review result for that picture without changing its
-publication, cover selection, or gallery position.
+publication or gallery position.
 
 ### Video packages
 
@@ -136,7 +137,8 @@ JPEG on every system, sized for the 1080p game page. Posters and
 landscapes are stored re-encoded as WebP (quality 90) under a `.webp` URL. An image too large for its kind returns
 `upload_rejected`; a JPEG or a file over 1 MiB for a screenshot, or artwork in
 the wrong orientation, returns `invalid_input`, as does `update_screenshot`
-moving a picture to a kind it does not fit.
+moving a picture to a kind it does not fit or artwork to another kind. A screenshot
+moved to `poster` or `landscape` then belongs to the whole game.
 The source release determines the screenshot's system. Uploading the same
 picture again on that system returns the existing picture. Attaching identical
 pixels from the same game to a different system returns `target_mismatch`.
@@ -187,13 +189,10 @@ and Atari 7800 at 320×223 (NTSC) or 320×272 (PAL).
 SNES captures can be 256 or 512 pixels wide and 224, 239, 240, 448, 478 or 480 pixels high.
 The helper accepts Nintendo 64 captures at 320×240 or 640×480.
 The helper also accepts a portrait PNG or JPEG up to 1280×1920 for a
-`poster`, and a wide PNG or JPEG up to 1920×1080 for a `landscape`. A
-Library cover attached as a gameplay screenshot must stay a PNG up to 960
-pixels high. A poster must
-be taller than wide and a landscape wider than tall. Each game and system has at
-most one of each; remove the current one before attaching a replacement.
-Attach a confirmed portrait as a gameplay screenshot and select its ID with
-`edit_game` and `cover_picture_id`. Keep the original gallery images.
+`poster`, and a wide PNG or JPEG up to 1920×1080 for a `landscape`. A poster must
+be taller than wide and a landscape wider than tall. Each game has at most one of
+each, shown on all its systems. Attaching a new one replaces the current one and
+deletes its image. The poster is the game's cover in the launcher.
 Uploaded screenshots can be reviewed in the admin or with `approve_screenshot`.
 
 For video, the helper reads the recording's

@@ -76,13 +76,12 @@ emulator, Steam Machine or Steam Deck. A retest overwrites one layer. A play
 test applies to equivalent files registered on the same release. Each file
 keeps its own known-copy status. The launcher shows its current device layer.
 
-Pictures and videos apply to all releases of the game on their system. The
-cover defaults to the first title screenshot. A picture's `kind` is `title` or
+Screenshots and videos apply to all releases of the game on their system. A picture's `kind` is `title` or
 `gameplay` for screenshots, `poster` for portrait 2:3 artwork, taller than
 wide, and `landscape` for 16:9 backdrop artwork, wider than tall. Posters and
-landscapes may be generated artwork. A game has at most one poster and one
-landscape per system, always at position 0, and neither becomes the default
-cover. A poster is up to 1280×1920 and a landscape up to 1920×1080, uploaded as PNG
+landscapes may be generated artwork. They belong to the game and apply to all its
+systems, with `system: null`. A game has at most one of each, always at position 0.
+The `cover_picture` is the poster, or the first title screenshot without one. A poster is up to 1280×1920 and a landscape up to 1920×1080, uploaded as PNG
 or JPEG and stored as WebP, sized for the 1080p game page; title and gameplay screenshots are
 PNGs. Videos are stand-alone and
 ordered within their system and kind. Each chapter has a `start` in seconds,
@@ -145,8 +144,8 @@ input `recording.json`. Use `update_screenshot` to change a published
 screenshot's kind, order or licence.
 
 In Admin Screenshot review, use Approve or Reject on a pending screenshot or
-cover. The Approved and Rejected filters show recorded decisions. Both actions
-preserve the selected cover, gallery and public image files.
+poster. The Approved and Rejected filters show recorded decisions. Both actions
+preserve the cover, gallery and public image files.
 
 ## Privacy and logging
 

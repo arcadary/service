@@ -2,37 +2,33 @@
   <div class="page-head">
     <div>
       <h2>Pictures</h2>
-      <p class="text-muted">Order screenshots within each kind. Removing a screenshot also removes its public file.</p>
+      <p class="text-muted">The poster is the game's cover on every system. Without one, the first title screenshot is used. Removing a picture also removes its public file.</p>
     </div>
     <% if @game.persisted? %>
       <%= render ButtonComponent.new(href: admin_uploads_path(game: @game.public_id), variant: "outline") do %>Attach from uploads<% end %>
     <% end %>
   </div>
   <% if @game.pictures.empty? %>
-    <%= render EmptyStateComponent.new(title: "No pictures yet", message: "Attach a checked screenshot to a release to show it in the launcher.") %>
+    <%= render EmptyStateComponent.new(title: "No pictures yet", message: "Attach a poster or landscape to the game, or a screenshot to a release, to show it in the launcher.") %>
   <% else %>
-    <label class="flex items-center gap-2 rounded-lg border border-border bg-panel p-3">
-      <%= radio_button_tag "draft[cover_picture_id]", "", @draft.fetch(:cover_picture_id, @game.cover_picture_id).blank? %>
-      Use the first title screenshot as the cover
-    </label>
     <% @game.pictures.group_by { |picture| [picture.system, picture.kind] }.each do |(system, kind), pictures| %>
       <section class="space-y-2">
-        <h3><%= Release.system_label(system) %> · <%= kind.humanize %> pictures <span class="text-muted">(<%= pictures.size %>)</span></h3>
+        <% source = system ? Release.system_label(system) : "All systems" %>
+        <h3><%= source %> · <%= kind.humanize %> pictures <span class="text-muted">(<%= pictures.size %>)</span></h3>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" data-picture-order-group>
           <% pictures.sort_by { |picture| @draft.dig(:pictures, picture.id.to_s.to_sym, :position)&.to_i || picture.position }.each do |picture| %>
             <% key = "draft[pictures][#{picture.id}]" %>
             <div class="card p-3" data-picture-order-item>
-              <%= image_tag PictureDecorator.decorate(picture).fetch("url"), alt: "#{Release.system_label(system)} #{kind} screenshot",
+              <%= image_tag PictureDecorator.decorate(picture).fetch("url"), alt: "#{source} #{kind}",
                 class: "aspect-4/3 w-full rounded bg-panel object-contain", loading: "lazy" %>
               <p class="mt-2 text-xs text-muted"><%= picture.licence %> · <%= picture.width %> × <%= picture.height %></p>
               <div class="mt-2 flex flex-wrap items-center gap-2">
                 <%= hidden_field_tag "#{key}[position]", @draft.dig(:pictures, picture.id.to_s.to_sym, :position) || picture.position,
                   id: nil, data: { picture_order_position: true } %>
+                <% unless picture.artwork? %>
                 <%= render ButtonComponent.new(variant: "outline", small: true, data: { action: "picture-order#move", step: -1 }, aria: { label: "Move picture earlier" }) do %>↑<% end %>
                 <%= render ButtonComponent.new(variant: "outline", small: true, data: { action: "picture-order#move", step: 1 }, aria: { label: "Move picture later" }) do %>↓<% end %>
-                <label class="flex items-center gap-1">
-                  <%= radio_button_tag "draft[cover_picture_id]", picture.id, @draft.fetch(:cover_picture_id, @game.cover_picture_id).to_s == picture.id.to_s %> Cover
-                </label>
+                <% end %>
               </div>
               <label class="mt-2 flex items-center gap-1 text-danger">
                 <%= check_box_tag "#{key}[remove]", "1", @draft.dig(:pictures, picture.id.to_s.to_sym, :remove) == "1" %> Remove on publish

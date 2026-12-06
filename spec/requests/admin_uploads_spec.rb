@@ -27,7 +27,7 @@ RSpec.describe "Admin uploads", type: :request do
     expect(response.body).to include("Invalid png", rejected.public_id)
   end
 
-  it "previews a checked screenshot privately and attaches it with a licence and cover" do
+  it "previews a checked screenshot privately and attaches it with a licence" do
     release = create(:release)
     upload = confirmed_screenshot
     preview = admin_upload_preview_path(upload.public_id)
@@ -44,14 +44,14 @@ RSpec.describe "Admin uploads", type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.body).to include("Attach to a game", release.dat_name)
 
-    post attach, params: { release_id: release.id, kind: "title", cover: "1" }, headers: headers
+    post attach, params: { release_id: release.id, kind: "title" }, headers: headers
     expect(response).to have_http_status(:unprocessable_content)
     expect(upload.reload.state).to eq("confirmed")
 
-    post attach, params: { release_id: release.id, kind: "title", licence: "CC BY 4.0", cover: "1" }, headers: headers
+    post attach, params: { release_id: release.id, kind: "title", licence: "CC BY 4.0" }, headers: headers
     expect(response).to redirect_to(admin_game_path(release.game.public_id, anchor: "pictures"))
     expect(response.headers["Cache-Control"]).to eq("no-store")
-    picture = release.game.reload.cover_picture
+    picture = release.game.reload.cover
     expect(picture).to have_attributes(upload_id: upload.id, licence: "CC BY 4.0", kind: "title")
     expect(upload.reload.state).to eq("used")
   end
@@ -112,16 +112,28 @@ RSpec.describe "Admin uploads", type: :request do
     expect(game.videos.sole).to have_attributes(system: "atari2600", file: file)
   end
 
-  it "attaches a full-height Library cover to an Atari 2600 release" do
-    release = create(:release, system: "atari2600")
-    upload = confirmed_screenshot(bytes: png(width: 640, height: 960))
+  it "attaches a poster to a game without releases and replaces its current poster" do
+    game = create(:game)
+    old, new = [ png(width: 4, height: 6, pixel: "\xff\0\0\xff".b), png(width: 4, height: 6) ].map { |bytes| confirmed_screenshot(bytes: bytes) }
+    input = { game_id: game.public_id, kind: "poster", licence: "CC BY 4.0" }
 
-    post admin_attach_upload_path(upload.public_id),
-      params: { release_id: release.id, kind: "gameplay", licence: "CC BY 4.0", cover: "1" }, headers: headers
+    get admin_attach_upload_path(old.public_id), headers: headers
+    expect(Nokogiri::HTML(response.body).css("#attach-artwork-game option").pluck("value")).to include(game.public_id)
+    post admin_attach_upload_path(old.public_id), params: input.except(:game_id), headers: headers
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(old.reload.state).to eq("confirmed")
 
-    expect(response).to redirect_to(admin_game_path(release.game.public_id, anchor: "pictures"))
-    expect(release.game.reload.cover_picture).to have_attributes(system: "atari2600", release: release, width: 640, height: 960)
-    expect(upload.reload.state).to eq("used")
+    post admin_attach_upload_path(old.public_id), params: input, headers: headers
+    replaced = game.pictures.sole
+    post admin_attach_upload_path(new.public_id), params: input, headers: headers
+    expect(response).to redirect_to(admin_game_path(game.public_id, anchor: "pictures"))
+    expect(game.reload.cover).to have_attributes(upload: new, system: nil, release: nil)
+    expect(game.pictures.count).to eq(1)
+    perform_enqueued_jobs(only: PictureCleanupJob)
+    expect(StorageConfigurationService.media_service.exist?(replaced.storage_key)).to be(false)
+
+    get admin_game_path(game.public_id, tab: "pictures"), headers: headers
+    expect(response.body).to include("All systems · Poster")
   end
 
   it "attaches SNES media to the source release's system" do
@@ -152,11 +164,10 @@ RSpec.describe "Admin uploads", type: :request do
     upload = confirmed_screenshot
 
     post admin_attach_upload_path(upload.public_id),
-      params: { release_id: atari.id, kind: "gameplay", licence: "CC BY 4.0", cover: "1" }, headers: headers
+      params: { release_id: atari.id, kind: "gameplay", licence: "CC BY 4.0" }, headers: headers
     expect(response).to have_http_status(:unprocessable_content)
     expect(upload.reload.state).to eq("confirmed")
     expect(atari.game.pictures.sole).to eq(original)
-    expect(atari.game.reload.cover_picture).to be_nil
   end
 
   it "refuses to attach a confirmed video whose chapter file no longer has the WebM header" do

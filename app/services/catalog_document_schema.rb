@@ -16,7 +16,7 @@ module CatalogDocumentSchema
 
   FILE = object(sha1: SHA1, status: FILE_STATUS).freeze
   LOOKUP = object(sha1: SHA1, status: FILE_STATUS, game_id: TEXT, system: TEXT, region: NULL_TEXT, revision: NULL_TEXT).freeze
-  PICTURE = object(system: TEXT, kind: { type: "string", enum: Picture::KINDS }, position: INTEGER,
+  PICTURE = object(system: NULL_TEXT, kind: { type: "string", enum: Picture::KINDS }, position: INTEGER,
     width: INTEGER, height: INTEGER, licence: TEXT, url: TEXT).freeze
   VIDEO = object(id: TEXT, system: TEXT, kind: { type: "string", enum: Video::KINDS }, title: TEXT, position: INTEGER,
     is_sample: { type: "boolean" }, duration: INTEGER, chapters: array(object(start: { type: "number" }, title: TEXT, url: TEXT))).freeze
