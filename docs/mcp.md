@@ -47,6 +47,14 @@ returns `target_mismatch`. Moving or removing a file a recording was checked
 with returns `file_has_recordings`. Removal guards also return `last_file`,
 `file_has_videos` or `release_in_use`.
 
+### One game, as few entries as possible
+
+Ports, regional titles and different versions of the same game are releases of
+one game, on every system. Even the two NES versions of Tetris are one game.
+Create a separate game only when it is clearly a different game, or a remake
+with a much updated user experience. Search for the game, including its other
+titles, before creating one. If in doubt, group.
+
 ### Merge duplicate games
 
 `merge_games` moves the source game's releases with their SHA-1s and
@@ -71,7 +79,8 @@ The admin offers the same merge from the source game's page.
    entry name for `dat_name`, the region and the revision, including any absent
    values. Wait for Ben to confirm all three
    for this release before creating any records for it.
-3. Create the game if needed, then create the release with its system
+3. Create the game only if [the grouping rule](#one-game-as-few-entries-as-possible)
+   calls for a new one, then create the release with its system
    (`nes`, `snes`, `n64`, `atari2600` or `atari7800`) and first SHA-1. For NES, hash the ROM
    without the 16-byte iNES header. For SNES, omit any 512-byte copier header.
    For Nintendo 64, hash the ROM in big-endian `.z64` byte order.
