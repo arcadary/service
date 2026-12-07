@@ -1,3 +1,5 @@
+require "json_schemer"
+
 class ControllerProfile < ApplicationRecord
   PAD_INPUTS = {
     "pad_south" => "Bottom face button", "pad_east" => "Right face button",
@@ -10,8 +12,9 @@ class ControllerProfile < ApplicationRecord
   }.freeze
   # Byte offset in N64 RDRAM, mask and expected result, in guest byte order.
   BYTE_TEST = "[0-7][0-9a-f]{5}&[0-9a-f]{2}=[0-9a-f]{2}".freeze
-  STICK_RULE = { type: "string", maxLength: 25, pattern: "^(always|#{BYTE_TEST}(,#{BYTE_TEST})?)$" }.freeze
-  ACTION = { type: "string", minLength: 1, maxLength: 24, pattern: "^[^\\u0000-\\u001f\\u007f]+$" }.freeze
+  CONTROL_CHARACTER = { pattern: "[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]" }.freeze
+  STICK_RULE = { type: "string", maxLength: 25, pattern: "^(always|#{BYTE_TEST}(,#{BYTE_TEST})?)$", not: CONTROL_CHARACTER }.freeze
+  ACTION = { type: "string", minLength: 1, maxLength: 24, not: CONTROL_CHARACTER }.freeze
   SYSTEM_SETTINGS = {
     "snes" => %w[pad_south pad_east pad_west pad_north pad_lb pad_rb pad_lt pad_rt].index_with { %w[a b x y l r] },
     "n64" => %w[pad_east pad_north pad_lt pad_rt].index_with { %w[a b z] }

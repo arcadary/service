@@ -79,6 +79,8 @@ RSpec.describe "Admin game publishing", type: :request do
     form = Nokogiri::HTML(response.body).at_css('input[name="draft[controller_profile][system]"][value="n64"]').ancestors("form").first
     fields = form.css("select")
     expect(fields.map { |field| field["name"] }).to match_array(%w[pad_east pad_north pad_lt pad_rt].map { |key| "draft[controller_profile][bindings][#{key}]" })
+    expect(form.at_css('input[name="draft[controller_profile][bindings][pad_swap_y]"]')["maxlength"]).to eq("25")
+    expect(form.at_css('input[name="draft[controller_profile][bindings][pad_right_stick_action]"]')["maxlength"]).to eq("24")
     expect(fields.first.css("option").map { |option| option["value"] }).to eq([ "", "a", "b", "z" ])
     expect(form.css('input[type="checkbox"]').map { |box| box["value"] }).to eq([ usa.id.to_s ])
     review(controller_profile: { system: "n64", name: "Gamepad", release_ids: [ usa.id ], bindings: { pad_north: "z" } })

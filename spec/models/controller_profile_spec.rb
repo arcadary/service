@@ -7,6 +7,12 @@ RSpec.describe ControllerProfile do
       "pad_reverse_right_y" => "000105&01=00", "pad_left_stick_action" => "Move", "pad_right_stick_action" => "Look"
     })
     expect(profile).to be_valid
+    %w[pad_swap_x pad_left_stick_action].each do |key|
+      value = profile.bindings.fetch(key)
+      profile.bindings[key] = value + "\nLook"
+      expect(profile).not_to be_valid
+      profile.bindings[key] = value
+    end
     profile.system = "snes"
     expect(profile).not_to be_valid
     profile.system = "n64"

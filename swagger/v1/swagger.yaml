@@ -449,28 +449,38 @@ paths:
                               type: string
                               maxLength: 25
                               pattern: "^(always|[0-7][0-9a-f]{5}&[0-9a-f]{2}=[0-9a-f]{2}(,[0-7][0-9a-f]{5}&[0-9a-f]{2}=[0-9a-f]{2})?)$"
+                              not:
+                                pattern: "[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]"
                             pad_swap_x:
                               type: string
                               maxLength: 25
                               pattern: "^(always|[0-7][0-9a-f]{5}&[0-9a-f]{2}=[0-9a-f]{2}(,[0-7][0-9a-f]{5}&[0-9a-f]{2}=[0-9a-f]{2})?)$"
+                              not:
+                                pattern: "[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]"
                             pad_swap_y:
                               type: string
                               maxLength: 25
                               pattern: "^(always|[0-7][0-9a-f]{5}&[0-9a-f]{2}=[0-9a-f]{2}(,[0-7][0-9a-f]{5}&[0-9a-f]{2}=[0-9a-f]{2})?)$"
+                              not:
+                                pattern: "[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]"
                             pad_reverse_right_y:
                               type: string
                               maxLength: 25
                               pattern: "^(always|[0-7][0-9a-f]{5}&[0-9a-f]{2}=[0-9a-f]{2}(,[0-7][0-9a-f]{5}&[0-9a-f]{2}=[0-9a-f]{2})?)$"
+                              not:
+                                pattern: "[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]"
                             pad_left_stick_action:
                               type: string
                               minLength: 1
                               maxLength: 24
-                              pattern: "^[^\\u0000-\\u001f\\u007f]+$"
+                              not:
+                                pattern: "[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]"
                             pad_right_stick_action:
                               type: string
                               minLength: 1
                               maxLength: 24
-                              pattern: "^[^\\u0000-\\u001f\\u007f]+$"
+                              not:
+                                pattern: "[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]"
                   pictures:
                     type: array
                     items:
