@@ -15,7 +15,7 @@ class McpToolService
   end
 
   def self.respond(tool:, arguments:, errors:)
-    return failure(code: "invalid_input") unless JSONSchemer.schema(input_schema(tool: tool), regexp_resolver: "ecma").valid?(arguments.deep_stringify_keys)
+    return failure(code: "invalid_input") unless JSONSchemer.schema(input_schema(tool: tool)).valid?(arguments.deep_stringify_keys)
 
     response(result: { "data" => yield(arguments.deep_symbolize_keys) })
   rescue *errors.keys => error
