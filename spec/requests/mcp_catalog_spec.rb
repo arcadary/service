@@ -156,6 +156,15 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(mcp_tool(name: "get_release", id: usa.id)).to include("input_overrides" => bindings)
   end
 
+  it "refuses multiline stick bindings and blank action labels through MCP" do
+    game = create(:game)
+    args = { name: "set_controller_profile", game_id: game.public_id, system: "n64", profile_name: "Gamepad" }
+    expect(mcp_tool(**args, bindings: { pad_swap_x: "always\nxx" })).to eq("code" => "invalid_input")
+    expect(mcp_tool(**args, bindings: { pad_left_stick_action: "Move\nLook" })).to eq("code" => "invalid_input")
+    expect(mcp_tool(**args, bindings: { pad_right_stick_action: " " })).to eq("code" => "invalid_input")
+    expect(game.controller_profiles).to be_empty
+  end
+
   it "shares one controller profile across four SNES releases and refreshes their public bindings together" do
     game = create(:game)
     releases = %w[Europe Japan USA USA-Rev1].map { |region| create(:release, game: game, system: "snes", dat_name: "Lemmings (#{region})") }

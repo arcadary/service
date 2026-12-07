@@ -1,3 +1,5 @@
+require "json_schemer"
+
 class ControllerProfile < ApplicationRecord
   PAD_INPUTS = {
     "pad_south" => "Bottom face button", "pad_east" => "Right face button",
@@ -8,10 +10,9 @@ class ControllerProfile < ApplicationRecord
     "pad_swap_y" => "Swap vertical axes when", "pad_reverse_right_y" => "Reverse right-stick Y when",
     "pad_left_stick_action" => "Left stick action", "pad_right_stick_action" => "Right stick action"
   }.freeze
-  # Byte offset in N64 RDRAM, mask and expected result, in guest byte order.
   BYTE_TEST = "[0-7][0-9a-f]{5}&[0-9a-f]{2}=[0-9a-f]{2}".freeze
   STICK_RULE = { type: "string", maxLength: 25, pattern: "^(always|#{BYTE_TEST}(,#{BYTE_TEST})?)$" }.freeze
-  ACTION = { type: "string", minLength: 1, maxLength: 24, pattern: "^[^\\u0000-\\u001f\\u007f]+$" }.freeze
+  ACTION = { type: "string", minLength: 1, maxLength: 24, pattern: "^(?=.*\\S)[^\\u0000-\\u001f\\u007f]+$" }.freeze
   SYSTEM_SETTINGS = {
     "snes" => %w[pad_south pad_east pad_west pad_north pad_lb pad_rb pad_lt pad_rt].index_with { %w[a b x y l r] },
     "n64" => %w[pad_east pad_north pad_lt pad_rt].index_with { %w[a b z] }
@@ -28,6 +29,7 @@ class ControllerProfile < ApplicationRecord
 
   private
     def valid_bindings
-      errors.add(:bindings, :invalid) unless JSONSchemer.schema(InputOverrides.schema(settings: SYSTEM_SETTINGS.fetch(system, {}))).valid?(bindings)
+      schema = InputOverrides.schema(settings: SYSTEM_SETTINGS.fetch(system, {}))
+      errors.add(:bindings, :invalid) unless JSONSchemer.schema(schema, regexp_resolver: "ecma").valid?(bindings)
     end
 end

@@ -13,4 +13,12 @@ RSpec.describe ControllerProfile do
     profile.bindings["pad_swap_y"] = "800000&01=01"
     expect(profile).not_to be_valid
   end
+
+  it "rejects multiline stick rules and action labels" do
+    profile = described_class.new(game: create(:game), system: "n64", name: "Gamepad")
+    profile.bindings = { "pad_swap_x" => "always\nxx" }
+    expect(profile).not_to be_valid
+    profile.bindings = { "pad_left_stick_action" => "Move\nLook" }
+    expect(profile).not_to be_valid
+  end
 end

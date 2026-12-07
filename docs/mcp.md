@@ -250,4 +250,5 @@ both match. Missing rules leave their axes alone. An optional `pad_sticks_when`
 limits the entire stick mapping to a gameplay context. Outside it the native
 controls apply. These rules read game state without changing the player's save.
 `pad_left_stick_action` and `pad_right_stick_action` name the actions in Controls.
+Each is a single-line label of up to 24 characters with at least one non-whitespace character.
 Publish a verified title's rules and descriptions in the same profile.
