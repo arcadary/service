@@ -361,6 +361,10 @@ paths:
                           type: object
                           additionalProperties: false
                           properties:
+                            stick_layouts:
+                              type: string
+                              enum:
+                              - 1.1_walk_turn_1.2_look_turn
                             controller_port_2:
                               type: string
                               enum:

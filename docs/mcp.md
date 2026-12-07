@@ -40,6 +40,11 @@ game document return the stored settings, `{}` when none are set. A setting
 the release's system does not register, or an unsupported value, returns
 `invalid_input` and changes nothing.
 
+On N64, `{"stick_layouts":"1.1_walk_turn_1.2_look_turn"}` offers a player-selectable
+modern layout on a release tested with native Control Styles 1.1 (walk and turn)
+and 1.2 (look and turn). It leaves button assignments and the game's own settings
+intact. Clear this setting with `{"stick_layouts":null}`.
+
 A duplicate or invalid game ID, duplicate DAT entry name or SHA-1, or move to
 the current release returns `invalid_input`. A concurrent unique-key collision
 returns `conflict`. A move that crosses a recorded video's game or system
