@@ -3,9 +3,6 @@ require "json_schemer"
 module InputOverrides
   DEFAULT_LABEL = "Emulator default".freeze
   REGISTRY = {
-    "n64" => {
-      "stick_layouts" => { label: "Gamepad stick layouts", values: { "1.1_walk_turn_1.2_look_turn" => "Offer modern sticks for Control Styles 1.1 and 1.2" } }
-    },
     "nes" => {
       "controller_port_2" => { label: "Controller port 2", values: { "zapper" => "NES Zapper (gamepad aim)" } },
       "expansion_port" => { label: "Expansion port", values: { "none" => "Nothing connected (disable the expansion device)" } }
@@ -21,6 +18,8 @@ module InputOverrides
 
   def self.schema(settings: self.settings, clearable: false)
     properties = settings.to_h do |setting, values|
+      next [ setting, values ] if values.is_a?(Hash)
+
       [ setting, clearable ? { type: [ "string", "null" ], enum: [ *values, nil ] } : { type: "string", enum: values } ]
     end
     { type: "object", additionalProperties: false, properties: properties }

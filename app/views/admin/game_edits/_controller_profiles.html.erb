@@ -17,11 +17,15 @@
             required: true, maxlength: 80, readonly: profile.persisted? %>
         </label>
         <fieldset class="grid gap-2 sm:grid-cols-2">
-          <legend>Button assignments</legend>
+          <legend>Gamepad assignments</legend>
           <% ControllerProfile::SYSTEM_SETTINGS.fetch(system).each do |key, targets| %>
             <label><%= ControllerProfile::PAD_INPUTS.fetch(key) %>
-              <%= select_tag "draft[controller_profile][bindings][#{key}]", options_for_select(
+              <% if targets.is_a?(Hash) %>
+                <%= text_field_tag "draft[controller_profile][bindings][#{key}]", bindings[key], maxlength: targets.fetch(:maxLength), id: nil %>
+              <% else %>
+                <%= select_tag "draft[controller_profile][bindings][#{key}]", options_for_select(
                 [ [ "Standard assignment", "" ], *targets.map { |value| [ value.upcase, value ] } ], bindings[key]), id: nil %>
+              <% end %>
             </label>
           <% end %>
         </fieldset>

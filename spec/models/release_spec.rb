@@ -12,9 +12,6 @@ RSpec.describe Release, type: :model do
   it "accepts only the input overrides registered for its own system" do
     expect(build(:release, input_overrides: {})).to be_valid
     expect(build(:release, input_overrides: { "expansion_port" => "none" })).to be_valid
-    sticks = { "stick_layouts" => "1.1_walk_turn_1.2_look_turn" }
-    expect(build(:release, system: "n64", input_overrides: sticks)).to be_valid
-    expect(build(:release, system: "nes", input_overrides: sticks)).not_to be_valid
     [ { "expansion_port" => "family_basic_keyboard" }, { "controller_port" => "none" }, [ "expansion_port" ], "none" ].each do |overrides|
       expect(build(:release, input_overrides: overrides)).not_to be_valid
     end

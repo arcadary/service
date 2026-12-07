@@ -40,11 +40,6 @@ game document return the stored settings, `{}` when none are set. A setting
 the release's system does not register, or an unsupported value, returns
 `invalid_input` and changes nothing.
 
-On N64, `{"stick_layouts":"1.1_walk_turn_1.2_look_turn"}` offers a player-selectable
-modern layout on a release tested with native Control Styles 1.1 (walk and turn)
-and 1.2 (look and turn). It leaves button assignments and the game's own settings
-intact. Clear this setting with `{"stick_layouts":null}`.
-
 A duplicate or invalid game ID, duplicate DAT entry name or SHA-1, or move to
 the current release returns `invalid_input`. A concurrent unique-key collision
 returns `conflict`. A move that crosses a recorded video's game or system
@@ -243,3 +238,16 @@ For Lemmings, select the four SNES releases in the game editor, or use their IDs
 For Mario Kart 64 (USA), select its N64 release and set `bindings` to `{"pad_east":"b","pad_north":"z","pad_lt":"b","pad_rt":"a"}`. N64 profiles accept these four physical inputs and the native targets `a`, `b` and `z`. Use `edit_game.controls` for descriptions keyed to native controls, including `z`, `stick` and `c-buttons`. The item instructions belong on `z` so clients show them next to the button that sends Z.
 
 The public game document includes the effective assignments in each linked release's `input_overrides`. The launcher continues to resolve the ROM by checksum. Game controls describe actions using the emulated button names.
+
+Nintendo 64 profiles can also map the first gamepad’s sticks. The native analog stick
+starts on the left and C directions on the right. `pad_reverse_right_y` reverses
+the physical right stick’s vertical axis before `pad_swap_x` and `pad_swap_y`
+exchange the indicated axes. Set a rule to `always`, or supply a masked byte
+comparison in N64 RDRAM, such as `000100&01=01`. The six hexadecimal digits
+identify the byte offset in guest order. The next two mask that byte and the
+last two give the expected value. Two comparisons separated by a comma must
+both match. Missing rules leave their axes alone. An optional `pad_sticks_when`
+limits the entire stick mapping to a gameplay context. Outside it the native
+controls apply. These rules read game state without changing the player's save.
+`pad_left_stick_action` and `pad_right_stick_action` name the actions in Controls.
+Publish a verified title's rules and descriptions in the same profile.
