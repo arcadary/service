@@ -127,6 +127,7 @@ paths:
                 required:
                 - id
                 - title
+                - titles
                 - developer
                 - genre
                 - players
@@ -144,6 +145,11 @@ paths:
                     type: string
                   title:
                     type: string
+                  titles:
+                    type: object
+                    additionalProperties:
+                      type: string
+                      pattern: "\\S"
                   developer:
                     type: string
                     nullable: true

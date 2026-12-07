@@ -29,7 +29,7 @@ module CatalogDocumentSchema
   RELEASE = object(system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
     preferred: { type: "boolean" }, files: array(FILE), verification: object(emulator: VERIFICATION, steam_machine: VERIFICATION, steam_deck: VERIFICATION),
     recordings: array(RECORDING_REFERENCE), input_overrides: InputOverrides.schema(settings: InputOverrides.settings.merge(ControllerProfile::SETTINGS))).freeze
-  GAME = object(id: TEXT, title: TEXT, developer: NULL_TEXT, genre: NULL_TEXT, players: NULL_NUMBER, about: NULL_TEXT,
+  GAME = object(id: TEXT, title: TEXT, titles: Game::TITLES_SCHEMA.except(:propertyNames), developer: NULL_TEXT, genre: NULL_TEXT, players: NULL_NUMBER, about: NULL_TEXT,
     impact: NULL_TEXT, significance: NULL_TEXT, year: NULL_NUMBER, cover_picture: PICTURE.merge(type: [ "object", "null" ]),
     releases: array(RELEASE), pictures: array(PICTURE), videos: array(VIDEO), controls: Game::CONTROLS_SCHEMA).freeze
 end

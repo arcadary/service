@@ -194,10 +194,10 @@ RSpec.describe "Public game catalog", type: :request do
     end
   end
 
-  it "refreshes a version-8 game document so cached clients receive preferred releases" do
+  it "refreshes a version-9 game document so cached clients receive alternative titles" do
     path = "/v1/games/#{game.public_id}.json"
     old_etag = RSpec::Mocks.with_temporary_scope do
-      stub_const("GameDecorator::DOC_VERSION", 8)
+      stub_const("GameDecorator::DOC_VERSION", 9)
       get path
       response.headers.fetch("ETag")
     end
@@ -206,7 +206,7 @@ RSpec.describe "Public game catalog", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(response.headers.fetch("ETag")).not_to eq(old_etag)
-    expect(response.parsed_body.dig("releases", 0, "preferred")).to be(false)
+    expect(response.parsed_body.fetch("titles")).to eq({})
   end
 
   it "changes the game validator after a file changes, without logging the lookup" do

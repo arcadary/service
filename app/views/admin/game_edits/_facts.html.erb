@@ -9,6 +9,17 @@
       <%= render FieldComponent.new(label: "Title", id: "fact-title") do %>
         <%= text_field_tag "draft[facts][title]", draft_fact(:title), id: "fact-title", class: "input", required: true, data: { game_editor_target: "title" } %>
       <% end %>
+      <fieldset class="flex flex-col gap-2">
+        <legend class="mb-1 font-semibold">Alternative titles</legend>
+        <% draft_titles.each do |row| %>
+          <div class="flex gap-2">
+            <%= text_field_tag "draft[titles][][language]", row[:language], id: nil, class: "input w-16 shrink-0", maxlength: 2, placeholder: "ja",
+              aria: { label: "Language code", describedby: "titles_hint" } %>
+            <%= text_field_tag "draft[titles][][title]", row[:title], id: nil, class: "input", aria: { label: "Alternative title", describedby: "titles_hint" } %>
+          </div>
+        <% end %>
+        <p id="titles_hint" class="text-xs text-muted">Two-letter ISO 639-1 language code, such as ja for Japanese. Clear a title to remove it.</p>
+      </fieldset>
       <div class="grid gap-3 sm:grid-cols-3">
         <% { developer: "Developer", genre: "Genre", players: "Players" }.each do |field, label| %>
           <%= render FieldComponent.new(label: label, id: "fact-#{field}") do %>

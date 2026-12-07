@@ -57,6 +57,21 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(response.body).to include("Changes published")
   end
 
+  it "adds and removes alternative titles and explains an invalid row" do
+    review(titles: [ { language: "ja", title: "Hoshi no Tabi" }, { language: "", title: "" } ])
+    expect(response.body).to include("ja: Hoshi no Tabi")
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(game.reload.titles).to eq("ja" => "Hoshi no Tabi")
+
+    review(titles: [ { language: "Japanese", title: "Hoshi no Tabi" } ])
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).to include("Titles need a two-letter language code and a title")
+
+    review(titles: [ { language: "ja", title: "" } ])
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(game.reload.titles).to eq({})
+  end
+
   it "reviews one controller mapping and publishes it for the checked releases" do
     jp = create(:release, game: game, system: "snes", dat_name: "Lemmings (Japan)")
     eu = create(:release, game: game, system: "snes", dat_name: "Lemmings (Europe)")

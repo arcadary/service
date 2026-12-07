@@ -34,6 +34,20 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     end
   end
 
+  it "publishes alternative titles, finds the game by them without accents and clears them" do
+    game = create(:game, public_id: "castlevania-chronicles", title: "Castlevania Chronicles")
+    create(:release, game: game)
+    titles = { "ja" => "Akumajō Dracula" }
+    expect(mcp_tool(name: "edit_game", id: game.public_id, titles: titles)).to include("titles" => titles)
+    get "/v1/games/#{game.public_id}.json"
+    expect(response.parsed_body.fetch("titles")).to eq(titles)
+
+    expect(mcp_tool(name: "search_games", query: "akumajo").fetch("items").pluck("id")).to eq([ game.public_id ])
+    expect(mcp_tool(name: "search_releases", query: "akumajo").fetch("items").pluck("game_id")).to eq([ game.public_id ])
+    expect(mcp_tool(name: "search_games", query: "ja").fetch("items")).to be_empty
+    expect(mcp_tool(name: "edit_game", id: game.public_id, titles: {})).to include("titles" => {})
+  end
+
   it "publishes game control labels and invalidates the previously cached document" do
     game = create(:game)
     path = "/v1/games/#{game.public_id}.json"
