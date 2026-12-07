@@ -128,6 +128,34 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(Release.where(preferred: true)).to contain_exactly(original)
   end
 
+  it "publishes the Mario Kart profile only on linked releases and describes actions by native N64 control" do
+    game = create(:game, title: "Mario Kart 64")
+    usa = create(:release, game: game, system: "n64", region: "USA")
+    create(:release, game: game, system: "n64", region: "Japan")
+    controls = [
+      { "button" => "z", "action" => "Use item", "detail" => "When the roulette stops, press to use the item shown." },
+      { "button" => "stick", "action" => "Steer" }, { "button" => "c-buttons", "action" => "Camera / HUD" }
+    ]
+    expect(mcp_tool(name: "edit_game", id: game.public_id, controls: controls)).to include("controls" => controls)
+    path = "/v1/games/#{game.public_id}.json"
+    get path
+    etag = response.headers.fetch("ETag")
+
+    args = { name: "set_controller_profile", game_id: game.public_id, system: "n64", profile_name: "Gamepad" }
+    bindings = { "pad_east" => "b", "pad_north" => "z", "pad_lt" => "b", "pad_rt" => "a" }
+    expect(mcp_tool(**args, bindings: bindings, release_ids: [ usa.id ])).to include("bindings" => bindings, "release_ids" => [ usa.id ])
+    expect(mcp_tool(name: "get_release", id: usa.id)).to include("input_overrides" => bindings)
+    get path, headers: { "If-None-Match" => etag }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("controls")).to eq(controls)
+    expect(response.parsed_body.fetch("releases").pluck("region", "input_overrides")).to contain_exactly([ "USA", bindings ], [ "Japan", {} ])
+
+    expect(mcp_tool(**args, bindings: { pad_south: "z" })).to eq("code" => "invalid_input")
+    expect(mcp_tool(**args, bindings: { pad_east: "x" })).to eq("code" => "invalid_input")
+    expect(mcp_tool(**args.merge(system: "snes"), bindings: { pad_north: "z" })).to eq("code" => "invalid_input")
+    expect(mcp_tool(name: "get_release", id: usa.id)).to include("input_overrides" => bindings)
+  end
+
   it "shares one controller profile across four SNES releases and refreshes their public bindings together" do
     game = create(:game)
     releases = %w[Europe Japan USA USA-Rev1].map { |region| create(:release, game: game, system: "snes", dat_name: "Lemmings (#{region})") }

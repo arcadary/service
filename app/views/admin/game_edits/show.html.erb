@@ -68,8 +68,10 @@
   </div>
 <% end %>
 
-<% if @game.persisted? && @game.releases.any? { |release| release.system == "snes" } %>
-  <%= render "controller_profiles" %>
+<% if @game.persisted? %>
+  <% (ControllerProfile::SYSTEM_SETTINGS.keys & @game.releases.map(&:system)).each do |system| %>
+    <%= render "controller_profiles", system: system %>
+  <% end %>
 <% end %>
 
 <% if @review %><%= render "review" %><% end %>
