@@ -391,6 +391,7 @@ paths:
                               - "y"
                               - l
                               - r
+                              - z
                             pad_west:
                               type: string
                               enum:
@@ -409,6 +410,7 @@ paths:
                               - "y"
                               - l
                               - r
+                              - z
                             pad_lb:
                               type: string
                               enum:
@@ -436,6 +438,7 @@ paths:
                               - "y"
                               - l
                               - r
+                              - z
                             pad_rt:
                               type: string
                               enum:
@@ -445,6 +448,7 @@ paths:
                               - "y"
                               - l
                               - r
+                              - z
                   pictures:
                     type: array
                     items:
@@ -548,6 +552,9 @@ paths:
                           - "y"
                           - l
                           - r
+                          - z
+                          - stick
+                          - c-buttons
                         action:
                           type: string
                           pattern: "\\S"

@@ -10,7 +10,7 @@ class Game < ApplicationRecord
     items: {
       type: "object", additionalProperties: false, required: %w[button action],
       properties: {
-        button: { type: "string", enum: %w[a b select start dpad x y l r] },
+        button: { type: "string", enum: %w[a b select start dpad x y l r z stick c-buttons] },
         action: { type: "string", pattern: "\\S", maxLength: 24 },
         detail: { type: "string", pattern: "\\S" }
       }

@@ -234,10 +234,12 @@ It prints the upload ID on stdout and exits unsuccessfully if the service
 rejects it. To publish a confirmed upload, pass its ID to `upload_screenshot`,
 `upload_video` or `upload_recording` under the same Basic login.
 
-### SNES gamepad assignments
+### SNES and Nintendo 64 gamepad assignments
 
 Use `set_controller_profile` to save a mapping once for several releases of the same game and system. The profile is identified by `game_id`, `system` and `profile_name`. On creation, pass the desired release IDs. On subsequent edits, omit `release_ids` to keep its membership. An explicit list replaces membership, moves selected releases from any previous profile, and detaches removed releases. An empty list detaches all releases. `get_game` returns the named profiles and their current membership.
 
 For Lemmings, select the four SNES releases in the game editor, or use their IDs with the MCP tool. Set `bindings` to `{"pad_south":"a","pad_east":"b","pad_lt":"l","pad_rt":"r"}`. Each edit replaces the bindings object. Omitted buttons use standard assignments. Supported sources are the four face positions, `pad_lb`, `pad_rb`, `pad_lt` and `pad_rt`. Targets are the SNES buttons `a`, `b`, `x`, `y`, `l` and `r`. Multiple physical controls may send the same button.
+
+For Mario Kart 64 (USA), select its N64 release and set `bindings` to `{"pad_east":"b","pad_north":"z","pad_lt":"b","pad_rt":"a"}`. N64 profiles accept these four physical inputs and the native targets `a`, `b` and `z`. Use `edit_game.controls` for descriptions keyed to native controls, including `z`, `stick` and `c-buttons`. The item instructions belong on `z` so clients show them next to the button that sends Z.
 
 The public game document includes the effective assignments in each linked release's `input_overrides`. The launcher continues to resolve the ROM by checksum. Game controls describe actions using the emulated button names.

@@ -59,7 +59,7 @@ class McpCatalogToolsService
       optional: %w[public_id titles developer genre players about impact significance], output: ADMIN_GAME, annotations: NEW
     },
     "edit_game" => {
-      description: "Update game facts, text or NES controls. Use one line of up to #{Game::CONTROL_LABEL_LIMIT} characters for each action. " \
+      description: "Update game facts, text or native control actions. Use one line of up to #{Game::CONTROL_LABEL_LIMIT} characters for each action. " \
         "Put longer instructions in detail. Pass an empty controls array to clear the labels.",
       input: { id: TEXT, **EDITABLE_GAME, controls: Game::CONTROL_EDIT_SCHEMA },
       optional: [ *EDITABLE_GAME.keys.map(&:to_s), "controls" ], output: ADMIN_GAME, annotations: EDIT
@@ -76,16 +76,16 @@ class McpCatalogToolsService
         **EDITABLE_RELEASE }, optional: %w[region revision label year publisher preferred input_overrides], output: ADMIN_RELEASE, annotations: NEW.merge(destructive_hint: true)
     },
     "set_controller_profile" => {
-      description: "Save a named, shared SNES gamepad profile for a game. Bindings replace the whole map. " \
+      description: "Save a named SNES or N64 gamepad profile. Bindings replace the whole map. N64 maps pad_east, pad_north, pad_lt and pad_rt to a, b or z. " \
         "Supply release_ids to replace its membership, moving selected releases from any other profile. Omit release_ids to retain links.",
-      input: { game_id: TEXT, system: { type: "string", enum: %w[snes] }, profile_name: TEXT.merge(maxLength: 80),
+      input: { game_id: TEXT, system: { type: "string", enum: ControllerProfile::SYSTEM_SETTINGS.keys }, profile_name: TEXT.merge(maxLength: 80),
         bindings: PROFILE_BINDINGS, release_ids: PROFILE_RELEASE_IDS }, optional: %w[release_ids], output: PROFILE, annotations: EDIT
     },
     "edit_release" => {
       description: "Update a release's DAT entry name, region, revision, label, year, publisher, preference or input_overrides. Null clears optional text and number fields. Use false to clear preferred. " \
         "input_overrides configure inputs for the release's system: a setting with a value sets it, null restores the " \
         "emulator default, and settings left out keep their value. On NES, expansion_port none disconnects an expansion device " \
-        "the emulator would select. Set controller_port_2 to zapper to aim and shoot with a gamepad. Use set_controller_profile for SNES gamepad bindings.",
+        "the emulator would select. Set controller_port_2 to zapper to aim and shoot with a gamepad. Use set_controller_profile for SNES or N64 gamepad bindings.",
       input: { id: POSITIVE_INTEGER, **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s),
       output: ADMIN_RELEASE, annotations: EDIT
     },
