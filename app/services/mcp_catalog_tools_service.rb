@@ -54,7 +54,9 @@ class McpCatalogToolsService
       input: { id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1 }, optional: %w[id sha1], output: ADMIN_RELEASE, annotations: READ
     },
     "create_game" => {
-      description: "Create a game with a stable public ID. Omit public_id to derive it from the title.",
+      description: "Create a game with a stable public ID. Omit public_id to derive it from the title. " \
+        "Search first: ports, regional names and versions for other systems of one game belong to that game. " \
+        "Create a new game only for a clearly different game or a remake with a much updated experience.",
       input: { public_id: TEXT, **EDITABLE_GAME },
       optional: %w[public_id titles developer genre players about impact significance], output: ADMIN_GAME, annotations: NEW
     },

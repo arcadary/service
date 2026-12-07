@@ -47,6 +47,18 @@ returns `target_mismatch`. Moving or removing a file a recording was checked
 with returns `file_has_recordings`. Removal guards also return `last_file`,
 `file_has_videos` or `release_in_use`.
 
+### One game per game
+
+Group releases into as few games as possible. Ports, regional names, revisions
+and versions for other systems of the same game are one game, even when a port
+adds or changes levels: both NES Tetris releases are one Tetris, and the N64
+Quake II is part of Quake II. Create a separate game only when it is clearly a
+different game that shares a name, such as the 8-bit Sonic the Hedgehog, or a
+remake with a much updated experience. Titles carry no system name, such as
+"(N64)" or "(C64)". Before `create_game`, search under the other names and
+alternative titles, and add the release to the existing game. Fold a
+duplicate in with `merge_games`.
+
 ### Merge duplicate games
 
 `merge_games` moves the source game's releases with their SHA-1s and
