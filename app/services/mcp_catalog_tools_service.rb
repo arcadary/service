@@ -3,7 +3,9 @@ class McpCatalogToolsService
   TEXT = McpToolService::TEXT
   POSITIVE_INTEGER = { type: "integer", minimum: 1 }.freeze
   EDITABLE_GAME = {
-    title: TEXT, developer: SCHEMA::NULL_TEXT, genre: SCHEMA::NULL_TEXT, players: SCHEMA::NULL_NUMBER,
+    title: TEXT,
+    titles: Game::TITLES_SCHEMA.merge(description: "Titles in other languages by ISO 639-1 code, such as ja. Replaces the whole map. An empty object clears it."),
+    developer: SCHEMA::NULL_TEXT, genre: SCHEMA::NULL_TEXT, players: SCHEMA::NULL_NUMBER,
     about: SCHEMA::NULL_TEXT.merge(maxLength: 300), impact: SCHEMA::NULL_TEXT, significance: SCHEMA::NULL_TEXT
   }.freeze
   EDITABLE_RELEASE = { dat_name: TEXT, region: SCHEMA::NULL_TEXT, revision: SCHEMA::NULL_TEXT,
@@ -36,11 +38,11 @@ class McpCatalogToolsService
   }.freeze
   TOOLS = {
     "search_games" => {
-      description: "Find games by title or public ID. Returns a page of game IDs and titles.",
+      description: "Find games by title, alternative title or public ID. Returns a page of game IDs and titles.",
       input: SEARCH, optional: %w[query after_id limit], output: SEARCH_GAME, annotations: READ
     },
     "search_releases" => {
-      description: "Find catalog releases by game title or DAT entry name.",
+      description: "Find catalog releases by game title, alternative title or DAT entry name.",
       input: SEARCH, optional: %w[query after_id limit], output: SEARCH_RELEASE, annotations: READ
     },
     "get_game" => {
@@ -54,7 +56,7 @@ class McpCatalogToolsService
     "create_game" => {
       description: "Create a game with a stable public ID. Omit public_id to derive it from the title.",
       input: { public_id: TEXT, **EDITABLE_GAME },
-      optional: %w[public_id developer genre players about impact significance], output: ADMIN_GAME, annotations: NEW
+      optional: %w[public_id titles developer genre players about impact significance], output: ADMIN_GAME, annotations: NEW
     },
     "edit_game" => {
       description: "Update game facts, text or NES controls. Use one line of up to #{Game::CONTROL_LABEL_LIMIT} characters for each action. " \
@@ -149,7 +151,8 @@ class McpCatalogToolsService
       pattern = "%#{scope.klass.sanitize_sql_like(query)}%"
       game = Game.arel_table
       secondary = scope.klass == Game ? game[:public_id] : table[:dat_name]
-      scope = scope.where(game[:title].matches(pattern, "\\").or(secondary.matches(pattern, "\\")))
+      alternative = game[:id].in(Game.with_alternative_title(query: query).ids)
+      scope = scope.where(game[:title].matches(pattern, "\\").or(secondary.matches(pattern, "\\")).or(alternative))
     end
     records = scope.where(table[:id].gt(after_id)).order(table[:id].asc).limit(limit + 1).to_a
     has_more = records.size > limit

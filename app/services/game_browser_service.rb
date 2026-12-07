@@ -61,7 +61,7 @@ class GameBrowserService
   end
 
   def self.search(query:)
-    matching = Game.matching(query, :title, :developer, :public_id)
+    matching = Game.matching(query, :title, :developer, :public_id).or(Game.with_alternative_title(query: query))
     return matching unless CatalogFile::SHA1.match?(query.downcase)
 
     files = CatalogFile.where(sha1: query.downcase).select(:release_id)

@@ -1,5 +1,5 @@
 class GameMergeService
-  FACTS = %i[developer genre players about impact significance controls].freeze
+  FACTS = %i[titles developer genre players about impact significance controls].freeze
 
   def self.conflicts(source:, target:)
     return [ "same_game" ] if source.id == target.id

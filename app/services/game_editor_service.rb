@@ -121,6 +121,7 @@ class GameEditorService
     def edit_facts
       attributes = normalized(@draft.fetch(:facts, {}), record: @game, fields: FACTS)
       validate_text(attributes: attributes)
+      attributes[:titles] = titles if @draft.key?(:titles) && titles != @game.titles
       if @game.new_record?
         attributes[:public_id] = @draft[:public_id].to_s.strip
         @edited_game = CatalogEditService.create_game(attributes: attributes)
@@ -129,6 +130,13 @@ class GameEditorService
         @edited_game = attributes.empty? ? @game : CatalogEditService.game(id: @game.public_id, attributes: attributes)
         record_changes(before: @game, after: @edited_game, fields: attributes.keys)
       end
+    end
+
+    def titles
+      rows = @draft.fetch(:titles).map { |row| [ row[:language].to_s.strip, row[:title].to_s.strip ] }.reject { |_, title| title.empty? }
+      raise InvalidDraft, "Use each alternative title language once." if rows.uniq(&:first).size < rows.size
+
+      rows.to_h
     end
 
     def validate_text(attributes:)

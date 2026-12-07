@@ -11,10 +11,10 @@ authenticated upload URLs for binary content. A tool returns either
 
 | Tool | Use |
 | --- | --- |
-| `search_games`, `search_releases` | Filter by title or identifier/name with optional `query`. Continue with `next_after_id` as `after_id`. Up to 50 items per call. |
+| `search_games`, `search_releases` | Filter by title, alternative title or identifier/name with optional `query`. Continue with `next_after_id` as `after_id`. Up to 50 items per call. |
 | `get_game`, `get_release` | Supply exactly one of `id` or `sha1`. Game IDs are stable slugs. Release IDs are integers returned by catalog tools. |
-| `create_game` | Supply `title` and optional developer, genre, players, about, impact and significance. The title supplies the stable `public_id` by default. If the slug is taken, supply a unique lowercase slug. |
-| `edit_game` | Edit title, developer, genre, players, About, impact or significance. Null clears an optional field. |
+| `create_game` | Supply `title` and optional titles, developer, genre, players, about, impact and significance. The title supplies the stable `public_id` by default. If the slug is taken, supply a unique lowercase slug. |
+| `edit_game` | Edit title, titles, developer, genre, players, About, impact or significance. `titles` maps ISO 639-1 language codes to titles in other languages, such as `{"ja": "Akumajō Dracula"}`, and replaces the whole map. `{}` clears it. Null clears other optional fields. |
 | `merge_games` | Supply `source_id` and `target_id` to fold a duplicate game into another. See [Merge duplicate games](#merge-duplicate-games). |
 | `create_release` | Supply `game_id`, `system: nes`, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year, publisher, `preferred` and `input_overrides` are optional. The release and its first file are saved together. |
 | `edit_release` | Supply the release `id` and changes to `dat_name`, region, revision, label, year, publisher, `preferred` or `input_overrides`. Pass `preferred: true` to replace the recommendation for this game and system, or `false` to clear it on this release. Omit the field to keep its value. Null clears optional metadata fields such as region and year. The DAT entry name must be unique on the system. |

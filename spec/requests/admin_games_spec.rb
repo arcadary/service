@@ -23,6 +23,13 @@ RSpec.describe "Admin games", type: :request do
     end
   end
 
+  it "finds by alternative title" do
+    game.update!(titles: { "ja" => "Akumajō Dracula" })
+    get admin_games_path, params: { query: "Akumajo" }, headers: headers
+    expect(response.body).to include(game.title)
+    expect(response.body).not_to include(other.title)
+  end
+
   it "combines system, per-device result, and missing data" do
     get admin_games_path, params: { system: "nes", verification: "machine:works", missing: "cover" }, headers: headers
     expect(response.body).to include(game.title)

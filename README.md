@@ -107,6 +107,10 @@ chapter with the `frame` count reached and the `picture_sha1` of the picture
 at that frame. A recording never changes under its ID. Replacing it publishes
 a new ID and the old one returns 404.
 
+A game's `title` is its main title. `titles` maps ISO 639-1 language codes to
+its titles in other languages, such as `{"ja": "Akumajō Dracula"}`, and is `{}`
+when there are none.
+
 Each release includes a Boolean `preferred`. Curators can recommend one release
 per game and system or leave all releases unselected. The launcher can match
 the recommendation to an installed file independently of a player's launch default.

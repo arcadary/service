@@ -72,9 +72,15 @@ module AdminHelper
     @draft.fetch(:facts, {}).fetch(field, @game.public_send(field))
   end
 
+  def draft_titles
+    rows = @draft.fetch(:titles) { @game.titles.map { |language, title| { language: language, title: title } } }
+    rows.reject { |row| row[:title].blank? } + [ {} ]
+  end
+
   def editor_diff_value(value)
     case value
     when nil then "—"
+    when Hash then value.map { |key, text| "#{key}: #{text}" }.join("\n").presence || "—"
     when Array then VideoChaptersService.editor_text(chapters: value)
     else value.to_s
     end
