@@ -15,6 +15,7 @@ authenticated upload URLs for binary content. A tool returns either
 | `get_game`, `get_release` | Supply exactly one of `id` or `sha1`. Game IDs are stable slugs. Release IDs are integers returned by catalog tools. |
 | `create_game` | Supply `title` and optional developer, genre, players, about, impact and significance. The title supplies the stable `public_id` by default. If the slug is taken, supply a unique lowercase slug. |
 | `edit_game` | Edit title, developer, genre, players, About, impact or significance. Null clears an optional field. |
+| `merge_games` | Supply `source_id` and `target_id` to fold a duplicate game into another. See [Merge duplicate games](#merge-duplicate-games). |
 | `create_release` | Supply `game_id`, `system: nes`, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year, publisher, `preferred` and `input_overrides` are optional. The release and its first file are saved together. |
 | `edit_release` | Supply the release `id` and changes to `dat_name`, region, revision, label, year, publisher, `preferred` or `input_overrides`. Pass `preferred: true` to replace the recommendation for this game and system, or `false` to clear it on this release. Omit the field to keep its value. Null clears optional metadata fields such as region and year. The DAT entry name must be unique on the system. |
 | `add_file` | Add a lowercase SHA-1 with `status` and a required equivalence `note`. The file's source is `admin`. |
@@ -45,6 +46,23 @@ returns `conflict`. A move that crosses a recorded video's game or system
 returns `target_mismatch`. Moving or removing a file a recording was checked
 with returns `file_has_recordings`. Removal guards also return `last_file`,
 `file_has_videos` or `release_in_use`.
+
+### Merge duplicate games
+
+`merge_games` moves the source game's releases with their SHA-1s and
+verification, pictures, videos, recordings and controller profiles to the
+target, then deletes the source game. Moved pictures and videos go after the
+target's own. Media files stay where they are. The target keeps its title,
+facts, text and controls, and takes the source's developer, genre, players,
+About, impact, significance or controls only where it has none. The source ID
+returns 404 afterwards. A merge cannot be undone.
+
+A clash returns `merge_conflict` with a `reason` and changes nothing:
+`same_game`, `poster` or `landscape` (both games have one), `picture` (both
+have the same image), `preferred_release` (both prefer a release on one
+system), `controller_profile` (both have a profile with that name) or
+`controls` (the labels differ). Remove or change one side, then merge again.
+The admin offers the same merge from the source game's page.
 
 ### Curate one release at a time
 

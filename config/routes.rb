@@ -9,6 +9,8 @@ Rails.application.routes.draw do
     patch "games/:game_id/releases/:release_id/verification", to: "release_verifications#update", as: :release_verification
     post "games/:game_id/review", to: "game_edits#review", as: :review_game
     post "games/:game_id/publish", to: "game_edits#publish", as: :publish_game
+    get "games/:game_id/merge", to: "game_merges#show", as: :merge_game
+    post "games/:game_id/merge", to: "game_merges#create"
     get "games/:game_id/purge/:receipt", to: "game_purges#show", as: :game_purge
     post "games/:game_id/purge/:receipt", to: "game_purges#create"
     resources :screenshot_reviews, path: "screenshot-review", only: :index do

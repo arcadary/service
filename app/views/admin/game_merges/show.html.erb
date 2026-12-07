@@ -1,0 +1,57 @@
+<% content_for :title, "Merge #{@game.title}" %>
+<header class="page-head">
+  <div>
+    <h1>Merge <%= @game.title %></h1>
+    <p class="mt-1 font-mono text-xs text-muted"><%= @game.public_id %></p>
+  </div>
+  <%= render ButtonComponent.new(href: admin_game_path(@game.public_id), variant: "outline") do %>Back to game<% end %>
+</header>
+
+<% @conflicts.each do |conflict| %>
+  <div class="alert" role="alert"><%= Admin::GameMergesController::CONFLICTS.fetch(conflict) %></div>
+<% end %>
+
+<%= render CardComponent.new(title: "Merge into", description: "Find the game to keep.") do %>
+  <div class="space-y-4">
+    <%= form_with url: admin_merge_game_path(@game.public_id), method: :get, class: "flex items-end gap-2" do %>
+      <div class="min-w-0 flex-1">
+        <%= render FieldComponent.new(label: "Game title or public ID", id: "merge-query") do %>
+          <%= search_field_tag :query, @query, id: "merge-query", class: "input", autocomplete: "off" %>
+        <% end %>
+      </div>
+      <%= render ButtonComponent.new(type: "submit", variant: "outline") do %>Find game<% end %>
+    <% end %>
+    <%= form_with url: admin_merge_game_path(@game.public_id), method: :get, class: "flex items-end gap-2" do %>
+      <%= hidden_field_tag :query, @query, id: nil %>
+      <div class="min-w-0 flex-1">
+        <%= render FieldComponent.new(label: "Game to keep", id: "merge-target") do %>
+          <%= select_tag :target_id, options_for_select(@candidates.map { |game| ["#{game.title} · #{game.public_id}", game.public_id] }, @target&.public_id),
+            id: "merge-target", class: "input", include_blank: "Choose the game", required: true %>
+        <% end %>
+      </div>
+      <%= render ButtonComponent.new(type: "submit", variant: "outline") do %>Review merge<% end %>
+    <% end %>
+  </div>
+<% end %>
+
+<% if @target && @conflicts.empty? %>
+  <%= render CardComponent.new(title: "Review merge") do %>
+    <div class="space-y-3 text-sm">
+      <p>
+        <%= pluralize(@game.releases.size, "release") %>, <%= pluralize(@game.pictures.size, "picture") %> and
+        <%= pluralize(@game.videos.size, "video") %> move to <strong><%= @target.title %></strong> (<%= @target.public_id %>).
+      </p>
+      <% if @game.releases.any? %>
+        <ul class="list-disc pl-5">
+          <% @game.releases.each do |release| %><li><%= release.system_label %> · <%= release.dat_name %></li><% end %>
+        </ul>
+      <% end %>
+      <p><%= @target.title %> keeps its own facts and texts. Only its empty fields are filled from <%= @game.title %>.</p>
+      <p class="font-medium text-danger"><%= @game.title %> (<%= @game.public_id %>) is then deleted. This cannot be undone.</p>
+      <%= form_with url: admin_merge_game_path(@game.public_id), class: "flex justify-end", data: { turbo: false } do %>
+        <%= hidden_field_tag :target_id, @target.public_id, id: nil %>
+        <%= render ButtonComponent.new(type: "submit") do %>Merge and delete <%= @game.public_id %><% end %>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>
