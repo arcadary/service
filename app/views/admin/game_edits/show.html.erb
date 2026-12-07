@@ -14,7 +14,12 @@
       <p class="mt-1 font-mono text-xs text-muted"><%= @game.public_id %></p>
     <% end %>
   </div>
-  <%= render ButtonComponent.new(href: admin_games_path, variant: "outline") do %>Back to games<% end %>
+  <div class="flex gap-2">
+    <% if @game.persisted? %>
+      <%= render ButtonComponent.new(href: admin_merge_game_path(@game.public_id), variant: "outline") do %>Merge into another game<% end %>
+    <% end %>
+    <%= render ButtonComponent.new(href: admin_games_path, variant: "outline") do %>Back to games<% end %>
+  </div>
 </header>
 
 <% if @error %><div class="alert" role="alert"><%= @error %></div><% end %>

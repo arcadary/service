@@ -32,7 +32,7 @@ class McpCatalogToolsService
     ActiveRecord::RecordInvalid => "invalid_input", ActiveRecord::RecordNotUnique => "conflict",
     CatalogFile::LastFile => "last_file", CatalogFile::HasVideos => "file_has_videos",
     CatalogFile::HasRecordings => "file_has_recordings",
-    Release::InUse => "release_in_use", Video::TargetMismatch => "target_mismatch"
+    Release::InUse => "release_in_use", Video::TargetMismatch => "target_mismatch", Game::MergeConflict => "merge_conflict"
   }.freeze
   TOOLS = {
     "search_games" => {
@@ -61,6 +61,11 @@ class McpCatalogToolsService
         "Put longer instructions in detail. Pass an empty controls array to clear the labels.",
       input: { id: TEXT, **EDITABLE_GAME, controls: Game::CONTROL_EDIT_SCHEMA },
       optional: [ *EDITABLE_GAME.keys.map(&:to_s), "controls" ], output: ADMIN_GAME, annotations: EDIT
+    },
+    "merge_games" => {
+      description: "Merge a duplicate game into another and delete the duplicate. Releases, SHA-1s, pictures, videos, recordings and controller profiles move to target_id. " \
+        "The target keeps its own facts and takes the source's only where it has none. The source ID stops working. A clash returns merge_conflict with a reason and changes nothing.",
+      input: { source_id: TEXT, target_id: TEXT }, output: ADMIN_GAME, annotations: REMOVE
     },
     "create_release" => {
       description: "Create a release with its first SHA-1 and known-copy status. Use the confirmed No-Intro entry name as dat_name. " \
@@ -122,6 +127,7 @@ class McpCatalogToolsService
     when "get_release" then release_json(release: get_release(**input))
     when "create_game" then game_json(game: CatalogEditService.create_game(attributes: input))
     when "edit_game" then game_json(game: CatalogEditService.game(id: input.fetch(:id), attributes: input.except(:id)))
+    when "merge_games" then game_json(game: GameMergeService.merge(**input))
     when "create_release"
       release_json(release: CatalogEditService.create_release(game_id: input.fetch(:game_id),
         attributes: input.except(:game_id, :sha1, :status), first_file: input.slice(:sha1, :status)))
