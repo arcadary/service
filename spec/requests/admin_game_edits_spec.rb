@@ -72,6 +72,21 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(game.reload.titles).to eq({})
   end
 
+  it "offers only supported assignments in the N64 profile editor and publishes them" do
+    usa = create(:release, game: game, system: "n64")
+    create(:release, game: game, system: "snes")
+    get admin_game_path(game.public_id), headers: headers
+    form = Nokogiri::HTML(response.body).at_css('input[name="draft[controller_profile][system]"][value="n64"]').ancestors("form").first
+    fields = form.css("select")
+    expect(fields.map { |field| field["name"] }).to match_array(%w[pad_east pad_north pad_lt pad_rt].map { |key| "draft[controller_profile][bindings][#{key}]" })
+    expect(fields.first.css("option").map { |option| option["value"] }).to eq([ "", "a", "b", "z" ])
+    expect(form.css('input[type="checkbox"]').map { |box| box["value"] }).to eq([ usa.id.to_s ])
+    review(controller_profile: { system: "n64", name: "Gamepad", release_ids: [ usa.id ], bindings: { pad_north: "z" } })
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    expect(usa.reload.controller_profile.bindings).to eq("pad_north" => "z")
+  end
+
   it "reviews one controller mapping and publishes it for the checked releases" do
     jp = create(:release, game: game, system: "snes", dat_name: "Lemmings (Japan)")
     eu = create(:release, game: game, system: "snes", dat_name: "Lemmings (Europe)")
