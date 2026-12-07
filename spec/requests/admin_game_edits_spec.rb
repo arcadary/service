@@ -80,11 +80,25 @@ RSpec.describe "Admin game publishing", type: :request do
     fields = form.css("select")
     expect(fields.map { |field| field["name"] }).to match_array(%w[pad_east pad_north pad_lt pad_rt].map { |key| "draft[controller_profile][bindings][#{key}]" })
     expect(fields.first.css("option").map { |option| option["value"] }).to eq([ "", "a", "b", "z" ])
+    text_fields = form.css('input[type="text"][name*="[bindings]"]')
+    expect(text_fields.map { |field| [ field["name"], field["maxlength"] ] }).to contain_exactly(
+      [ "draft[controller_profile][bindings][pad_sticks_when]", "25" ],
+      [ "draft[controller_profile][bindings][pad_swap_x]", "25" ],
+      [ "draft[controller_profile][bindings][pad_swap_y]", "25" ],
+      [ "draft[controller_profile][bindings][pad_reverse_right_y]", "25" ],
+      [ "draft[controller_profile][bindings][pad_left_stick_action]", "24" ],
+      [ "draft[controller_profile][bindings][pad_right_stick_action]", "24" ])
     expect(form.css('input[type="checkbox"]').map { |box| box["value"] }).to eq([ usa.id.to_s ])
-    review(controller_profile: { system: "n64", name: "Gamepad", release_ids: [ usa.id ], bindings: { pad_north: "z" } })
+    bindings = { "pad_north" => "z", "pad_swap_x" => "always", "pad_swap_y" => "000104&01=01",
+      "pad_reverse_right_y" => "000105&01=00", "pad_sticks_when" => "000101&ff=04",
+      "pad_left_stick_action" => "Move", "pad_right_stick_action" => "Look" }
+    review(controller_profile: { system: "n64", name: "Gamepad", release_ids: [ usa.id ], bindings: bindings })
     post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
     expect(response).to have_http_status(:see_other)
-    expect(usa.reload.controller_profile.bindings).to eq("pad_north" => "z")
+    expect(usa.reload.controller_profile.bindings).to eq(bindings)
+    get admin_game_path(game.public_id), headers: headers
+    profile_form = Nokogiri::HTML(response.body).at_css('input[name="draft[controller_profile][name]"][value="Gamepad"]').ancestors("form").first
+    expect(profile_form.at_css('input[name="draft[controller_profile][bindings][pad_left_stick_action]"]')["value"]).to eq("Move")
   end
 
   it "reviews one controller mapping and publishes it for the checked releases" do

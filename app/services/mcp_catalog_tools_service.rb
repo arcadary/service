@@ -79,7 +79,8 @@ class McpCatalogToolsService
     },
     "set_controller_profile" => {
       description: "Save a named SNES or N64 gamepad profile. Bindings replace the whole map. N64 maps pad_east, pad_north, pad_lt and pad_rt to a, b or z. " \
-        "Supply release_ids to replace its membership, moving selected releases from any other profile. Omit release_ids to retain links.",
+        "Supply release_ids to replace its membership, moving selected releases from any other profile. Omit release_ids to retain links." \
+        " N64 stick rules accept always or a masked RDRAM byte test (000100&01=01). Separate two required tests with a comma. Publish stick action labels with the bindings.",
       input: { game_id: TEXT, system: { type: "string", enum: ControllerProfile::SYSTEM_SETTINGS.keys }, profile_name: TEXT.merge(maxLength: 80),
         bindings: PROFILE_BINDINGS, release_ids: PROFILE_RELEASE_IDS }, optional: %w[release_ids], output: PROFILE, annotations: EDIT
     },

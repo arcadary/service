@@ -115,15 +115,15 @@ Each release includes a Boolean `preferred`. Curators can recommend one release
 per game and system or leave all releases unselected. The launcher can match
 the recommendation to an installed file independently of a player's launch default.
 
-Each release has `input_overrides`, an object of emulated console hardware
+Each release has `input_overrides`, an object of controller bindings and emulated console hardware
 settings the launcher applies for that release. A setting that is absent
 means the emulator's default, so most releases have `{}`. Settings and values
-are Arcadary's own names, registered per system in `InputOverrides::REGISTRY`.
+are Arcadary's own names. Each linked gamepad profile supplies its effective bindings.
 NES has `expansion_port` with the value `none`, which disconnects an expansion
 device the emulator would select: Lode Runner (USA) needs
 `{"expansion_port": "none"}` so the Family BASIC Keyboard does not take over
-Start and Right. These settings describe hardware, not what buttons do; game
-`controls` label the buttons.
+Start and Right. Nintendo 64 profiles can route stick axes and describe each stick’s action.
+The launcher uses the matched release’s profile for gameplay and Controls.
 
 Child changes touch the game and invalidate its document. A file change or a
 change to release fields in the lookup invalidates affected checksum URLs,
