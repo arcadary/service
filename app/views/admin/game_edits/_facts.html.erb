@@ -46,7 +46,8 @@
           <%= text_area_tag "draft[facts][significance]", draft_fact(:significance), id: "fact-significance", class: "input", rows: 3,
             aria: { describedby: "why-count" }, data: { game_editor_target: "significance" } %>
         <% end %>
-        <p id="why-count" class="text-xs text-muted" data-game-editor-target="whyCount"></p>
+        <p id="why-count" class="text-xs text-muted" data-game-editor-target="whyCount"
+          data-character-limit="<%= GameEditorService::WHY_TEXT_LIMIT %>" data-line-limit="<%= GameEditorService::WHY_LINE_LIMIT %>"></p>
       </fieldset>
     </div>
   <% end %>
@@ -71,10 +72,10 @@
         </div>
         <div class="border-l-2 border-zinc-400 pl-3">
           <h3 class="mb-1 text-sm">Why it matters</h3>
-          <p class="line-clamp-3 break-words whitespace-pre-line" data-game-editor-target="previewWhy"><strong data-game-editor-target="previewImpact"><%= draft_fact(:impact) %></strong> <span data-game-editor-target="previewSignificance"><%= draft_fact(:significance) %></span></p>
+          <p class="line-clamp-4 break-words whitespace-pre-line" data-game-editor-target="previewWhy"><strong data-game-editor-target="previewImpact"><%= draft_fact(:impact) %></strong> <span data-game-editor-target="previewSignificance"><%= draft_fact(:significance) %></span></p>
         </div>
       </div>
     </div>
-    <p class="mt-2 text-xs text-muted">The launcher shows up to three lines per section.</p>
+    <p class="mt-2 text-xs text-muted">This preview shows up to three lines of About and four lines of Why it matters.</p>
   <% end %>
 </div>

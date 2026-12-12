@@ -227,6 +227,20 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(response).to have_http_status(:ok)
   end
 
+  it "allows four lines and 360 combined characters for Why it matters" do
+    impact = "a" * 60
+    significance = [ "b" * 75, "c" * 75, "d" * 75, "e" * 71 ].join("\n")
+    review(facts: { impact: impact, significance: significance })
+    expect(response).to have_http_status(:ok)
+
+    review(facts: { impact: impact, significance: significance + "f" })
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).to include("360 characters and 4 lines")
+
+    review(facts: { impact: impact, significance: "One\nTwo\nThree\nFour\nFive" })
+    expect(response).to have_http_status(:unprocessable_content)
+  end
+
   it "leaves the catalog unchanged if a draft is invalid or changed since review" do
     review(facts: { about: "a" * 301 }, releases: { release.id.to_s => { region: "Japan" } })
     expect(response).to have_http_status(:unprocessable_content)
