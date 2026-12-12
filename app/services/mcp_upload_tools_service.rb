@@ -11,7 +11,7 @@ class McpUploadToolsService
     Picture::TargetMismatch => "target_mismatch", Video::TargetMismatch => "target_mismatch",
     Upload::StorageDisabled => "uploads_disabled", Upload::StorageUnavailable => "storage_unavailable",
     Picture::StorageUnavailable => "storage_unavailable", Video::StorageUnavailable => "storage_unavailable",
-    Video::InvalidInput => "invalid_input", Picture::InvalidInput => "invalid_input",
+    Video::AlreadyExists => "video_already_exists", Video::InvalidInput => "invalid_input", Picture::InvalidInput => "invalid_input",
     ActiveRecord::RecordInvalid => "invalid_input", ActiveRecord::RecordNotUnique => "conflict"
   }.freeze
   UPLOAD_ID = TEXT.merge(description: "ID returned by request_upload.").freeze
@@ -52,7 +52,7 @@ class McpUploadToolsService
     },
     "upload_video" => {
       description: "Publish a confirmed video for the game and system of the exact recorded file. Include a title for a new video. " \
-        "Supply video_id to replace the encoding and keep its ID and position.",
+        "One video per game and system. Supply its video_id to replace it or receive video_already_exists.",
       input: { upload_id: UPLOAD_ID, sha1: SCHEMA::SHA1, kind: { type: "string", enum: Video::KINDS }, title: TEXT, video_id: TEXT,
         is_sample: { type: "boolean", description: "New videos default to full playthroughs; omitting this on replacement keeps the current value." } },
       optional: %w[title video_id is_sample], output: VIDEO, annotations: EDIT
@@ -84,7 +84,7 @@ class McpUploadToolsService
       input: { game_id: TEXT, system: TEXT }, optional: %w[system], output: SCHEMA.array(VIDEO), annotations: READ
     },
     "update_video" => {
-      description: "Change a video's sample designation, title or zero-based position among its game, system and kind.",
+      description: "Change a video's sample designation or title. Position must be zero if supplied.",
       input: { video_id: TEXT, title: TEXT, position: { type: "integer", minimum: 0 }, is_sample: { type: "boolean" } }, optional: %w[title position is_sample],
       output: VIDEO, annotations: EDIT.merge(idempotent_hint: true)
     },

@@ -58,9 +58,7 @@
           <%= render FieldComponent.new(label: "Video title", id: "attach-title") do %>
             <%= text_field_tag :title, input[:title], id: "attach-title", class: "input", required: true %>
           <% end %>
-          <%= render FieldComponent.new(label: "Position", id: "attach-position", hint: "Position 0 plays first. Leave blank to add it at the end.") do %>
-            <%= number_field_tag :position, input[:position], id: "attach-position", class: "input", min: 0, aria: { describedby: "attach-position_hint" } %>
-          <% end %>
+          <p class="text-muted">Only one video per game and system. Use its video ID in MCP to replace it.</p>
         <% end %>
         <p class="text-sm text-muted">Attaching makes the media public and refreshes the game's cached page.</p>
         <div class="flex justify-end gap-2">

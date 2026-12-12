@@ -84,8 +84,11 @@ landscapes may be generated artwork. They belong to the game and apply to all it
 systems, with `system: null`. A game has at most one of each, always at position 0.
 The `cover_picture` is the poster, or the first title screenshot without one. A poster is up to 1280×1920 and a landscape up to 1920×1080, uploaded as PNG
 or JPEG and stored as WebP, sized for the 1080p game page; title and gameplay screenshots are
-PNGs. Videos are stand-alone and
-ordered within their system and kind. Each chapter has a `start` in seconds,
+PNGs. Each game can have one video per system, either a full playthrough
+or a gameplay sample. To replace it, pass its `video_id` to `upload_video`.
+Otherwise a second upload returns `video_already_exists` and remains confirmed.
+Merging games with videos for the same system returns `merge_conflict` with
+reason `video`. The video position is always zero. Each chapter has a `start` in seconds,
 a `title` and a `url` for the AV1 + Opus WebM file the launcher downloads
 and plays locally. The video `duration` is the end of the last WebVTT cue,
 rounded up to whole seconds. A re-encode keeps its video ID and gives the

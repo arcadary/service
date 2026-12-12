@@ -1,7 +1,7 @@
 class Game < ApplicationRecord
   class NotFound < StandardError; end
   class MergeConflict < StandardError
-    REASONS = %w[same_game poster landscape picture preferred_release controller_profile controls].freeze
+    REASONS = %w[same_game poster landscape picture video preferred_release controller_profile controls].freeze
   end
 
   PUBLIC_ID = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/

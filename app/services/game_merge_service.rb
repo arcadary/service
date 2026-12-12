@@ -7,6 +7,7 @@ class GameMergeService
     artwork = Picture::ARTWORK_KINDS.select { |kind| [ source, target ].all? { |game| game.pictures.where(kind: kind).exists? } }
     shared = {
       "picture" => source.pictures.where(sha256: target.pictures.select(:sha256)).exists?,
+      "video" => source.videos.where(system: target.videos.select(:system)).exists?,
       "preferred_release" => source.releases.where(preferred: true, system: target.releases.where(preferred: true).select(:system)).exists?,
       "controller_profile" => source.controller_profiles.pluck(:system, :name).intersect?(target.controller_profiles.pluck(:system, :name)),
       "controls" => source.controls.present? && target.controls.present? && source.controls != target.controls

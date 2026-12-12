@@ -56,7 +56,7 @@ RSpec.describe "Admin uploads", type: :request do
     expect(upload.reload.state).to eq("used")
   end
 
-  it "uses only a checked video and positions it on the recorded file's game" do
+  it "refuses a second video for the same game and system without consuming the checked upload" do
     file = create(:catalog_file)
     files = video_package_files
     first = confirmed_upload(kind: "video", files: files)
@@ -72,11 +72,10 @@ RSpec.describe "Admin uploads", type: :request do
     expect(video_upload.reload.state).to eq("confirmed")
 
     post path, params: { sha1: file.sha1, title: "First to play", position: "0", is_sample: "true" }, headers: headers
-    expect(response).to redirect_to(admin_game_path(file.release.game.public_id, anchor: "videos"))
-    expect(file.release.game.videos.pluck(:title, :position, :is_sample)).to eq([ [ "First to play", 0, true ], [ "Existing", 1, false ] ])
-
-    post path, params: { sha1: file.sha1, title: "Duplicate" }, headers: headers
     expect(response).to have_http_status(:conflict)
+    expect(response.body).to include("already has a video on this system")
+    expect(video_upload.reload.state).to eq("confirmed")
+    expect(file.release.game.videos.sole.title).to eq("Existing")
   end
 
   it "refuses to attach a checked upload owned by a different login" do
