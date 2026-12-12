@@ -85,7 +85,8 @@ RSpec.describe "Playthrough recordings over MCP", type: :request do
   [
     [ "atari2600", "tia", "20+6ae5bf9" ],
     [ "atari7800", "ProSystem", "1.3e 8a88014" ],
-    [ "snes", "bsnes", "115" ]
+    [ "snes", "bsnes", "115" ],
+    [ "gb", "SameBoy", "1.0.5+ea667ad" ]
   ].each do |system, core, version|
     it "publishes #{core} inputs only on the matching #{system} release and video" do
       game = create(:game)

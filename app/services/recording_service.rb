@@ -50,11 +50,15 @@ class RecordingService
   def self.parse(bytes:, target_system: nil)
     source = decode(bytes: bytes)
     system, core_name, core_version = source.values_at("system", "coreName", "coreVersion")
+    system = "gb" if system == "gameboy"
     expected_core = Recording::CORES_BY_SYSTEM[system]
     reject!("unsupported_system") unless expected_core
     raise Video::TargetMismatch if target_system && system != target_system
     reject!("unsupported_core") unless core_name == expected_core && core_version?(core_version)
-    reject!("unsupported_options") unless [ nil, {} ].include?(source["options"])
+    options = source["options"]
+    unless [ nil, {} ].include?(options) || (system == "gb" && options == { "sameboy_model" => "Game Boy" })
+      reject!("unsupported_options")
+    end
 
     chapters = valid_chapters(source: source)
     checkpoints = cumulative_checkpoints(chapters: chapters)

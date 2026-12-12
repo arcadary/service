@@ -13,11 +13,19 @@ RSpec.describe RecordingService do
       recording_document.except("core").merge("core_name" => "Mesen", "core_version" => "0.9.9"))
   end
 
+  it "accepts the recorder's Game Boy system name and the launcher's fixed model" do
+    source = recording_source(system: "gameboy", coreName: "SameBoy", coreVersion: "1.0.5+ea667ad",
+      options: { "sameboy_model" => "Game Boy" })
+    expect(described_class.parse(bytes: JSON.generate(source), target_system: "gb").deep_stringify_keys).to eq(
+      recording_document.except("core").merge("core_name" => "SameBoy", "core_version" => "1.0.5+ea667ad"))
+  end
+
   it "names the rule that refused a recording" do
     chapter = recording_source.fetch("chapters").first
     {
       { "system" => "unknown" } => "unsupported_system",
       { "system" => "snes" } => "unsupported_core",
+      { "system" => "gb", "coreName" => "SameBoy", "options" => { "sameboy_model" => "Game Boy Color" } } => "unsupported_options",
       { "coreName" => "FCEUmm" } => "unsupported_core",
       { "system" => "atari2600" } => "unsupported_core",
       { "coreVersion" => " " } => "unsupported_core",
