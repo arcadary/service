@@ -55,15 +55,16 @@ export default class extends Controller {
     this.previewAboutTarget.textContent = about || "About text appears here."
     this.previewImpactTarget.textContent = impact
     this.previewSignificanceTarget.textContent = significance || (impact ? "" : "Why it matters appears here.")
-    this.count(about, this.aboutCountTarget, this.previewAboutTarget)
-    this.count([impact, significance].filter(Boolean).join(" "), this.whyCountTarget, this.previewWhyTarget)
+    this.count(about, this.aboutCountTarget, this.previewAboutTarget, 300, 3)
+    const { characterLimit, lineLimit } = this.whyCountTarget.dataset
+    this.count([impact, significance].filter(Boolean).join(" "), this.whyCountTarget, this.previewWhyTarget, Number(characterLimit), Number(lineLimit))
   }
 
-  count(text, counter, preview) {
+  count(text, counter, preview, characterLimit, lineLimit) {
     const characters = Array.from(text).length
-    const tooLong = characters > 300 || text.split("\n").length > 3
+    const tooLong = characters > characterLimit || text.split("\n").length > lineLimit
     const clipped = preview.scrollHeight > preview.clientHeight
-    counter.textContent = `${characters}/300 characters${clipped ? " · TV preview cuts after line 3" : ""}`
+    counter.textContent = `${characters}/${characterLimit} characters${clipped ? ` · Preview cuts after line ${lineLimit}` : ""}`
     counter.classList.toggle("text-danger", tooLong || clipped)
   }
 }

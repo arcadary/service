@@ -7,6 +7,8 @@ class GameEditorService
   RELEASE_FIELDS = %i[dat_name region revision label year publisher].freeze
   TEXT_LIMIT = 300
   LINE_LIMIT = 3
+  WHY_TEXT_LIMIT = 360
+  WHY_LINE_LIMIT = 4
   Change = Data.define(:label, :before, :after)
   Review = Data.define(:changes, :urls, :token)
   Published = Data.define(:game_id, :purge_receipt)
@@ -143,13 +145,13 @@ class GameEditorService
       about = attributes.fetch(:about, @game.about).to_s
       why = %i[impact significance].filter_map { |field| attributes.fetch(field, @game.public_send(field)) }.join(" ")
       check_text(label: "About", text: about) if attributes.key?(:about)
-      check_text(label: "Why it matters", text: why) if attributes.key?(:impact) || attributes.key?(:significance)
+      check_text(label: "Why it matters", text: why, characters: WHY_TEXT_LIMIT, lines: WHY_LINE_LIMIT) if attributes.key?(:impact) || attributes.key?(:significance)
     end
 
-    def check_text(label:, text:)
-      return if text.length <= TEXT_LIMIT && text.lines.size <= LINE_LIMIT
+    def check_text(label:, text:, characters: TEXT_LIMIT, lines: LINE_LIMIT)
+      return if text.length <= characters && text.lines.size <= lines
 
-      raise InvalidDraft, "#{label} must be at most #{TEXT_LIMIT} characters and #{LINE_LIMIT} lines."
+      raise InvalidDraft, "#{label} must be at most #{characters} characters and #{lines} lines."
     end
 
     def edit_preferred_releases
