@@ -194,6 +194,20 @@ RSpec.describe "Public game catalog", type: :request do
     end
   end
 
+  it "attributes sample footage only to its source release without replay input" do
+    alternate = create(:release, game: game, system: file.release.system)
+    published_recording(file: file)
+    Recording.sole.destroy!
+    Video.sole.update!(is_sample: true)
+
+    get "/v1/games/#{game.public_id}.json"
+
+    releases = response.parsed_body.fetch("releases").index_by { |release| release.fetch("files").pluck("sha1") }
+    expect(releases.fetch([ file.sha1 ])).to include("recorded_video_ids" => [ Video.sole.public_id ], "recordings" => [])
+    expect(alternate.files).to be_empty
+    expect(releases.fetch([])).to include("recorded_video_ids" => [], "recordings" => [])
+  end
+
   it "refreshes a version-9 game document so cached clients receive alternative titles" do
     path = "/v1/games/#{game.public_id}.json"
     old_etag = RSpec::Mocks.with_temporary_scope do
