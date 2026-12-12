@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_190000) do
   create_table "controller_profiles", force: :cascade do |t|
     t.integer "game_id", null: false
     t.string "system", null: false
@@ -193,7 +193,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_130000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "is_sample", default: false, null: false
-    t.index ["game_id", "system", "kind", "position"], name: "index_videos_on_game_id_and_system_and_kind_and_position", unique: true
+    t.index ["game_id", "system"], name: "index_videos_on_game_id_and_system", unique: true
     t.index ["public_id"], name: "index_videos_on_public_id", unique: true
     t.index ["storage_key"], name: "index_videos_on_storage_key", unique: true
     t.check_constraint "kind IN ('playthrough')", name: "videos_kind"

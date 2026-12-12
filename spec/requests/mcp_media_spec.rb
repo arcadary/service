@@ -107,6 +107,17 @@ RSpec.describe "Catalog media over MCP", type: :request do
     )
   end
 
+  it "allows one video per system even when two systems share the game" do
+    game = create(:game)
+    %w[nes snes].each do |system|
+      file = create(:catalog_file, release: create(:release, game: game, system: system))
+      upload = confirmed_upload(kind: "video", files: video_package_files)
+      expect(mcp_tool(name: "upload_video", sha1: file.sha1, kind: "playthrough", upload_id: upload.public_id, title: "Run"))
+        .to include("system" => system, "position" => 0)
+    end
+    expect(game.videos.count).to eq(2)
+  end
+
   it "publishes and re-encodes a video, keeping its ID and removing its old files" do
     allow(Rails.application.config.x).to receive(:cdn_purge).and_return(true)
     file = create(:catalog_file)
@@ -118,6 +129,11 @@ RSpec.describe "Catalog media over MCP", type: :request do
     expect(video).to include("title" => "First ending", "is_sample" => true)
     VideoFileCleanupJob.perform_now(first.public_id)
     expect(StorageConfigurationService.media_service.exist?("videos/#{first.public_id}/chapters.vtt")).to be(true)
+    other = create(:catalog_file, release: create(:release, game: file.release.game, system: file.release.system))
+    expect(mcp_tool(name: "upload_video", **inputs, sha1: other.sha1, upload_id: second.public_id, title: "Another run"))
+      .to eq("code" => "video_already_exists")
+    expect(second.reload.state).to eq("confirmed")
+    expect(file.release.game.videos.sole.upload).to eq(first)
     replacement = mcp_tool(name: "upload_video", **inputs, upload_id: second.public_id, video_id: video.fetch("id"))
     expect(replacement).to include("id" => video.fetch("id"), "position" => 0, "title" => "First ending", "is_sample" => true)
     expect(replacement.dig("chapters", 0, "url")).not_to eq(video.dig("chapters", 0, "url"))

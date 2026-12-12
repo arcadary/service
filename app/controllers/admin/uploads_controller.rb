@@ -10,6 +10,7 @@ module Admin
     rescue_from Picture::TargetMismatch, with: -> { show_attach_error("This screenshot is already attached to another system for this game.") }
     rescue_from Upload::InvalidInput, with: -> { show_attach_error("Choose a picture kind that fits the image and enter its licence.") }
     rescue_from Upload::Rejected, Picture::InvalidImage, with: -> { show_attach_error("The checked media is no longer valid.") }
+    rescue_from Video::AlreadyExists, with: -> { show_attach_error("This game already has a video on this system. Replace it using its video ID in MCP.", status: :conflict) }
     rescue_from Video::InvalidInput, AdminUploadsService::InvalidPosition, with: -> { show_attach_error("Enter a title and a valid position within the video list.") }
     rescue_from Upload::StorageDisabled, Upload::StorageUnavailable, Picture::StorageUnavailable, Video::StorageUnavailable,
       with: -> { show_attach_error("Media storage is unavailable. Try again.", status: :service_unavailable) }

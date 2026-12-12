@@ -13,6 +13,8 @@ class VideoService
   def self.create(upload_id:, sha1:, kind:, uploader:, title: nil, video_id: nil, position: nil, is_sample: nil)
     raise Video::InvalidInput unless Video::KINDS.include?(kind) && (video_id || title.present?)
 
+    raise Video::InvalidInput if position && position != 0
+
     file = CatalogService.file(sha1: sha1)
     release = file.release
     replaced_upload_id = nil
@@ -20,7 +22,9 @@ class VideoService
       chapters = validate(upload: upload)
       Video.transaction do
         group = release.game.videos.where(system: release.system, kind: kind)
-        target = video_id ? find(video_id: video_id) : group.new(position: next_position(group: group))
+        raise Video::AlreadyExists if !video_id && group.exists?
+
+        target = video_id ? find(video_id: video_id) : group.new(position: 0)
         raise Video::TargetMismatch unless target.game_id == release.game_id && target.system == release.system && target.kind == kind
 
         replaced_upload_id = target.upload&.public_id
@@ -28,11 +32,11 @@ class VideoService
         target.update!(file: file, upload: upload, title: title || target.title,
           storage_key: key(public_id: upload.public_id, name: CHAPTERS_FILE), duration: chapters.last.fetch("end").ceil,
           chapters: chapters.map { |chapter| chapter.slice("start", "title") })
-        if position && position != target.position
-          place(records: group.to_a, record: target, position: position)
-          target.reload
-        end
         target
+      rescue ActiveRecord::RecordNotUnique
+        raise unless !video_id && group.exists?
+
+        raise Video::AlreadyExists
       end
     end
     VideoFileCleanupJob.perform_later(replaced_upload_id) if replaced_upload_id
@@ -44,19 +48,15 @@ class VideoService
     attributes = { title: title, chapters: chapters, is_sample: is_sample }.compact
     raise Video::InvalidInput if attributes.empty? && position.nil?
 
-    Video.transaction do
-      video.update!(attributes) if attributes.any?
-      place(records: video.game.videos.where(system: video.system, kind: video.kind).to_a, record: video, position: position) if position
-    end
+    raise Video::InvalidInput if position && position != 0
+
+    video.update!(attributes) if attributes.any?
     video.reload
   end
 
   def self.remove(video_id:)
     video = find(video_id: video_id)
-    Video.transaction do
-      video.destroy!
-      MediaOrderingService.arrange(records: video.game.videos.where(system: video.system, kind: video.kind).to_a)
-    end
+    video.destroy!
     VideoFileCleanupJob.perform_later(video.upload.public_id)
     video
   end
@@ -68,15 +68,6 @@ class VideoService
     video
   end
   private_class_method :find
-
-  def self.next_position(group:)
-    group.maximum(:position).to_i + (group.exists? ? 1 : 0)
-  end
-  private_class_method :next_position
-
-  def self.place(records:, record:, position:)
-    MediaOrderingService.place(records: records, record: record, position: position, error: Video::InvalidInput)
-  end
 
   def self.key(public_id:, name:)
     "videos/#{public_id}/#{name}"

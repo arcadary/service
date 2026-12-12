@@ -5,6 +5,7 @@ module Admin
       "poster" => "Both games have a poster. Remove one first.",
       "landscape" => "Both games have a landscape. Remove one first.",
       "picture" => "Both games have the same picture. Remove one first.",
+      "video" => "Both games have a video on the same system. Choose which video to keep before merging.",
       "preferred_release" => "Both games prefer a release on the same system. Clear one first.",
       "controller_profile" => "Both games have a controller profile with the same name.",
       "controls" => "The games have different control labels. Clear one set first."
