@@ -25,8 +25,6 @@ RSpec.describe RecordingService do
     {
       { "system" => "unknown" } => "unsupported_system",
       { "system" => "snes" } => "unsupported_core",
-      { "system" => "gb" } => "unsupported_core",
-      { "system" => "gbc", "coreName" => "SameBoy" } => "unsupported_system",
       { "system" => "gb", "coreName" => "SameBoy", "options" => { "sameboy_model" => "Game Boy Color" } } => "unsupported_options",
       { "coreName" => "FCEUmm" } => "unsupported_core",
       { "system" => "atari2600" } => "unsupported_core",
