@@ -219,6 +219,7 @@ paths:
                       - preferred
                       - files
                       - verification
+                      - recorded_video_ids
                       - recordings
                       - input_overrides
                       properties:
@@ -344,6 +345,10 @@ paths:
                                   type: string
                                   format: date-time
                                   nullable: true
+                        recorded_video_ids:
+                          type: array
+                          items:
+                            type: string
                         recordings:
                           type: array
                           items:
