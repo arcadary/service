@@ -211,6 +211,18 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(mcp_tool(name: "edit_release", id: release.id, input_overrides: { controller_port_2: nil })).to include("input_overrides" => {})
   end
 
+  it "publishes the sprite limit override for NES only and can restore the default" do
+    release = create(:release, system: "nes")
+    snes = create(:release, game: release.game, system: "snes")
+    override = { "remove_sprite_limit" => "enabled" }
+
+    expect(mcp_tool(name: "edit_release", id: release.id, input_overrides: override)).to include("input_overrides" => override)
+    expect(mcp_tool(name: "edit_release", id: snes.id, input_overrides: override)).to eq("code" => "invalid_input")
+    get "/v1/games/#{release.game.public_id}.json"
+    expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to eq([ override, {} ])
+    expect(mcp_tool(name: "edit_release", id: release.id, input_overrides: { remove_sprite_limit: nil })).to include("input_overrides" => {})
+  end
+
   describe "input overrides on Lode Runner (USA)" do
     let(:sha1) { "d456fbffdf41bbba327d16cd1d776a6bdeddb586" }
     let!(:game) { create(:game, public_id: "lode-runner", title: "Lode Runner") }

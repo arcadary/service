@@ -369,6 +369,10 @@ paths:
                               type: string
                               enum:
                               - none
+                            remove_sprite_limit:
+                              type: string
+                              enum:
+                              - enabled
                             pad_south:
                               type: string
                               enum:

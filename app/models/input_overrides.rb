@@ -5,7 +5,8 @@ module InputOverrides
   REGISTRY = {
     "nes" => {
       "controller_port_2" => { label: "Controller port 2", values: { "zapper" => "NES Zapper (gamepad aim)" } },
-      "expansion_port" => { label: "Expansion port", values: { "none" => "Nothing connected (disable the expansion device)" } }
+      "expansion_port" => { label: "Expansion port", values: { "none" => "Nothing connected (disable the expansion device)" } },
+      "remove_sprite_limit" => { label: "Remove sprite limit", values: { "enabled" => "On (reduce sprite flicker)" } }
     }
   }.freeze
 
