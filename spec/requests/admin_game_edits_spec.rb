@@ -295,12 +295,11 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(CatalogService.file(sha1: sha1).release).to have_attributes(system: "nes", year: 1988, dat_name: "Orbit Quest (USA)")
   end
 
-  %w[2600 7800].each do |console|
-    it "publishes an Atari #{console} release on its existing game and returns it in both public lookups" do
-      system = "atari#{console}"
+  { "atari2600" => "Atari 2600", "atari7800" => "Atari 7800", "gb" => "Game Boy" }.each do |system, console|
+    it "publishes a #{console} release on its existing game and returns it in both public lookups" do
       get admin_game_path(game.public_id, tab: "releases"), headers: headers
       systems = Nokogiri::HTML(response.body).css('select[name="draft[new_release][system]"] option')
-      expect(systems.map { |option| [ option["value"], option.text ] }).to include([ system, "Atari #{console}" ])
+      expect(systems.map { |option| [ option["value"], option.text ] }).to include([ system, console ])
 
       sha1 = "9" * 40
       review(new_release: { system: system, dat_name: "Star Quest (Europe)", region: "Europe",
