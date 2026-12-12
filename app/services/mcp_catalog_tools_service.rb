@@ -128,7 +128,7 @@ class McpCatalogToolsService
   def self.perform(tool:, input:)
     case tool
     when "search_games" then search(scope: Game.all, **input) { |game| { "id" => game.public_id, "title" => game.title } }
-    when "search_releases" then search(scope: Release.joins(:game).includes(:game, :controller_profile, :files, recordings: :video), **input) { |release| release_json(release: release) }
+    when "search_releases" then search(scope: Release.joins(:game).includes(:game, :controller_profile, files: :videos, recordings: :video), **input) { |release| release_json(release: release) }
     when "get_game" then game_json(game: get_game(**input))
     when "get_release" then release_json(release: get_release(**input))
     when "create_game" then game_json(game: CatalogEditService.create_game(attributes: input))
