@@ -16,7 +16,7 @@ authenticated upload URLs for binary content. A tool returns either
 | `create_game` | Supply `title` and optional titles, developer, genre, players, about, impact and significance. The title supplies the stable `public_id` by default. If the slug is taken, supply a unique lowercase slug. |
 | `edit_game` | Edit title, titles, developer, genre, players, About, impact or significance. `titles` maps ISO 639-1 language codes to titles in other languages, such as `{"ja": "Akumajō Dracula"}`, and replaces the whole map. `{}` clears it. Null clears other optional fields. |
 | `merge_games` | Supply `source_id` and `target_id` to fold a duplicate game into another. See [Merge duplicate games](#merge-duplicate-games). |
-| `create_release` | Supply `game_id`, `system: nes`, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year, publisher, `preferred` and `input_overrides` are optional. The release and its first file are saved together. |
+| `create_release` | Supply `game_id`, the supported `system` ID, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year, publisher, `preferred` and `input_overrides` are optional. The release and its first file are saved together. |
 | `edit_release` | Supply the release `id` and changes to `dat_name`, region, revision, label, year, publisher, `preferred` or `input_overrides`. Pass `preferred: true` to replace the recommendation for this game and system, or `false` to clear it on this release. Omit the field to keep its value. Null clears optional metadata fields such as region and year. The DAT entry name must be unique on the system. |
 | `add_file` | Add a lowercase SHA-1 with `status` and a required equivalence `note`. The file's source is `admin`. |
 | `move_file` | Supply `sha1`, the destination `release_id` and a `note` explaining why it belongs there. The destination must differ from the current release. A file with a recorded video can only move within the same game and system. A file a recording was checked with stays on its release. |
@@ -84,9 +84,10 @@ The admin offers the same merge from the source game's page.
    values. Wait for Ben to confirm all three
    for this release before creating any records for it.
 3. Create the game if needed, then create the release with its system
-   (`nes`, `snes`, `n64`, `atari2600` or `atari7800`) and first SHA-1. For NES, hash the ROM
+   (`nes`, `snes`, `n64`, `gb`, `atari2600` or `atari7800`) and first SHA-1. For NES, hash the ROM
    without the 16-byte iNES header. For SNES, omit any 512-byte copier header.
    For Nintendo 64, hash the ROM in big-endian `.z64` byte order.
+   For original Game Boy, use the SHA-1 of the whole `.gb` cartridge file.
    For Atari 2600, use the No-Intro SHA-1 for
    the whole cartridge file. For Atari 7800, use the No-Intro SHA-1 for the
    exact `.a78` file or headerless ROM payload. The exact checksum lookup
@@ -217,7 +218,7 @@ Capture gallery screenshots at native resolution without scaling or filters.
 The helper accepts NES at 256×240, Atari 2600 at 160×228 (NTSC) or 160×268 (PAL),
 and Atari 7800 at 320×223 (NTSC) or 320×272 (PAL).
 SNES captures can be 256 or 512 pixels wide and 224, 239, 240, 448, 478 or 480 pixels high.
-The helper accepts Nintendo 64 captures at 320×240 or 640×480.
+The helper accepts Nintendo 64 captures at 320×240 or 640×480 and original Game Boy captures at 160×144.
 The helper also accepts a portrait PNG or JPEG up to 1280×1920 for a
 `poster`, and a wide PNG or JPEG up to 1920×1080 for a `landscape`. A poster must
 be taller than wide and a landscape wider than tall. Each game has at most one of

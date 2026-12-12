@@ -1,6 +1,6 @@
 # Arcadary service
 
-The NES, SNES, Nintendo 64, Atari 2600 and Atari 7800 catalog and media service for [Arcadary](https://github.com/arcadary/arcadary).
+The NES, SNES, Nintendo 64, Game Boy, Atari 2600 and Atari 7800 catalog and media service for [Arcadary](https://github.com/arcadary/arcadary).
 It runs Rails 8.1 on SQLite and serves the launcher anonymously at `api.arcadary.org`.
 The admin curates the catalog at `/admin` and can also edit it through [MCP](docs/mcp.md).
 
@@ -40,6 +40,7 @@ Create a game with a permanent slug and title. Choose the system and add a relea
 with a distinct catalog entry name. For NES, register the SHA-1 of the ROM without
 its 16-byte iNES header. For SNES, omit any 512-byte copier header.
 For Nintendo 64, calculate the SHA-1 in big-endian `.z64` byte order.
+For original Game Boy, use the SHA-1 of the whole `.gb` cartridge file.
 For Atari 2600, use the No-Intro SHA-1 for the whole
 cartridge file. For Atari 7800, use the No-Intro SHA-1 for the exact `.a78`
 file or headerless ROM payload. Record why each equivalent file belongs to
@@ -146,10 +147,11 @@ and inclusive. Query `GET /v1/uploads/{upload_id}.json` for each file's
 same login.
 
 Use [`bin/media-upload`](docs/mcp.md#upload-local-media) to stage a native NES,
-SNES, Nintendo 64, Atari 2600 or Atari 7800 PNG or poster or landscape artwork, or package a local playthrough with one AV1 + Opus
-WebM file per chapter and a `chapters.vtt` file. It also stages an NES playthrough's
-input `recording.json`. Use `update_screenshot` to change a published
-screenshot's kind, order or licence.
+SNES, Nintendo 64, Game Boy, Atari 2600 or Atari 7800 PNG, or poster or landscape
+artwork. It packages a local playthrough with one AV1 + Opus WebM file per
+chapter and a `chapters.vtt` file, and can stage an NES playthrough's input
+`recording.json`. Use `update_screenshot` to change a published screenshot's kind,
+order or licence.
 
 In Admin Screenshot review, use Approve or Reject on a pending screenshot or
 poster. The Approved and Rejected filters show recorded decisions. Both actions
