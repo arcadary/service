@@ -1,3 +1,5 @@
+require "json_schemer"
+
 module ControlGuidance
   BUTTONS = %w[a b select start dpad x y l r z stick c-buttons].freeze
   SCHEMA = {
