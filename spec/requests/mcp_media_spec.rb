@@ -107,6 +107,25 @@ RSpec.describe "Catalog media over MCP", type: :request do
     )
   end
 
+  it "publishes a PlayStation screenshot and playthrough from the registered disc" do
+    file = create(:catalog_file, release: create(:release, system: "ps1"))
+    release = file.release
+    screenshot = confirmed_screenshot(bytes: png(width: 640, height: 480))
+    picture = mcp_tool(name: "upload_screenshot", upload_id: screenshot.public_id, release_id: release.id,
+      kind: "gameplay", licence: "CC BY 4.0")
+    expect(picture).to include("release_id" => release.id)
+    video_upload = upload_video_package(video_package_files)
+    video = mcp_tool(name: "upload_video", upload_id: video_upload, sha1: file.sha1, kind: "playthrough", title: "PlayStation run")
+
+    get "/v1/games/#{release.game.public_id}.json"
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("pictures").sole).to include("system" => "ps1",
+      "width" => 640, "height" => 480, "url" => picture.fetch("url"))
+    expect(response.parsed_body.fetch("videos").sole).to include("system" => "ps1", "id" => video.fetch("id"),
+      "title" => "PlayStation run")
+    expect(response.parsed_body.fetch("releases").sole.fetch("recorded_video_ids")).to eq([ video.fetch("id") ])
+  end
+
   it "allows one video per system even when two systems share the game" do
     game = create(:game)
     %w[nes snes].each do |system|
