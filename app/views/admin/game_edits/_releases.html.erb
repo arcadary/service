@@ -4,6 +4,14 @@
     <p class="text-muted">The game's year is the earliest release year.</p>
   </div>
 
+  <% systems = @game.releases.map(&:system).uniq %>
+  <% if systems.many? || @game.preferred_system %>
+    <%= render "editor_field", key: "draft", name: :preferred_system, label: "Preferred system", type: :select,
+      hint: "The system the launcher opens by default for a game on several systems.",
+      choices: [ [ "None", "" ], *systems.map { |system| [ Release.system_label(system), system ] } ],
+      value: @draft.fetch(:preferred_system) { @game.preferred_system }.to_s %>
+  <% end %>
+
   <% @game.releases.group_by(&:system).each do |system, releases| %>
     <%= render "editor_field", key: "draft[preferred_releases]", name: system,
       label: "Preferred #{Release.system_label(system)} release", type: :select,

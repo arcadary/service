@@ -1,5 +1,5 @@
 class GameMergeService
-  FACTS = %i[titles developer genre players about impact significance controls].freeze
+  FACTS = %i[titles preferred_system developer genre players about impact significance controls].freeze
 
   def self.conflicts(source:, target:)
     return [ "same_game" ] if source.id == target.id
@@ -22,9 +22,9 @@ class GameMergeService
       conflict = conflicts(source: source, target: target).first
       raise Game::MergeConflict, conflict if conflict
 
-      target.update!(FACTS.select { |fact| target[fact].blank? && source[fact].present? }.index_with { |fact| source[fact] })
       source.controller_profiles.each { |profile| profile.update!(game: target) }
       source.releases.each { |release| release.update!(game: target) }
+      target.update!(FACTS.select { |fact| target[fact].blank? && source[fact].present? }.index_with { |fact| source[fact] })
       append(records: source.pictures, group: target.pictures)
       append(records: source.videos, group: target.videos)
       source.reload.destroy!

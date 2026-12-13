@@ -147,6 +147,22 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(game.releases.where(preferred: true)).to be_empty
   end
 
+  it "offers, publishes and clears the preferred system among the game's release systems" do
+    create(:release, game: game, system: "atari2600")
+    get admin_game_path(game.public_id, tab: "releases"), headers: headers
+    selector = Nokogiri::HTML(response.body).at_css('select[name="draft[preferred_system]"]')
+    expect(selector.css("option").map { |option| [ option.text, option["value"] ] }).to eq([ [ "None", "" ], [ "NES", "nes" ], [ "Atari 2600", "atari2600" ] ])
+
+    review(preferred_system: "atari2600")
+    expect(Nokogiri::HTML(response.body).at_css("#catalog-review dl").text).to include("Preferred system", "Atari 2600")
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(game.reload.preferred_system).to eq("atari2600")
+
+    review(preferred_system: "")
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(game.reload.preferred_system).to be_nil
+  end
+
   it "sets, keeps and clears a release's input override through review and publish" do
     field = "draft[releases][#{release.id}][input_overrides][expansion_port]"
     publish = lambda do |draft|

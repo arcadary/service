@@ -128,6 +128,7 @@ paths:
                 - id
                 - title
                 - titles
+                - preferred_system
                 - developer
                 - genre
                 - players
@@ -150,6 +151,18 @@ paths:
                     additionalProperties:
                       type: string
                       pattern: "\\S"
+                  preferred_system:
+                    type: string
+                    enum:
+                    - nes
+                    - snes
+                    - n64
+                    - gb
+                    - atari2600
+                    - atari7800
+                    - c64
+                    -
+                    nullable: true
                   developer:
                     type: string
                     nullable: true

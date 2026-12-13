@@ -41,7 +41,7 @@ module Admin
 
       def set_draft
         @draft = params.fetch(:draft, ActionController::Parameters.new).permit(
-          :public_id,
+          :public_id, :preferred_system,
           facts: GameEditorService::FACTS, titles: [ :language, :title ], preferred_releases: {},
           controller_profile: [ :system, :name, { bindings: ControllerProfile::PAD_INPUTS.keys, release_ids: [] } ],
           new_release: [ :system, *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE } ],
