@@ -223,6 +223,22 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(mcp_tool(name: "edit_release", id: release.id, input_overrides: { remove_sprite_limit: nil })).to include("input_overrides" => {})
   end
 
+  it "publishes exact C64 file identity and release-specific launch overrides" do
+    game = create(:game)
+    sha1 = "27db868c61eba1ff7d8ffc646a42c54141bae78c"
+    overrides = { "joystick_port" => "port_1", "start_key" => "f7", "video_standard" => "ntsc" }
+    release = mcp_tool(name: "create_release", game_id: game.public_id, system: "c64",
+      dat_name: "Bruce Lee (Datasoft)", sha1: sha1, status: "unverified", input_overrides: overrides)
+    expect(release).to include("system" => "c64", "input_overrides" => overrides)
+    expect(mcp_tool(name: "get_release", sha1: sha1)).to include("id" => release.fetch("id"))
+    get "/v1/files/#{sha1}.json"
+    expect(response.parsed_body).to include("system" => "c64")
+    get "/v1/games/#{game.public_id}.json"
+    expect(response.parsed_body.fetch("releases").first).to include("input_overrides" => overrides)
+    expect(mcp_tool(name: "edit_release", id: release.fetch("id"), input_overrides: { start_key: nil }))
+      .to include("input_overrides" => overrides.except("start_key"))
+  end
+
   describe "input overrides on Lode Runner (USA)" do
     let(:sha1) { "d456fbffdf41bbba327d16cd1d776a6bdeddb586" }
     let!(:game) { create(:game, public_id: "lode-runner", title: "Lode Runner") }

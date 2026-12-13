@@ -89,6 +89,7 @@ class McpCatalogToolsService
         "input_overrides configure emulator settings for the release's system: a setting with a value sets it, null restores the " \
         "emulator default, and settings left out keep their value. On NES, expansion_port none disconnects an expansion device " \
         "the emulator would select. Set controller_port_2 to zapper to aim and shoot with a gamepad. Set remove_sprite_limit to enabled to reduce NES sprite flicker. " \
+        "On Commodore 64, joystick_port selects port_1 or port_2, start_key sends a keyboard key on a tap of Start, and video_standard selects PAL or NTSC. " \
         "Use set_controller_profile for SNES or N64 gamepad bindings.",
       input: { id: POSITIVE_INTEGER, **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s),
       output: ADMIN_RELEASE, annotations: EDIT

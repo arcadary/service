@@ -1,6 +1,6 @@
 # Arcadary service
 
-The NES, SNES, Nintendo 64, Game Boy, Atari 2600 and Atari 7800 catalog and media service for [Arcadary](https://github.com/arcadary/arcadary).
+The NES, SNES, Nintendo 64, Game Boy, Atari 2600, Atari 7800 and Commodore 64 catalog and media service for [Arcadary](https://github.com/arcadary/arcadary).
 It runs Rails 8.1 on SQLite and serves the launcher anonymously at `api.arcadary.org`.
 The admin curates the catalog at `/admin` and can also edit it through [MCP](docs/mcp.md).
 
@@ -19,6 +19,10 @@ Development and tests use separate SQLite files. Run `mise exec -- bin/rails db:
 to populate the development catalog with sample titles and invented checksums.
 Production starts empty. No-Intro checksum lists are reference material for
 manual curation. The pinned NES DAT is in [arcadary/reference-material](https://github.com/arcadary/reference-material).
+
+### Commodore 64 reference import
+
+Run `bin/rails 'catalog:c64_reference[/path/to/Commodore - 64.dat,/path/to/catalog-ids.json]'` with the pinned DAT and ranking map from [reference-material](https://github.com/arcadary/reference-material). The task reports existing and missing checksums and naming or system conflicts. After reviewing the output, rerun with `APPLY=1` to add missing entries in batches. Rerunning preserves existing checksums, release IDs and curated fields. The import identifies known files, including tape images. Device verification is recorded separately after play.
 
 ## Catalog administration
 
