@@ -6,8 +6,8 @@ module CatalogDocumentSchema
   SHA1 = { type: "string", pattern: "^[0-9a-f]{40}$" }.freeze
   FILE_STATUS = { type: "string", enum: CatalogFile::STATUSES }.freeze
 
-  def self.object(**properties)
-    { type: "object", additionalProperties: false, required: properties.keys.map(&:to_s), properties: properties }
+  def self.object(optional: [], **properties)
+    { type: "object", additionalProperties: false, required: properties.keys.map(&:to_s) - optional, properties: properties }
   end
 
   def self.array(items)
@@ -26,11 +26,12 @@ module CatalogDocumentSchema
     checkpoints: array(object(frame: INTEGER, picture_sha1: SHA1))).freeze
   VERIFICATION = object(status: { type: "string", enum: Release::VERIFICATION_STATUSES }, reason: NULL_TEXT,
     core_version: NULL_TEXT, tested_at: NULL_TEXT.merge(format: "date-time")).freeze
-  RELEASE = object(system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
+  RELEASE = object(optional: %w[controls], system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
     preferred: { type: "boolean" }, files: array(FILE), verification: object(emulator: VERIFICATION, steam_machine: VERIFICATION, steam_deck: VERIFICATION),
-    recorded_video_ids: array(TEXT), recordings: array(RECORDING_REFERENCE), input_overrides: InputOverrides.schema(settings: InputOverrides.settings.merge(ControllerProfile::SETTINGS))).freeze
+    recorded_video_ids: array(TEXT), recordings: array(RECORDING_REFERENCE), input_overrides: InputOverrides.schema(settings: InputOverrides.settings.merge(ControllerProfile::SETTINGS)),
+    controls: Release::CONTROLS_SCHEMA.merge(minItems: 1, description: "Guidance for this release. When present, replaces the game's controls for this release.")).freeze
   PREFERRED_SYSTEM = { type: [ "string", "null" ], enum: [ *Release::SYSTEMS.keys, nil ] }.freeze
   GAME = object(id: TEXT, title: TEXT, titles: Game::TITLES_SCHEMA.except(:propertyNames), preferred_system: PREFERRED_SYSTEM, developer: NULL_TEXT, genre: NULL_TEXT, players: NULL_NUMBER, about: NULL_TEXT,
     impact: NULL_TEXT, significance: NULL_TEXT, year: NULL_NUMBER, cover_picture: PICTURE.merge(type: [ "object", "null" ]),
-    releases: array(RELEASE), pictures: array(PICTURE), videos: array(VIDEO), controls: Game::CONTROLS_SCHEMA).freeze
+    releases: array(RELEASE), pictures: array(PICTURE), videos: array(VIDEO), controls: ControlGuidance::SCHEMA).freeze
 end

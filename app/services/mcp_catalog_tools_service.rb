@@ -13,11 +13,14 @@ class McpCatalogToolsService
   EDITABLE_RELEASE = { dat_name: TEXT, region: SCHEMA::NULL_TEXT, revision: SCHEMA::NULL_TEXT,
     label: SCHEMA::NULL_TEXT, year: SCHEMA::NULL_NUMBER, publisher: SCHEMA::NULL_TEXT,
     preferred: { type: "boolean", description: "True replaces the preferred release for this game and system. False clears this release's preference." },
-    input_overrides: InputOverrides.schema(clearable: true) }.freeze
+    input_overrides: InputOverrides.schema(clearable: true),
+    controls: Release::CONTROLS_SCHEMA.merge(description: "Replaces control guidance for this release only. " \
+      "Use one line of up to #{ControlGuidance::LABEL_LIMIT} characters for each action and put longer instructions in detail. " \
+      "Use c64-keyboard for the on-screen keyboard on a Commodore 64 release. Pass an empty array to fall back to the game's controls.") }.freeze
   SEARCH = { query: TEXT, after_id: POSITIVE_INTEGER, limit: POSITIVE_INTEGER.merge(maximum: 50) }.freeze
   GAME_SUMMARY = SCHEMA.object(id: SCHEMA::TEXT, title: SCHEMA::TEXT)
   ADMIN_FILE = SCHEMA.object(sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS, source: SCHEMA::TEXT, note: SCHEMA::NULL_TEXT, size: SCHEMA::NULL_NUMBER)
-  ADMIN_RELEASE = SCHEMA.object(**SCHEMA::RELEASE.fetch(:properties).merge(id: POSITIVE_INTEGER, game_id: SCHEMA::TEXT,
+  ADMIN_RELEASE = SCHEMA.object(optional: %w[controls], **SCHEMA::RELEASE.fetch(:properties).merge(id: POSITIVE_INTEGER, game_id: SCHEMA::TEXT,
     dat_name: SCHEMA::TEXT, files: SCHEMA.array(ADMIN_FILE)))
   PROFILE_BINDINGS = InputOverrides.schema(settings: ControllerProfile::SETTINGS)
   PROFILE_RELEASE_IDS = SCHEMA.array(POSITIVE_INTEGER).merge(uniqueItems: true)
@@ -63,9 +66,9 @@ class McpCatalogToolsService
       optional: %w[public_id titles developer genre players about impact significance], output: ADMIN_GAME, annotations: NEW
     },
     "edit_game" => {
-      description: "Update game facts, preferred system, text or native control actions. Use one line of up to #{Game::CONTROL_LABEL_LIMIT} characters for each action. " \
+      description: "Update game facts, preferred system, text or native control actions. Use one line of up to #{ControlGuidance::LABEL_LIMIT} characters for each action. " \
         "Put longer instructions in detail. Pass an empty controls array to clear the labels.",
-      input: { id: TEXT, **EDITABLE_GAME, controls: Game::CONTROL_EDIT_SCHEMA },
+      input: { id: TEXT, **EDITABLE_GAME, controls: ControlGuidance::EDIT_SCHEMA },
       optional: [ *EDITABLE_GAME.keys.map(&:to_s), "controls" ], output: ADMIN_GAME, annotations: EDIT
     },
     "merge_games" => {
@@ -75,9 +78,9 @@ class McpCatalogToolsService
     },
     "create_release" => {
       description: "Create a release with its first SHA-1 and known-copy status. Use the confirmed No-Intro entry name as dat_name. " \
-        "Optional input_overrides set emulated hardware for this release, as in edit_release.",
+        "Optional input_overrides set emulated hardware and controls set release-specific action guidance, as in edit_release.",
       input: { game_id: TEXT, system: { type: "string", enum: Release::SYSTEMS.keys }, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS,
-        **EDITABLE_RELEASE }, optional: %w[region revision label year publisher preferred input_overrides], output: ADMIN_RELEASE, annotations: NEW.merge(destructive_hint: true)
+        **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s) - %w[dat_name], output: ADMIN_RELEASE, annotations: NEW.merge(destructive_hint: true)
     },
     "set_controller_profile" => {
       description: "Save a named SNES or N64 gamepad profile. Bindings replace the whole map. N64 maps pad_east, pad_north, pad_lt and pad_rt to a, b or z. " \
@@ -87,7 +90,7 @@ class McpCatalogToolsService
         bindings: PROFILE_BINDINGS, release_ids: PROFILE_RELEASE_IDS }, optional: %w[release_ids], output: PROFILE, annotations: EDIT
     },
     "edit_release" => {
-      description: "Update a release's DAT entry name, region, revision, label, year, publisher, preference or input_overrides. Null clears optional text and number fields. Use false to clear preferred. " \
+      description: "Update a release's DAT entry name, region, revision, label, year, publisher, preference, input_overrides or control guidance. Null clears optional text and number fields. Use false to clear preferred. " \
         "input_overrides configure emulator settings for the release's system: a setting with a value sets it, null restores the " \
         "emulator default, and settings left out keep their value. On NES, expansion_port none disconnects an expansion device " \
         "the emulator would select. Set controller_port_2 to zapper to aim and shoot with a gamepad. Set remove_sprite_limit to enabled to reduce NES sprite flicker. " \

@@ -10,6 +10,11 @@ class Release < ApplicationRecord
   STATUS_LABELS = { "works" => "Works", "attention" => "Needs attention", "does_not_work" => "Does not work", "unknown" => "Unknown" }.freeze
   LAYER_LABELS = { "emulator" => "Emulator", "machine" => "Steam Machine", "deck" => "Steam Deck" }.freeze
 
+  C64_KEYBOARD = "c64-keyboard".freeze
+  CONTROLS_SCHEMA = ControlGuidance::EDIT_SCHEMA.deep_merge(items: { properties: {
+    button: { enum: [ *ControlGuidance::BUTTONS, C64_KEYBOARD ] }
+  } }).freeze
+
   belongs_to :controller_profile, optional: true
   belongs_to :game, touch: true
   has_many :files, -> { order(:id) }, class_name: "CatalogFile", inverse_of: :release
@@ -25,6 +30,7 @@ class Release < ApplicationRecord
     validates "#{layer}_reason", presence: true, if: -> { public_send("#{layer}_status") == "attention" }
   end
 
+  validate :valid_controls, if: -> { will_save_change_to_controls? || will_save_change_to_system? }
   validate :matching_controller_profile
   validate :valid_input_overrides, if: -> { will_save_change_to_input_overrides? || will_save_change_to_system? }
 
@@ -39,6 +45,13 @@ class Release < ApplicationRecord
   end
 
   private
+    def valid_controls
+      if !ControlGuidance.valid?(entries: controls, schema: CONTROLS_SCHEMA) ||
+          (system != "c64" && controls.as_json.pluck("button").include?(C64_KEYBOARD))
+        errors.add(:controls, :invalid)
+      end
+    end
+
     def matching_controller_profile
       if controller_profile && (controller_profile.game_id != game_id || controller_profile.system != system)
         errors.add(:controller_profile, :invalid)

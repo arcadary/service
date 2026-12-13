@@ -6,7 +6,9 @@ class ReleaseDecorator
       "verification" => Release::VERIFICATION_LAYERS.transform_values { |layer| verification(release: release, layer: layer) }.stringify_keys,
       "recorded_video_ids" => release.files.flat_map { |file| file.videos.map(&:public_id) },
       "recordings" => release.recordings.map { |recording| RecordingDecorator.reference(recording) }
-    )
+    ).tap do |document|
+      document["controls"] = release.controls if release.controls.present?
+    end
   end
 
   def self.verification(release:, layer:)
