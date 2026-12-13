@@ -325,7 +325,8 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(CatalogService.file(sha1: sha1).release).to have_attributes(system: "nes", year: 1988, dat_name: "Orbit Quest (USA)")
   end
 
-  { "atari2600" => "Atari 2600", "atari7800" => "Atari 7800", "gb" => "Game Boy", "c64" => "Commodore 64" }.each do |system, console|
+  { "atari2600" => "Atari 2600", "atari7800" => "Atari 7800", "gb" => "Game Boy", "c64" => "Commodore 64",
+    "ps1" => "PlayStation" }.each do |system, console|
     it "publishes a #{console} release on its existing game and returns it in both public lookups" do
       get admin_game_path(game.public_id, tab: "releases"), headers: headers
       systems = Nokogiri::HTML(response.body).css('select[name="draft[new_release][system]"] option')

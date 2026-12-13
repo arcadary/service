@@ -157,6 +157,7 @@ paths:
                     - nes
                     - snes
                     - n64
+                    - ps1
                     - gb
                     - gbc
                     - atari2600
