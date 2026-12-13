@@ -57,7 +57,7 @@ class RecordingService
     reject!("unsupported_core") unless core_name == expected_core && core_version?(core_version)
     options = source["options"]
     unless [ nil, {} ].include?(options) ||
-        (expected_core == "SameBoy" && options == { "sameboy_model" => Release.system_label(system) })
+        (expected_core == "SameBoy" && options == { "sameboy_model" => Recording::SAMEBOY_MODELS_BY_SYSTEM.fetch(system) })
       reject!("unsupported_options")
     end
 

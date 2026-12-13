@@ -1,6 +1,6 @@
 # Arcadary service
 
-The NES, SNES, Nintendo 64, Game Boy, Atari 2600, Atari 7800 and Commodore 64 catalog and media service for [Arcadary](https://github.com/arcadary/arcadary).
+The NES, SNES, Nintendo 64, Game Boy, Game Boy Color, Atari 2600, Atari 7800 and Commodore 64 catalog and media service for [Arcadary](https://github.com/arcadary/arcadary).
 It runs Rails 8.1 on SQLite and serves the launcher anonymously at `api.arcadary.org`.
 The admin curates the catalog at `/admin` and can also edit it through [MCP](docs/mcp.md).
 
@@ -165,7 +165,7 @@ and inclusive. Query `GET /v1/uploads/{upload_id}.json` for each file's
 same login.
 
 Use [`bin/media-upload`](docs/mcp.md#upload-local-media) to stage a native NES,
-SNES, Nintendo 64, Game Boy, Atari 2600 or Atari 7800 PNG, or poster or landscape
+SNES, Nintendo 64, Game Boy, Game Boy Color, Atari 2600 or Atari 7800 PNG, or poster or landscape
 artwork. It packages a local playthrough with one AV1 + Opus WebM file per
 chapter and a `chapters.vtt` file, and can stage an NES playthrough's input
 `recording.json`. Use `update_screenshot` to change a published screenshot's kind,
