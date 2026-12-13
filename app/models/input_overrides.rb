@@ -7,6 +7,13 @@ module InputOverrides
       "controller_port_2" => { label: "Controller port 2", values: { "zapper" => "NES Zapper (gamepad aim)" } },
       "expansion_port" => { label: "Expansion port", values: { "none" => "Nothing connected (disable the expansion device)" } },
       "remove_sprite_limit" => { label: "Remove sprite limit", values: { "enabled" => "On (reduce sprite flicker)" } }
+    },
+    "c64" => {
+      "joystick_port" => { label: "Player 1 joystick port", values: { "port_1" => "Port 1", "port_2" => "Port 2" } },
+      "start_key" => { label: "Key sent on a tap of Start", values: %w[space return f1 f2 f3 f4 f5 f6 f7 f8].index_with do |key|
+        { "space" => "Space", "return" => "Return" }.fetch(key) { key.upcase }
+      end },
+      "video_standard" => { label: "Video standard", values: { "pal" => "PAL", "ntsc" => "NTSC" } }
     }
   }.freeze
 

@@ -40,6 +40,10 @@ game document return the stored settings, `{}` when none are set. A setting
 the release's system does not register, or an unsupported value, returns
 `invalid_input` and changes nothing.
 
+On Commodore 64, `joystick_port` is `port_1` or `port_2`, `video_standard` is
+`pal` or `ntsc`, and `start_key` is `space`, `return` or `f1` through `f8`.
+The Start key override applies to a tap of the first controller's Start button.
+
 A duplicate or invalid game ID, duplicate DAT entry name or SHA-1, or move to
 the current release returns `invalid_input`. A concurrent unique-key collision
 returns `conflict`. A move that crosses a recorded video's game or system
@@ -84,10 +88,10 @@ The admin offers the same merge from the source game's page.
    values. Wait for Ben to confirm all three
    for this release before creating any records for it.
 3. Create the game if needed, then create the release with its system
-   (`nes`, `snes`, `n64`, `gb`, `atari2600` or `atari7800`) and first SHA-1. For NES, hash the ROM
+   (`nes`, `snes`, `n64`, `gb`, `atari2600`, `atari7800` or `c64`) and first SHA-1. For NES, hash the ROM
    without the 16-byte iNES header. For SNES, omit any 512-byte copier header.
    For Nintendo 64, hash the ROM in big-endian `.z64` byte order.
-   For original Game Boy, use the SHA-1 of the whole `.gb` cartridge file.
+   For original Game Boy and Commodore 64, use the SHA-1 of the whole game file.
    For Atari 2600, use the No-Intro SHA-1 for
    the whole cartridge file. For Atari 7800, use the No-Intro SHA-1 for the
    exact `.a78` file or headerless ROM payload. The exact checksum lookup
@@ -219,6 +223,7 @@ The helper accepts NES at 256×240, Atari 2600 at 160×228 (NTSC) or 160×268 (P
 and Atari 7800 at 320×223 (NTSC) or 320×272 (PAL).
 SNES captures can be 256 or 512 pixels wide and 224, 239, 240, 448, 478 or 480 pixels high.
 The helper accepts Nintendo 64 captures at 320×240 or 640×480 and original Game Boy captures at 160×144.
+Use the native VICE screenshot size for Commodore 64 (for example 384×272 on PAL).
 The helper also accepts a portrait PNG or JPEG up to 1280×1920 for a
 `poster`, and a wide PNG or JPEG up to 1920×1080 for a `landscape`. A poster must
 be taller than wide and a landscape wider than tall. Each game has at most one of
