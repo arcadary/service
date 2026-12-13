@@ -1,9 +1,11 @@
 class RecordingDecorator
-  DOC_VERSION = 1
+  DOC_VERSION = 2
 
   def self.decorate(recording)
-    reference(recording).merge("core" => { "name" => recording.core_name, "version" => recording.core_version })
+    document = reference(recording).merge("core" => { "name" => recording.core_name, "version" => recording.core_version })
       .merge(recording.slice(:video_start, :frames, :inputs, :checkpoints))
+    document["input_overrides"] = recording.input_overrides if recording.input_overrides.present?
+    document
   end
 
   def self.reference(recording)

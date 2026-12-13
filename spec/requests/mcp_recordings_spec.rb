@@ -87,7 +87,8 @@ RSpec.describe "Playthrough recordings over MCP", type: :request do
     [ "atari7800", "ProSystem", "1.3e 8a88014" ],
     [ "snes", "bsnes", "115" ],
     [ "gb", "SameBoy", "1.0.5+ea667ad" ],
-    [ "gbc", "SameBoy", "1.0.5+ea667ad" ]
+    [ "gbc", "SameBoy", "1.0.5+ea667ad" ],
+    [ "c64", "VICE x64sc", "3.10 1aee376" ]
   ].each do |system, core, version|
     it "publishes #{core} inputs only on the matching #{system} release and video" do
       game = create(:game)
@@ -97,7 +98,13 @@ RSpec.describe "Playthrough recordings over MCP", type: :request do
       other_video = published_video(file: other_file)
       video = published_video(file: file)
       options = { "sameboy_model" => "Game Boy Color" } if system == "gbc"
-      upload_id = stage_recording(recording_source(system: system, coreName: core, coreVersion: version, options: options))
+      source = recording_source(system: system, coreName: core, coreVersion: version, options: options)
+      document = recording_document.merge("core" => { "name" => core, "version" => version })
+      if system == "c64"
+        source.merge!("options" => { "vice_joyport" => "1", "vice_c64_model" => "C64 NTSC" }, "startKey" => "F1")
+        document["input_overrides"] = { "joystick_port" => "port_1", "video_standard" => "ntsc", "start_key" => "f1" }
+      end
+      upload_id = stage_recording(source)
 
       expect(mcp_tool(name: "upload_recording", upload_id: upload_id, video_id: other_video.public_id, sha1: other_file.sha1))
         .to eq("code" => "target_mismatch")
@@ -107,8 +114,7 @@ RSpec.describe "Playthrough recordings over MCP", type: :request do
       published = mcp_tool(name: "upload_recording", upload_id: upload_id, video_id: video.public_id, sha1: file.sha1)
       expect(published).to include("release_id" => file.release_id, "sha1" => file.sha1, "core_version" => version)
       get "/v1/recordings/#{published.fetch("id")}.json"
-      expect(response.parsed_body).to eq(recording_document.merge("id" => published.fetch("id"),
-        "video_id" => video.public_id, "core" => { "name" => core, "version" => version }))
+      expect(response.parsed_body).to eq(document.merge("id" => published.fetch("id"), "video_id" => video.public_id))
       get "/v1/games/#{game.public_id}.json"
       releases = response.parsed_body.fetch("releases").index_by { |release| release.fetch("system") }
       expect(releases.fetch(other_system).fetch("recordings")).to eq([])

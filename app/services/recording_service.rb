@@ -3,6 +3,16 @@ class RecordingService
   CONTENT_TYPE = "application/json"
   MAX_CHAPTERS = 1024
   MAX_BUTTONS = 65_535
+  C64_REPLAY_DEFAULTS = {
+    "vice_sound_sample_rate" => "48000", "vice_read_vicerc" => "disabled",
+    "vice_drive_true_emulation" => "disabled", "vice_floppy_write_protection" => "enabled",
+    "vice_autostart" => "enabled", "vice_easyflash_write_protection" => "enabled",
+    "vice_mapper_select" => "---", "vice_mapper_start" => "---", "vice_mapper_r3" => "TOGGLE_VKBD"
+  }.freeze
+  C64_RECORDING_OPTIONS = {
+    "vice_joyport" => [ "joystick_port", { "1" => "port_1", "2" => "port_2" } ],
+    "vice_c64_model" => [ "video_standard", { "C64 PAL" => "pal", "C64 NTSC" => "ntsc" } ]
+  }.freeze
 
   def self.find_by(public_id:)
     raise Recording::NotFound unless Recording::PUBLIC_ID.match?(public_id)
@@ -56,8 +66,12 @@ class RecordingService
     raise Video::TargetMismatch if target_system && system != target_system
     reject!("unsupported_core") unless core_name == expected_core && core_version?(core_version)
     options = source["options"]
-    unless [ nil, {} ].include?(options) ||
+    input_overrides = if system == "c64"
+      c64_input_overrides(options: options, start_key: source["startKey"])
+    elsif [ nil, {} ].include?(options) ||
         (expected_core == "SameBoy" && options == { "sameboy_model" => Recording::SAMEBOY_MODELS_BY_SYSTEM.fetch(system) })
+      {}
+    else
       reject!("unsupported_options")
     end
 
@@ -67,9 +81,30 @@ class RecordingService
     chapter_starts = [ 0, *checkpoints.map { |checkpoint| checkpoint.fetch("frame") } ][0...-1]
     reject!("invalid_video_start") unless video_start.is_a?(Integer) && chapter_starts.include?(video_start)
 
-    { core_name: core_name, core_version: core_version, video_start: video_start,
+    attributes = { core_name: core_name, core_version: core_version, video_start: video_start,
       frames: checkpoints.last.fetch("frame"), inputs: merged_inputs(chapters: chapters), checkpoints: checkpoints }
+    attributes[:input_overrides] = input_overrides if input_overrides.present?
+    attributes
   end
+
+  def self.c64_input_overrides(options:, start_key:)
+    reject!("unsupported_options") unless options.nil? || options.is_a?(Hash)
+
+    overrides = (options || {}).each_with_object({}) do |(option, value), result|
+      if (mapping = C64_RECORDING_OPTIONS[option])
+        setting, values = mapping
+        result[setting] = values.fetch(value) { reject!("unsupported_options") }
+      elsif !C64_REPLAY_DEFAULTS.key?(option) || value != C64_REPLAY_DEFAULTS[option]
+        reject!("unsupported_options")
+      end
+    end
+    if !start_key.nil?
+      reject!("unsupported_options") unless start_key.is_a?(String) && InputOverrides::C64_KEYS.key?(start_key.downcase)
+      overrides["start_key"] = start_key.downcase
+    end
+    overrides
+  end
+  private_class_method :c64_input_overrides
 
   def self.staged(upload:)
     files = upload.files.map { |file| [ file.name, file.content_type ] }

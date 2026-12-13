@@ -3,7 +3,9 @@ class Recording < ApplicationRecord
 
   PUBLIC_ID = /\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/
   CORES_BY_SYSTEM = { "nes" => "Mesen", "snes" => "bsnes", "gb" => "SameBoy", "gbc" => "SameBoy",
-                      "atari2600" => "tia", "atari7800" => "ProSystem" }.freeze
+                      "atari2600" => "tia", "atari7800" => "ProSystem", "c64" => "VICE x64sc" }.freeze
+  C64_INPUT_SETTINGS = InputOverrides.settings(system: "c64").slice("joystick_port", "video_standard", "start_key").freeze
+  INPUT_OVERRIDES_SCHEMA = InputOverrides.schema(settings: C64_INPUT_SETTINGS).freeze
   SAMEBOY_MODELS_BY_SYSTEM = { "gb" => "Game Boy", "gbc" => "Game Boy Color" }.freeze
   CORE_VERSION = /\A[0-9A-Za-z](?:[0-9A-Za-z.+-]| (?=[0-9A-Za-z])){0,31}\z/
   FILE_BYTES = 4.megabytes
@@ -22,8 +24,16 @@ class Recording < ApplicationRecord
   validates :video_start, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :inputs, :checkpoints, :uploader, presence: true
   validate :source_matches_video
+  validate :supported_input_overrides
 
   private
+    def supported_input_overrides
+      return if input_overrides == {}
+      return if core_name == CORES_BY_SYSTEM.fetch("c64") && JSONSchemer.schema(INPUT_OVERRIDES_SCHEMA).valid?(input_overrides)
+
+      errors.add(:input_overrides, :invalid)
+    end
+
     def source_matches_video
       errors.add(:file, :invalid) unless file && file.release_id == release_id
       errors.add(:release, :invalid) unless release && video && release.game_id == video.game_id && release.system == video.system
