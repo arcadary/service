@@ -56,7 +56,8 @@ class RecordingService
     raise Video::TargetMismatch if target_system && system != target_system
     reject!("unsupported_core") unless core_name == expected_core && core_version?(core_version)
     options = source["options"]
-    unless [ nil, {} ].include?(options) || (system == "gb" && options == { "sameboy_model" => "Game Boy" })
+    unless [ nil, {} ].include?(options) ||
+        (expected_core == "SameBoy" && options == { "sameboy_model" => Recording::SAMEBOY_MODELS_BY_SYSTEM.fetch(system) })
       reject!("unsupported_options")
     end
 

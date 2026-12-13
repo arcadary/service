@@ -1,6 +1,6 @@
 # Arcadary service
 
-The NES, SNES, Nintendo 64, Game Boy, Atari 2600, Atari 7800 and Commodore 64 catalog and media service for [Arcadary](https://github.com/arcadary/arcadary).
+The NES, SNES, Nintendo 64, Game Boy, Game Boy Color, Atari 2600, Atari 7800 and Commodore 64 catalog and media service for [Arcadary](https://github.com/arcadary/arcadary).
 It runs Rails 8.1 on SQLite and serves the launcher anonymously at `api.arcadary.org`.
 The admin curates the catalog at `/admin` and can also edit it through [MCP](docs/mcp.md).
 
@@ -44,7 +44,7 @@ Create a game with a permanent slug and title. Choose the system and add a relea
 with a distinct catalog entry name. For NES, register the SHA-1 of the ROM without
 its 16-byte iNES header. For SNES, omit any 512-byte copier header.
 For Nintendo 64, calculate the SHA-1 in big-endian `.z64` byte order.
-For original Game Boy, use the SHA-1 of the whole `.gb` cartridge file.
+For Game Boy and Game Boy Color, use the SHA-1 of the whole cartridge file.
 For Atari 2600, use the No-Intro SHA-1 for the whole
 cartridge file. For Atari 7800, use the No-Intro SHA-1 for the exact `.a78`
 file or headerless ROM payload. Record why each equivalent file belongs to
@@ -104,11 +104,12 @@ omitted. Use `update_video(video_id, is_sample)` to change it independently of
 the video files.
 
 A recording stores a playthrough video's inputs for the player's own copy.
-The service accepts `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy,
+The service accepts `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy and Game Boy Color,
 `tia` for Atari 2600 and `ProSystem` for Atari 7800. The recording, video and
 release must match by system. The recorder's `gameboy` key maps to the catalog's
-`gb`. Game Boy recordings may specify the launcher's fixed
-`{"sameboy_model":"Game Boy"}` option or omit it.
+`gb`. Recordings may omit the SameBoy model or specify the launcher model for
+their system, `{"sameboy_model":"Game Boy"}` for `gb` or
+`{"sameboy_model":"Game Boy Color"}` for `gbc`.
 
 Each release lists its recordings as `{id, video_id}`. The launcher offers
 Play from here on supported releases with a matching recording. The
@@ -165,7 +166,7 @@ and inclusive. Query `GET /v1/uploads/{upload_id}.json` for each file's
 same login.
 
 Use [`bin/media-upload`](docs/mcp.md#upload-local-media) to stage a native NES,
-SNES, Nintendo 64, Game Boy, Atari 2600 or Atari 7800 PNG, or poster or landscape
+SNES, Nintendo 64, Game Boy, Game Boy Color, Atari 2600 or Atari 7800 PNG, or poster or landscape
 artwork. It packages a local playthrough with one AV1 + Opus WebM file per
 chapter and a `chapters.vtt` file, and can stage an NES playthrough's input
 `recording.json`. Use `update_screenshot` to change a published screenshot's kind,
