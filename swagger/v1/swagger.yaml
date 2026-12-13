@@ -810,6 +810,33 @@ paths:
                         picture_sha1:
                           type: string
                           pattern: "^[0-9a-f]{40}$"
+                  input_overrides:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      joystick_port:
+                        type: string
+                        enum:
+                        - port_1
+                        - port_2
+                      video_standard:
+                        type: string
+                        enum:
+                        - pal
+                        - ntsc
+                      start_key:
+                        type: string
+                        enum:
+                        - space
+                        - return
+                        - f1
+                        - f2
+                        - f3
+                        - f4
+                        - f5
+                        - f6
+                        - f7
+                        - f8
         '304':
           description: conditional request matched
           headers:

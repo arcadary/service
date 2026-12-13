@@ -20,6 +20,26 @@ RSpec.describe RecordingService do
       recording_document.except("core").merge("core_name" => "SameBoy", "core_version" => "1.0.5+ea667ad"))
   end
 
+  it "uses launcher defaults for C64 options that match the replay configuration" do
+    source = recording_source(system: "c64", coreName: "VICE x64sc", options: { "vice_drive_true_emulation" => "disabled" })
+
+    expect(parse(source)).not_to have_key(:input_overrides)
+  end
+
+  it "rejects C64 settings and input formats the launcher cannot replay" do
+    chapter = recording_source.fetch("chapters").first
+    {
+      { "options" => { "vice_joyport" => "3" } } => "unsupported_options",
+      { "options" => { "vice_drive_true_emulation" => "enabled" } } => "unsupported_options",
+      { "options" => { "vice_unknown" => nil } } => "unsupported_options",
+      { "startKey" => "ESCAPE" } => "unsupported_options",
+      { "chapters" => [ chapter.merge("runs" => [ [ 0, 3, [ 282 ] ] ]) ] } => "invalid_recording_chapters"
+    }.each do |change, reason|
+      source = recording_source(system: "c64", coreName: "VICE x64sc", **change)
+      expect { parse(source) }.to raise_error(Upload::Rejected, reason)
+    end
+  end
+
   it "names the rule that refused a recording" do
     chapter = recording_source.fetch("chapters").first
     {

@@ -21,9 +21,9 @@ module CatalogDocumentSchema
   VIDEO = object(id: TEXT, system: TEXT, kind: { type: "string", enum: Video::KINDS }, title: TEXT, position: INTEGER,
     is_sample: { type: "boolean" }, duration: INTEGER, chapters: array(object(start: { type: "number" }, title: TEXT, url: TEXT))).freeze
   RECORDING_REFERENCE = object(id: TEXT, video_id: TEXT).freeze
-  RECORDING = object(id: TEXT, video_id: TEXT, core: object(name: TEXT, version: TEXT), video_start: INTEGER, frames: INTEGER,
+  RECORDING = object(optional: %w[input_overrides], id: TEXT, video_id: TEXT, core: object(name: TEXT, version: TEXT), video_start: INTEGER, frames: INTEGER,
     inputs: array({ type: "array", items: INTEGER, minItems: 2, maxItems: 2 }),
-    checkpoints: array(object(frame: INTEGER, picture_sha1: SHA1))).freeze
+    checkpoints: array(object(frame: INTEGER, picture_sha1: SHA1)), input_overrides: Recording::INPUT_OVERRIDES_SCHEMA).freeze
   VERIFICATION = object(status: { type: "string", enum: Release::VERIFICATION_STATUSES }, reason: NULL_TEXT,
     core_version: NULL_TEXT, tested_at: NULL_TEXT.merge(format: "date-time")).freeze
   RELEASE = object(optional: %w[controls], system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
