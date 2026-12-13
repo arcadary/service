@@ -247,7 +247,7 @@ RSpec.describe "Catalog curation over MCP", type: :request do
   it "publishes exact C64 file identity and release-specific launch overrides" do
     game = create(:game)
     sha1 = "27db868c61eba1ff7d8ffc646a42c54141bae78c"
-    overrides = { "joystick_port" => "port_1", "start_key" => "f7", "video_standard" => "ntsc", "true_drive_emulation" => "enabled" }
+    overrides = { "joystick_port" => "port_1", "start_key" => "f7", "select_key" => "f8", "video_standard" => "ntsc", "true_drive_emulation" => "enabled" }
     release = mcp_tool(name: "create_release", game_id: game.public_id, system: "c64",
       dat_name: "Bruce Lee (Datasoft)", sha1: sha1, status: "unverified", input_overrides: overrides)
     expect(release).to include("system" => "c64", "input_overrides" => overrides)
@@ -271,6 +271,7 @@ RSpec.describe "Catalog curation over MCP", type: :request do
       [
         { "button" => "dpad", "action" => "Move / drop", "detail" => "Left or right moves the piece. Down drops it. Up pauses the game." },
         { "button" => "b", "action" => "Select/turn", "detail" => "Select an option or rotate the piece." },
+        { "button" => "select", "action" => "Pause" },
         { "button" => "c64-keyboard", "action" => "Resume", "detail" => "Open the keyboard and press any key to resume." }
       ]
     end
@@ -296,6 +297,21 @@ RSpec.describe "Catalog curation over MCP", type: :request do
       expect(mcp_tool(name: "edit_release", id: europe.id, controls: [])).not_to have_key("controls")
       get path
       expect(response.parsed_body.fetch("releases").pluck("controls")).to all(be_nil)
+    end
+
+    it "publishes the Select key only for the selected Commodore 64 release and can clear it" do
+      nes = create(:release, game: game, system: "nes")
+      select_key = { "select_key" => "space" }
+      expect {
+        expect(mcp_tool(name: "edit_release", id: europe.id, input_overrides: select_key, controls: controls))
+          .to include("input_overrides" => select_key, "controls" => controls)
+      }.to purge_game(game.public_id)
+      expect(mcp_tool(name: "edit_release", id: nes.id, input_overrides: select_key)).to eq("code" => "invalid_input")
+
+      get "/v1/games/#{game.public_id}.json"
+      expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to eq([ select_key, {}, {} ])
+      expect(mcp_tool(name: "edit_release", id: europe.id, input_overrides: { select_key: nil }))
+        .to include("input_overrides" => {}, "controls" => controls)
     end
 
     it "keeps existing guidance when an edit duplicates a button or uses a C64 keyboard on NES" do
