@@ -260,6 +260,52 @@ RSpec.describe "Catalog curation over MCP", type: :request do
       .to include("input_overrides" => overrides.except("start_key"))
   end
 
+  describe "release-specific controls for Tetris" do
+    let(:game_controls) { [ { "button" => "a", "action" => "Rotate right" } ] }
+    let(:game) { create(:game, title: "Tetris", controls: game_controls) }
+    let!(:europe) { create(:release, game: game, system: "c64", region: "Europe") }
+    let!(:usa) { create(:release, game: game, system: "c64", region: "USA") }
+    let(:controls) do
+      [
+        { "button" => "dpad", "action" => "Move / drop", "detail" => "Left or right moves the piece. Down drops it. Up pauses the game." },
+        { "button" => "b", "action" => "Select/turn", "detail" => "Select an option or rotate the piece." },
+        { "button" => "c64-keyboard", "action" => "Resume", "detail" => "Open the keyboard and press any key to resume." }
+      ]
+    end
+
+    it "updates the public game document for the European C64 release and can clear the guidance" do
+      create(:release, game: game, system: "nes")
+      create(:release, game: game, system: "gb")
+      path = "/v1/games/#{game.public_id}.json"
+      get path
+      old_etag = response.headers.fetch("ETag")
+
+      expect {
+        expect(mcp_tool(name: "edit_release", id: europe.id, controls: controls)).to include("controls" => controls)
+      }.to purge_game(game.public_id)
+      expect(mcp_tool(name: "get_release", id: europe.id)).to include("controls" => controls)
+      expect(mcp_tool(name: "edit_release", id: europe.id, year: 1988)).to include("controls" => controls)
+
+      get path, headers: { "If-None-Match" => old_etag }
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.fetch("controls")).to eq(game_controls)
+      expect(response.parsed_body.fetch("releases").pluck("controls")).to eq([ controls, nil, nil, nil ])
+
+      expect(mcp_tool(name: "edit_release", id: europe.id, controls: [])).not_to have_key("controls")
+      get path
+      expect(response.parsed_body.fetch("releases").pluck("controls")).to all(be_nil)
+    end
+
+    it "keeps existing guidance when an edit duplicates a button or uses a C64 keyboard on NES" do
+      nes = create(:release, game: game, system: "nes")
+      expect(mcp_tool(name: "edit_release", id: nes.id, controls: [ controls.last ])).to eq("code" => "invalid_input")
+      mcp_tool(name: "edit_release", id: europe.id, controls: controls)
+      duplicate = controls.first.merge("action" => "Pause")
+      expect(mcp_tool(name: "edit_release", id: europe.id, controls: [ *controls, duplicate ])).to eq("code" => "invalid_input")
+      expect(europe.reload.controls).to eq(controls)
+    end
+  end
+
   describe "input overrides on Lode Runner (USA)" do
     let(:sha1) { "d456fbffdf41bbba327d16cd1d776a6bdeddb586" }
     let!(:game) { create(:game, public_id: "lode-runner", title: "Lode Runner") }

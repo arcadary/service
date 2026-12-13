@@ -528,6 +528,44 @@ paths:
                               pattern: "\\S"
                               not:
                                 pattern: "[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]"
+                        controls:
+                          type: array
+                          maxItems: 9
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required:
+                            - button
+                            - action
+                            properties:
+                              button:
+                                type: string
+                                enum:
+                                - a
+                                - b
+                                - select
+                                - start
+                                - dpad
+                                - x
+                                - "y"
+                                - l
+                                - r
+                                - z
+                                - stick
+                                - c-buttons
+                                - c64-keyboard
+                              action:
+                                type: string
+                                pattern: "\\S"
+                                maxLength: 12
+                                not:
+                                  pattern: "[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]"
+                              detail:
+                                type: string
+                                pattern: "\\S"
+                          minItems: 1
+                          description: Guidance for this release. When present, replaces
+                            the game's controls for this release.
                   pictures:
                     type: array
                     items:

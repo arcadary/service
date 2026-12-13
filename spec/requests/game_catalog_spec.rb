@@ -75,9 +75,11 @@ RSpec.describe "Public game catalog", type: :request do
       let(:public_id) { game.public_id }
 
       response "200", "game page" do
+        let(:controls) { [ { "button" => "dpad", "action" => "Move", "detail" => "Press left or right to move." } ] }
+
         before do
           file.release.update!(year: 1990)
-          create(:release, game: game, year: 1988, preferred: true, machine_status: "works")
+          create(:release, game: game, year: 1988, preferred: true, machine_status: "works", controls: controls)
           game.update!(preferred_system: "nes")
           published_recording(file: file)
           upload_screenshot(release: file.release, kind: "poster", bytes: png(width: 2, height: 3))
@@ -91,6 +93,7 @@ RSpec.describe "Public game catalog", type: :request do
           expect(response.parsed_body).to include("year" => 1988, "preferred_system" => "nes", "cover_picture" => include("system" => nil, "kind" => "poster"), "controls" => [])
           expect(response.parsed_body.dig("releases", 1, "verification", "steam_machine", "status")).to eq("works")
           expect(response.parsed_body.fetch("releases").pluck("preferred")).to eq([ false, true ])
+          expect(response.parsed_body.fetch("releases").pluck("controls")).to eq([ nil, controls ])
           expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to eq([ {}, {} ])
           expect(response.parsed_body.fetch("pictures")).to match([ include("system" => nil, "kind" => "landscape", "position" => 0, "width" => 16, "height" => 9),
             include("system" => nil, "kind" => "poster", "position" => 0, "width" => 2, "height" => 3) ])

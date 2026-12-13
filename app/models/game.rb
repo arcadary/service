@@ -5,26 +5,9 @@ class Game < ApplicationRecord
   end
 
   PUBLIC_ID = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
-  CONTROLS_SCHEMA = {
-    type: "array", maxItems: 9,
-    items: {
-      type: "object", additionalProperties: false, required: %w[button action],
-      properties: {
-        button: { type: "string", enum: %w[a b select start dpad x y l r z stick c-buttons] },
-        action: { type: "string", pattern: "\\S", maxLength: 24 },
-        detail: { type: "string", pattern: "\\S" }
-      }
-    }
-  }.freeze
-
   TITLES_SCHEMA = {
     type: "object", propertyNames: { pattern: "^[a-z]{2}$" }, additionalProperties: { type: "string", pattern: "\\S" }
   }.freeze
-
-  CONTROL_LABEL_LIMIT = 12
-  CONTROL_EDIT_SCHEMA = CONTROLS_SCHEMA.deep_merge(items: { properties: {
-    action: { maxLength: CONTROL_LABEL_LIMIT, not: { pattern: "[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]" } }
-  } }).freeze
 
   self.ignored_columns += [ "cover_picture_id" ]
 
@@ -84,10 +67,7 @@ class Game < ApplicationRecord
     end
 
     def valid_controls
-      entries = controls.as_json
-      unless JSONSchemer.schema(CONTROL_EDIT_SCHEMA).valid?(entries) && entries.pluck("button").uniq.size == entries.size
-        errors.add(:controls, :invalid)
-      end
+      errors.add(:controls, :invalid) unless ControlGuidance.valid?(entries: controls, schema: ControlGuidance::EDIT_SCHEMA)
     end
 
     def purge_document
