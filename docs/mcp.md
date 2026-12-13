@@ -89,10 +89,10 @@ The admin offers the same merge from the source game's page.
    values. Wait for Ben to confirm all three
    for this release before creating any records for it.
 3. Create the game if needed, then create the release with its system
-   (`nes`, `snes`, `n64`, `gb`, `atari2600`, `atari7800` or `c64`) and first SHA-1. For NES, hash the ROM
+   (`nes`, `snes`, `n64`, `gb`, `gbc`, `atari2600`, `atari7800` or `c64`) and first SHA-1. For NES, hash the ROM
    without the 16-byte iNES header. For SNES, omit any 512-byte copier header.
    For Nintendo 64, hash the ROM in big-endian `.z64` byte order.
-   For original Game Boy and Commodore 64, use the SHA-1 of the whole game file.
+   For Game Boy, Game Boy Color and Commodore 64, use the SHA-1 of the whole game file.
    For Atari 2600, use the No-Intro SHA-1 for
    the whole cartridge file. For Atari 7800, use the No-Intro SHA-1 for the
    exact `.a78` file or headerless ROM payload. The exact checksum lookup
@@ -187,10 +187,10 @@ these fields and ignores every other key:
 
 | Field | Accepted |
 | --- | --- |
-| `system` | `nes`, `snes`, `gb`, `atari2600` or `atari7800`. The recorder's `gameboy` alias maps to `gb`. |
-| `coreName` | `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy, `tia` for Atari 2600 or `ProSystem` for Atari 7800 |
+| `system` | `nes`, `snes`, `gb`, `gbc`, `atari2600` or `atari7800`. The recorder's `gameboy` alias maps to `gb`. |
+| `coreName` | `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy and Game Boy Color, `tia` for Atari 2600 or `ProSystem` for Atari 7800 |
 | `coreVersion` | The exact version reported by the core, up to 32 characters. Use letters, digits, `.`, `+` or `-`. A single internal space can precede a letter or digit, as in `1.3e 8a88014`. |
-| `options` | Absent or `{}`. Game Boy also accepts `{"sameboy_model":"Game Boy"}` to match the launcher's fixed model. No other options are supported. |
+| `options` | Absent or `{}`. SameBoy accepts `{"sameboy_model":"Game Boy"}` for `gb` or `{"sameboy_model":"Game Boy Color"}` for `gbc`. |
 | `chapters` | 1 to 1024 chapters. Each has `runs`, a non-empty list of `[buttons, frames]` with the player-one RetroPad bitmask from 0 to 65535 and at least one frame, and `pictureSha1`, 40 lowercase hexadecimal digits for the picture after the chapter's last frame. At most 8,000,000 frames in total. |
 | `videoStart` | The number of frames run before the first filmed chapter: 0 or the frame count at which a later chapter starts |
 
@@ -223,7 +223,7 @@ Capture gallery screenshots at native resolution without scaling or filters.
 The helper accepts NES at 256×240, Atari 2600 at 160×228 (NTSC) or 160×268 (PAL),
 and Atari 7800 at 320×223 (NTSC) or 320×272 (PAL).
 SNES captures can be 256 or 512 pixels wide and 224, 239, 240, 448, 478 or 480 pixels high.
-The helper accepts Nintendo 64 captures at 320×240 or 640×480 and original Game Boy captures at 160×144.
+The helper accepts Nintendo 64 captures at 320×240 or 640×480 and Game Boy and Game Boy Color captures at 160×144.
 Use the native VICE screenshot size for Commodore 64 (for example 384×272 on PAL).
 The helper also accepts a portrait PNG or JPEG up to 1280×1920 for a
 `poster`, and a wide PNG or JPEG up to 1920×1080 for a `landscape`. A poster must

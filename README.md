@@ -44,7 +44,7 @@ Create a game with a permanent slug and title. Choose the system and add a relea
 with a distinct catalog entry name. For NES, register the SHA-1 of the ROM without
 its 16-byte iNES header. For SNES, omit any 512-byte copier header.
 For Nintendo 64, calculate the SHA-1 in big-endian `.z64` byte order.
-For original Game Boy, use the SHA-1 of the whole `.gb` cartridge file.
+For Game Boy and Game Boy Color, use the SHA-1 of the whole cartridge file.
 For Atari 2600, use the No-Intro SHA-1 for the whole
 cartridge file. For Atari 7800, use the No-Intro SHA-1 for the exact `.a78`
 file or headerless ROM payload. Record why each equivalent file belongs to
@@ -103,11 +103,12 @@ omitted. Use `update_video(video_id, is_sample)` to change it independently of
 the video files.
 
 A recording stores a playthrough video's inputs for the player's own copy.
-The service accepts `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy,
+The service accepts `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy and Game Boy Color,
 `tia` for Atari 2600 and `ProSystem` for Atari 7800. The recording, video and
 release must match by system. The recorder's `gameboy` key maps to the catalog's
-`gb`. Game Boy recordings may specify the launcher's fixed
-`{"sameboy_model":"Game Boy"}` option or omit it.
+`gb`. Recordings may omit the SameBoy model or specify the launcher model for
+their system, `{"sameboy_model":"Game Boy"}` for `gb` or
+`{"sameboy_model":"Game Boy Color"}` for `gbc`.
 
 Each release lists its recordings as `{id, video_id}`. The launcher offers
 Play from here on supported releases with a matching recording. The

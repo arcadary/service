@@ -2,7 +2,7 @@ class Release < ApplicationRecord
   class NotFound < StandardError; end
   class InUse < StandardError; end
 
-  SYSTEMS = { "nes" => "NES", "snes" => "SNES", "n64" => "Nintendo 64", "gb" => "Game Boy",
+  SYSTEMS = { "nes" => "NES", "snes" => "SNES", "n64" => "Nintendo 64", "gb" => "Game Boy", "gbc" => "Game Boy Color",
               "atari2600" => "Atari 2600", "atari7800" => "Atari 7800", "c64" => "Commodore 64" }.freeze
   VERIFICATION_LAYERS = { emulator: "emulator", steam_machine: "machine", steam_deck: "deck" }.freeze
   VERIFICATION_STATUSES = %w[works attention does_not_work unknown].freeze
