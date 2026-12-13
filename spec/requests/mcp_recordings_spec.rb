@@ -86,20 +86,23 @@ RSpec.describe "Playthrough recordings over MCP", type: :request do
     [ "atari2600", "tia", "20+6ae5bf9" ],
     [ "atari7800", "ProSystem", "1.3e 8a88014" ],
     [ "snes", "bsnes", "115" ],
-    [ "gb", "SameBoy", "1.0.5+ea667ad" ]
+    [ "gb", "SameBoy", "1.0.5+ea667ad" ],
+    [ "gbc", "SameBoy", "1.0.5+ea667ad" ]
   ].each do |system, core, version|
     it "publishes #{core} inputs only on the matching #{system} release and video" do
       game = create(:game)
-      nes_file = create(:catalog_file, release: create(:release, game: game))
+      other_system = system == "gbc" ? "gb" : "nes"
+      other_file = create(:catalog_file, release: create(:release, game: game, system: other_system))
       file = create(:catalog_file, release: create(:release, game: game, system: system))
-      nes_video = published_video(file: nes_file)
+      other_video = published_video(file: other_file)
       video = published_video(file: file)
-      upload_id = stage_recording(recording_source(system: system, coreName: core, coreVersion: version))
+      options = { "sameboy_model" => "Game Boy Color" } if system == "gbc"
+      upload_id = stage_recording(recording_source(system: system, coreName: core, coreVersion: version, options: options))
 
-      expect(mcp_tool(name: "upload_recording", upload_id: upload_id, video_id: nes_video.public_id, sha1: nes_file.sha1))
+      expect(mcp_tool(name: "upload_recording", upload_id: upload_id, video_id: other_video.public_id, sha1: other_file.sha1))
         .to eq("code" => "target_mismatch")
       expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "confirmed")
-      expect(nes_video.recordings).to be_empty
+      expect(other_video.recordings).to be_empty
 
       published = mcp_tool(name: "upload_recording", upload_id: upload_id, video_id: video.public_id, sha1: file.sha1)
       expect(published).to include("release_id" => file.release_id, "sha1" => file.sha1, "core_version" => version)
@@ -108,7 +111,7 @@ RSpec.describe "Playthrough recordings over MCP", type: :request do
         "video_id" => video.public_id, "core" => { "name" => core, "version" => version }))
       get "/v1/games/#{game.public_id}.json"
       releases = response.parsed_body.fetch("releases").index_by { |release| release.fetch("system") }
-      expect(releases.fetch("nes").fetch("recordings")).to eq([])
+      expect(releases.fetch(other_system).fetch("recordings")).to eq([])
       expect(releases.fetch(system).fetch("recordings")).to eq([ { "id" => published.fetch("id"), "video_id" => video.public_id } ])
     end
   end

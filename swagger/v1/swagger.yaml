@@ -158,6 +158,7 @@ paths:
                     - snes
                     - n64
                     - gb
+                    - gbc
                     - atari2600
                     - atari7800
                     - c64

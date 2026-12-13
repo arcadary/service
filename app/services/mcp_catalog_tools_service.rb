@@ -104,6 +104,12 @@ class McpCatalogToolsService
       input: { release_id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS, note: TEXT, size: POSITIVE_INTEGER },
       optional: %w[size], output: ADMIN_FILE, annotations: NEW
     },
+    "set_file_status" => {
+      description: "Set the known-copy status of one registered SHA-1 on its current release. Use verified when the checksum matches a known good dump. " \
+        "This leaves emulator and device play-test results unchanged.",
+      input: { release_id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS },
+      output: ADMIN_FILE, annotations: EDIT
+    },
     "move_file" => {
       description: "Move a SHA-1 to another release and record why it belongs there. A recorded video prevents moving it to another game or system, and a recording checked with it prevents any move.",
       input: { sha1: SCHEMA::SHA1, release_id: POSITIVE_INTEGER, note: TEXT }, output: ADMIN_FILE, annotations: REMOVE
@@ -148,6 +154,7 @@ class McpCatalogToolsService
       profile_json(profile: ControllerProfileService.save(game: CatalogService.game(public_id: input.fetch(:game_id)), name: input.fetch(:profile_name), **input.except(:game_id, :profile_name)))
     when "edit_release" then release_json(release: CatalogEditService.release(id: input.fetch(:id), attributes: input.except(:id)))
     when "add_file" then file_json(file: CatalogEditService.add_file(**input))
+    when "set_file_status" then file_json(file: CatalogEditService.set_file_status(**input))
     when "move_file" then file_json(file: CatalogEditService.move_file(**input))
     when "remove_file" then file_json(file: CatalogEditService.remove_file(**input))
     when "remove_release" then release_json(release: CatalogEditService.remove_release(**input))

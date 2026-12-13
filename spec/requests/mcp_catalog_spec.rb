@@ -399,7 +399,8 @@ RSpec.describe "Catalog curation over MCP", type: :request do
   it "resolves releases by checksum when the game and entry name match across systems" do
     game = create(:game)
     entry = { game_id: game.public_id, dat_name: "Orbit Quest (USA)", status: "verified" }
-    { "atari2600" => "2" * 40, "atari7800" => "7" * 40, "snes" => "5" * 40, "n64" => "6" * 40, "gb" => "8" * 40 }.each do |system, sha1|
+    { "atari2600" => "2" * 40, "atari7800" => "7" * 40, "snes" => "5" * 40, "n64" => "6" * 40,
+      "gb" => "8" * 40, "gbc" => "9" * 40 }.each do |system, sha1|
       release = mcp_tool(name: "create_release", **entry, system: system, sha1: sha1)
       expect(release).to include("system" => system)
       expect(mcp_tool(name: "get_release", sha1: sha1)).to include("id" => release.fetch("id"), "system" => system)
@@ -417,6 +418,45 @@ RSpec.describe "Catalog curation over MCP", type: :request do
         .to include("dat_name" => "Orbit Quest (Japan)", "region" => "Japan", "revision" => nil)
     }.to purge_game(release.game.public_id).and purge_file(file.sha1)
     expect(mcp_tool(name: "edit_release", id: release.id, dat_name: create(:release).dat_name)).to eq("code" => "invalid_input")
+  end
+
+  it "updates one file's known-copy status and refreshes public reads while preserving play-test results" do
+    release = create(:release, emulator_status: "works", machine_status: "works", deck_status: "does_not_work")
+    file = create(:catalog_file, release: release, status: "unverified", source: "admin", note: "Equivalent copy", size: 32_768)
+    other_file = create(:catalog_file, release: release, status: "unverified")
+    game_path = "/v1/games/#{release.game.public_id}.json"
+    get game_path
+    etag = response.headers.fetch("ETag")
+    args = { name: "set_file_status", release_id: release.id, sha1: file.sha1 }
+    original = file.attributes.except("updated_at")
+
+    expect {
+      expect(mcp_tool(**args, status: "verified")).to eq(
+        "sha1" => file.sha1, "status" => "verified", "source" => "admin", "note" => "Equivalent copy", "size" => 32_768)
+    }.to purge_game(release.game.public_id).and purge_file(file.sha1)
+    expect(file.reload.attributes.except("updated_at")).to eq(original.merge("status" => "verified"))
+    expect(other_file.reload.status).to eq("unverified")
+    expect(release.reload).to have_attributes(emulator_status: "works", machine_status: "works", deck_status: "does_not_work")
+
+    get game_path, headers: { "If-None-Match" => etag }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("releases").sole.fetch("files")).to include("sha1" => file.sha1, "status" => "verified")
+    get "/v1/files/#{file.sha1}.json"
+    expect(response.parsed_body).to include("status" => "verified")
+
+    expect {
+      expect(mcp_tool(**args, status: "verified")).to include("status" => "verified")
+    }.not_to have_enqueued_job(CdnPurgeJob)
+    expect(mcp_tool(**args, status: "unverified")).to include("status" => "unverified")
+  end
+
+  it "rejects a missing SHA-1, a release mismatch or a status outside the known-copy vocabulary" do
+    file = create(:catalog_file)
+    args = { name: "set_file_status", release_id: file.release_id, sha1: file.sha1, status: "unverified" }
+    expect(mcp_tool(**args, sha1: "f" * 40)).to eq("code" => "not_found")
+    expect(mcp_tool(**args, release_id: create(:release).id)).to eq("code" => "invalid_input")
+    expect(mcp_tool(**args, status: "works")).to eq("code" => "invalid_input")
+    expect(file.reload.status).to eq("verified")
   end
 
   it "moves a checksum with its note and purges both game pages and the lookup" do
