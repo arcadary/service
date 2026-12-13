@@ -46,6 +46,7 @@ its 16-byte iNES header. For SNES, omit any 512-byte copier header.
 For Nintendo 64, calculate the SHA-1 in big-endian `.z64` byte order.
 For PlayStation, hash the complete `.chd` disc file and use Redump for the entry name.
 Register each equivalent CHD encoding with its own SHA-1 after verifying the disc contents.
+For Amiga, hash the complete single-disk `.adf` image and record its catalog provenance.
 For Game Boy and Game Boy Color, use the SHA-1 of the whole cartridge file.
 For Atari 2600, use the No-Intro SHA-1 for the whole
 cartridge file. For Atari 7800, use the No-Intro SHA-1 for the exact `.a78`
