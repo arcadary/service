@@ -90,14 +90,16 @@ The admin offers the same merge from the source game's page.
 ### Curate one release at a time
 
 1. Search for the game and release first, including a lookup by SHA-1 if known.
-2. Use the pinned No-Intro DAT for the system as a reference. Propose the exact
+2. Use Redump for PlayStation discs and the pinned No-Intro DAT for systems covered by No-Intro. Propose the exact
    entry name for `dat_name`, the region and the revision, including any absent
    values. Wait for Ben to confirm all three
    for this release before creating any records for it.
 3. Create the game if needed, then create the release with its system
-   (`nes`, `snes`, `n64`, `gb`, `gbc`, `atari2600`, `atari7800` or `c64`) and first SHA-1. For NES, hash the ROM
+   (`nes`, `snes`, `n64`, `ps1`, `gb`, `gbc`, `atari2600`, `atari7800` or `c64`) and first SHA-1. For NES, hash the ROM
    without the 16-byte iNES header. For SNES, omit any 512-byte copier header.
    For Nintendo 64, hash the ROM in big-endian `.z64` byte order.
+   For PlayStation, hash the complete self-contained `.chd` file. Use Redump track
+   hashes to verify the disc contents. Each equivalent CHD encoding can have its own file hash.
    For Game Boy, Game Boy Color and Commodore 64, use the SHA-1 of the whole game file.
    For Atari 2600, use the No-Intro SHA-1 for
    the whole cartridge file. For Atari 7800, use the No-Intro SHA-1 for the

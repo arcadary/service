@@ -77,7 +77,7 @@ class McpCatalogToolsService
       input: { source_id: TEXT, target_id: TEXT }, output: ADMIN_GAME, annotations: REMOVE
     },
     "create_release" => {
-      description: "Create a release with its first SHA-1 and known-copy status. Use the confirmed No-Intro entry name as dat_name. " \
+      description: "Create a release with its first SHA-1 and known-copy status. Use the confirmed catalog entry name as dat_name (Redump for PlayStation). " \
         "Optional input_overrides set emulated hardware and controls set release-specific action guidance, as in edit_release.",
       input: { game_id: TEXT, system: { type: "string", enum: Release::SYSTEMS.keys }, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS,
         **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s) - %w[dat_name], output: ADMIN_RELEASE, annotations: NEW.merge(destructive_hint: true)
