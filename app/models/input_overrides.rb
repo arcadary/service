@@ -17,7 +17,7 @@ module InputOverrides
       "start_key" => { label: "Key sent on a tap of Start", values: C64_KEYS },
       "select_key" => { label: "Key sent on a tap of Select", values: C64_KEYS },
       "video_standard" => { label: "Video standard", values: { "pal" => "PAL", "ntsc" => "NTSC" } },
-      "true_drive_emulation" => { label: "True drive emulation", values: { "enabled" => "On (disk loaders and copy protection, also in replays)" } }
+      "true_drive_emulation" => { label: "True drive emulation", values: { "enabled" => "On (disk loaders and copy protection, also in replays)", "disabled" => "Off (disks that only load without it, also in live play)" } }
     }
   }.freeze
 

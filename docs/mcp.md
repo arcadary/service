@@ -47,7 +47,9 @@ or `f1` through `f8`. They independently set the key sent on a tap of the first
 controller's Start and Select buttons, respectively.
 `true_drive_emulation` is `enabled` for a disk whose fast loader or copy
 protection only runs on an emulated 1541 drive: the launcher then emulates the
-drive in replays and play from here as well, not only in live play.
+drive in replays and play from here as well, not only in live play. It is
+`disabled` for a disk that only loads without drive emulation: the launcher
+then leaves it off in live play as well.
 
 A duplicate or invalid game ID, duplicate DAT entry name or SHA-1, or move to
 the current release returns `invalid_input`. A concurrent unique-key collision
