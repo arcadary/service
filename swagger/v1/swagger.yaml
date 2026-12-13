@@ -410,6 +410,19 @@ paths:
                               - f6
                               - f7
                               - f8
+                            select_key:
+                              type: string
+                              enum:
+                              - space
+                              - return
+                              - f1
+                              - f2
+                              - f3
+                              - f4
+                              - f5
+                              - f6
+                              - f7
+                              - f8
                             video_standard:
                               type: string
                               enum:
