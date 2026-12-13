@@ -19,6 +19,7 @@ authenticated upload URLs for binary content. A tool returns either
 | `create_release` | Supply `game_id`, the supported `system` ID, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year, publisher, `preferred` and `input_overrides` are optional. The release and its first file are saved together. |
 | `edit_release` | Supply the release `id` and changes to `dat_name`, region, revision, label, year, publisher, `preferred` or `input_overrides`. Pass `preferred: true` to replace the recommendation for this game and system, or `false` to clear it on this release. Omit the field to keep its value. Null clears optional metadata fields such as region and year. The DAT entry name must be unique on the system. |
 | `add_file` | Add a lowercase SHA-1 with `status` and a required equivalence `note`. The file's source is `admin`. |
+| `set_file_status` | Supply `release_id`, the registered lowercase `sha1` and `status` (`verified` or `unverified`). Use `verified` when the checksum matches a known good dump. Returns the file entry. The release's play-test results and other files keep their current status. |
 | `move_file` | Supply `sha1`, the destination `release_id` and a `note` explaining why it belongs there. The destination must differ from the current release. A file with a recorded video can only move within the same game and system. A file a recording was checked with stays on its release. |
 | `remove_file` | Supply `sha1`. Keep the last file of each release and any file with a recorded video or a recording checked with it. |
 | `remove_release` | Supply `release_id`. The release must have no files or pictures and all three verification results must be `unknown`. Moving the last file can empty a release. Removing the game's last release on its preferred system clears `preferred_system`. |
@@ -47,7 +48,8 @@ The Start key override applies to a tap of the first controller's Start button.
 A duplicate or invalid game ID, duplicate DAT entry name or SHA-1, or move to
 the current release returns `invalid_input`. A concurrent unique-key collision
 returns `conflict`. A move that crosses a recorded video's game or system
-returns `target_mismatch`. Moving or removing a file a recording was checked
+returns `target_mismatch`. Setting the status of an unknown SHA-1 returns
+`not_found`. A release mismatch returns `invalid_input`. Moving or removing a file a recording was checked
 with returns `file_has_recordings`. Removal guards also return `last_file`,
 `file_has_videos` or `release_in_use`.
 

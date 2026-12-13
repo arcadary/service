@@ -103,6 +103,16 @@ class CatalogEditService
     release.files.create!(sha1: sha1, status: status, note: note, size: size, source: "admin")
   end
 
+  def self.set_file_status(release_id:, sha1:, status:)
+    CatalogFile.transaction do
+      file = CatalogService.file(sha1: sha1)
+      raise InvalidInput if file.release_id != release_id
+
+      file.update!(status: status) if file.status != status
+      file
+    end
+  end
+
   def self.verify(release_id:, sha1:, layer:, status:, core_version: nil, tested_at: nil, reason: nil)
     begin
       timestamp = Time.iso8601(tested_at) if tested_at
