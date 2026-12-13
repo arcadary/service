@@ -163,6 +163,7 @@ paths:
                     - atari2600
                     - atari7800
                     - c64
+                    - amiga
                     -
                     nullable: true
                   developer:
