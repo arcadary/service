@@ -44,6 +44,9 @@ the release's system does not register, or an unsupported value, returns
 On Commodore 64, `joystick_port` is `port_1` or `port_2`, `video_standard` is
 `pal` or `ntsc`, and `start_key` is `space`, `return` or `f1` through `f8`.
 The Start key override applies to a tap of the first controller's Start button.
+`true_drive_emulation` is `enabled` for a disk whose fast loader or copy
+protection only runs on an emulated 1541 drive: the launcher then emulates the
+drive in replays and play from here as well, not only in live play.
 
 A duplicate or invalid game ID, duplicate DAT entry name or SHA-1, or move to
 the current release returns `invalid_input`. A concurrent unique-key collision

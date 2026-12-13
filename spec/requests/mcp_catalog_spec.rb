@@ -247,7 +247,7 @@ RSpec.describe "Catalog curation over MCP", type: :request do
   it "publishes exact C64 file identity and release-specific launch overrides" do
     game = create(:game)
     sha1 = "27db868c61eba1ff7d8ffc646a42c54141bae78c"
-    overrides = { "joystick_port" => "port_1", "start_key" => "f7", "video_standard" => "ntsc" }
+    overrides = { "joystick_port" => "port_1", "start_key" => "f7", "video_standard" => "ntsc", "true_drive_emulation" => "enabled" }
     release = mcp_tool(name: "create_release", game_id: game.public_id, system: "c64",
       dat_name: "Bruce Lee (Datasoft)", sha1: sha1, status: "unverified", input_overrides: overrides)
     expect(release).to include("system" => "c64", "input_overrides" => overrides)
@@ -258,6 +258,8 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(response.parsed_body.fetch("releases").first).to include("input_overrides" => overrides)
     expect(mcp_tool(name: "edit_release", id: release.fetch("id"), input_overrides: { start_key: nil }))
       .to include("input_overrides" => overrides.except("start_key"))
+    nes = create(:release, game: game, system: "nes")
+    expect(mcp_tool(name: "edit_release", id: nes.id, input_overrides: { true_drive_emulation: "enabled" })).to eq("code" => "invalid_input")
   end
 
   describe "release-specific controls for Tetris" do
