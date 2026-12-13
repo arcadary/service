@@ -13,7 +13,8 @@ module InputOverrides
       "start_key" => { label: "Key sent on a tap of Start", values: %w[space return f1 f2 f3 f4 f5 f6 f7 f8].index_with do |key|
         { "space" => "Space", "return" => "Return" }.fetch(key) { key.upcase }
       end },
-      "video_standard" => { label: "Video standard", values: { "pal" => "PAL", "ntsc" => "NTSC" } }
+      "video_standard" => { label: "Video standard", values: { "pal" => "PAL", "ntsc" => "NTSC" } },
+      "true_drive_emulation" => { label: "True drive emulation", values: { "enabled" => "On (disk loaders and copy protection, also in replays)" } }
     }
   }.freeze
 

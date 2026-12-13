@@ -415,6 +415,10 @@ paths:
                               enum:
                               - pal
                               - ntsc
+                            true_drive_emulation:
+                              type: string
+                              enum:
+                              - enabled
                             pad_south:
                               type: string
                               enum:
