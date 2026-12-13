@@ -96,7 +96,7 @@ class McpCatalogToolsService
         "the emulator would select. Set controller_port_2 to zapper to aim and shoot with a gamepad. Set remove_sprite_limit to enabled to reduce NES sprite flicker. " \
         "On Commodore 64, joystick_port selects port_1 or port_2, and video_standard selects PAL or NTSC. " \
         "start_key and select_key send a keyboard key on a tap of Start or Select, respectively. Both accept space, return, or f1 through f8. " \
-        "Enable true_drive_emulation for disks whose loader or copy protection needs drive emulation, also in replays. " \
+        "Set true_drive_emulation to enabled for disks whose loader or copy protection needs drive emulation, also in replays, or to disabled for disks that only load without it, also in live play. " \
         "Use set_controller_profile for SNES or N64 gamepad bindings.",
       input: { id: POSITIVE_INTEGER, **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s),
       output: ADMIN_RELEASE, annotations: EDIT

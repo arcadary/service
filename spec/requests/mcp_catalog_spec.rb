@@ -258,6 +258,8 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(response.parsed_body.fetch("releases").first).to include("input_overrides" => overrides)
     expect(mcp_tool(name: "edit_release", id: release.fetch("id"), input_overrides: { start_key: nil }))
       .to include("input_overrides" => overrides.except("start_key"))
+    expect(mcp_tool(name: "edit_release", id: release.fetch("id"), input_overrides: { true_drive_emulation: "disabled" }))
+      .to include("input_overrides" => overrides.except("start_key").merge("true_drive_emulation" => "disabled"))
     nes = create(:release, game: game, system: "nes")
     expect(mcp_tool(name: "edit_release", id: nes.id, input_overrides: { true_drive_emulation: "enabled" })).to eq("code" => "invalid_input")
   end
