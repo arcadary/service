@@ -54,7 +54,8 @@ that started the upload. The game editor shows a cache purge failure and can ret
 after publication.
 
 The [catalog MCP](docs/mcp.md#catalog) can create games and releases,
-edit release metadata, and add, move or remove checksums. It can also remove
+edit release metadata, update the known-copy status of a registered SHA-1, and
+add, move or remove checksums. It can also remove
 an unused release. See the [manual curation workflow](docs/mcp.md#curate-one-release-at-a-time)
 for the DAT fields to confirm before creating a release.
 
