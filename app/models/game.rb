@@ -37,9 +37,11 @@ class Game < ApplicationRecord
   validates :title, presence: true
   validates :players, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validates :about, length: { maximum: 300 }
+  validates :preferred_system, inclusion: { in: Release::SYSTEMS.keys }, allow_nil: true
   validate :stable_public_id, on: :update
   validate :valid_titles, if: :will_save_change_to_titles?
   validate :valid_controls, if: :will_save_change_to_controls?
+  validate :released_preferred_system, if: -> { preferred_system && will_save_change_to_preferred_system? }
 
   after_commit :purge_document
   after_save :mark_cache_purge
@@ -75,6 +77,10 @@ class Game < ApplicationRecord
 
     def valid_titles
       errors.add(:titles, "need a two-letter language code and a title") unless JSONSchemer.schema(TITLES_SCHEMA).valid?(titles.as_json)
+    end
+
+    def released_preferred_system
+      errors.add(:preferred_system, "needs a release on that system") unless releases.exists?(system: preferred_system)
     end
 
     def valid_controls

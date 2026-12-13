@@ -91,6 +91,7 @@ class GameEditorService
     edit_facts
     edit_releases
     edit_preferred_releases
+    edit_preferred_system if @draft.key?(:preferred_system)
     edit_controller_profile if @draft.key?(:controller_profile)
     edit_pictures
     edit_videos
@@ -166,6 +167,15 @@ class GameEditorService
       end
     rescue ActiveRecord::RecordNotFound
       raise Release::NotFound
+    end
+
+    def edit_preferred_system
+      before = @edited_game.preferred_system
+      after = @draft.fetch(:preferred_system).presence
+      return if before == after
+
+      CatalogEditService.game(id: @edited_game.public_id, attributes: { preferred_system: after })
+      compare(label: "Preferred system", before: before && Release.system_label(before), after: after && Release.system_label(after))
     end
 
     def edit_controller_profile

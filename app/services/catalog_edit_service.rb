@@ -52,8 +52,17 @@ class CatalogEditService
       end
 
       release.destroy!
+      clear_preferred_system(game: release.game, system: release.system)
+      release
     end
   end
+
+  def self.clear_preferred_system(game:, system:)
+    return unless game.preferred_system == system && !game.releases.exists?(system: system)
+
+    game.update!(preferred_system: nil)
+  end
+  private_class_method :clear_preferred_system
 
   def self.game(id:, attributes:)
     raise InvalidInput if attributes.empty?

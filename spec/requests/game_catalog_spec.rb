@@ -78,6 +78,7 @@ RSpec.describe "Public game catalog", type: :request do
         before do
           file.release.update!(year: 1990)
           create(:release, game: game, year: 1988, preferred: true, machine_status: "works")
+          game.update!(preferred_system: "nes")
           published_recording(file: file)
           upload_screenshot(release: file.release, kind: "poster", bytes: png(width: 2, height: 3))
           upload_screenshot(release: file.release, kind: "landscape", bytes: png(width: 16, height: 9))
@@ -87,7 +88,7 @@ RSpec.describe "Public game catalog", type: :request do
         header "ETag", schema: { type: :string }
         header "Last-Modified", schema: { type: :string }
         run_test! do
-          expect(response.parsed_body).to include("year" => 1988, "cover_picture" => include("system" => nil, "kind" => "poster"), "controls" => [])
+          expect(response.parsed_body).to include("year" => 1988, "preferred_system" => "nes", "cover_picture" => include("system" => nil, "kind" => "poster"), "controls" => [])
           expect(response.parsed_body.dig("releases", 1, "verification", "steam_machine", "status")).to eq("works")
           expect(response.parsed_body.fetch("releases").pluck("preferred")).to eq([ false, true ])
           expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to eq([ {}, {} ])

@@ -5,6 +5,8 @@ class McpCatalogToolsService
   EDITABLE_GAME = {
     title: TEXT,
     titles: Game::TITLES_SCHEMA.merge(description: "Titles in other languages by ISO 639-1 code, such as ja. Replaces the whole map. An empty object clears it."),
+    preferred_system: SCHEMA::PREFERRED_SYSTEM.merge(description: "The system the launcher opens by default when the game has releases on several systems. " \
+      "The game needs a release on it. Null clears it."),
     developer: SCHEMA::NULL_TEXT, genre: SCHEMA::NULL_TEXT, players: SCHEMA::NULL_NUMBER,
     about: SCHEMA::NULL_TEXT.merge(maxLength: 300), impact: SCHEMA::NULL_TEXT, significance: SCHEMA::NULL_TEXT
   }.freeze
@@ -57,11 +59,11 @@ class McpCatalogToolsService
       description: "Create a game with a stable public ID. Omit public_id to derive it from the title. " \
         "Search first: ports, regional names and versions for other systems of one game belong to that game. " \
         "Create a new game only for a clearly different game or a remake with a much updated experience.",
-      input: { public_id: TEXT, **EDITABLE_GAME },
+      input: { public_id: TEXT, **EDITABLE_GAME.except(:preferred_system) },
       optional: %w[public_id titles developer genre players about impact significance], output: ADMIN_GAME, annotations: NEW
     },
     "edit_game" => {
-      description: "Update game facts, text or native control actions. Use one line of up to #{Game::CONTROL_LABEL_LIMIT} characters for each action. " \
+      description: "Update game facts, preferred system, text or native control actions. Use one line of up to #{Game::CONTROL_LABEL_LIMIT} characters for each action. " \
         "Put longer instructions in detail. Pass an empty controls array to clear the labels.",
       input: { id: TEXT, **EDITABLE_GAME, controls: Game::CONTROL_EDIT_SCHEMA },
       optional: [ *EDITABLE_GAME.keys.map(&:to_s), "controls" ], output: ADMIN_GAME, annotations: EDIT
@@ -108,7 +110,8 @@ class McpCatalogToolsService
       input: { sha1: SCHEMA::SHA1 }, output: ADMIN_FILE, annotations: REMOVE
     },
     "remove_release" => {
-      description: "Remove a release with no files or pictures and only unknown verification results.",
+      description: "Remove a release with no files or pictures and only unknown verification results. " \
+        "Removing the game's last release on its preferred system clears the preferred system.",
       input: { release_id: POSITIVE_INTEGER }, output: ADMIN_RELEASE, annotations: REMOVE
     },
     "set_verification" => {

@@ -33,6 +33,7 @@ RSpec.describe "Merging duplicate games", type: :request do
   it "moves everything on the duplicate, keeps the target's facts and retires the duplicate's ID" do
     kept = create(:catalog_file, release: create(:release, game: target, system: "snes"))
     moved = create(:catalog_file, release: create(:release, game: source, system: "snes", preferred: true, deck_status: "works"))
+    source.update!(preferred_system: "snes")
     profile = ControllerProfileService.save(game: source, system: "snes", name: "Gamepad", bindings: { pad_lt: "l" }, release_ids: [ moved.release_id ])
     first = picture(game: target, kind: "gameplay", sha256: "a", release: kept.release)
     second = picture(game: source, kind: "gameplay", sha256: "b", release: moved.release)
@@ -42,7 +43,7 @@ RSpec.describe "Merging duplicate games", type: :request do
       frames: 10, inputs: [ [ 0, 10 ] ], checkpoints: [ { "frame" => 10, "picture_sha1" => "a" * 40 } ], uploader: "Ben")
 
     expect {
-      expect(merge).to include("id" => "star-quest", "title" => "Star Quest", "developer" => "Orbit", "genre" => "Action")
+      expect(merge).to include("id" => "star-quest", "title" => "Star Quest", "developer" => "Orbit", "genre" => "Action", "preferred_system" => "snes")
     }.to have_enqueued_job(CdnPurgeJob).with(files: [ CatalogService.file_url(sha1: moved.sha1) ], prefixes: [])
       .and have_enqueued_job(CdnPurgeJob).with(files: [ CatalogService.game_url(public_id: "star-quest-n64") ], prefixes: []).at_least(:once)
 

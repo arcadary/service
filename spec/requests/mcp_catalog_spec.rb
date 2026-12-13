@@ -121,6 +121,27 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(Release.where(preferred: true)).to contain_exactly(other_system, other_game)
   end
 
+  it "publishes a preferred system the game has a release on and clears it with the last release on that system" do
+    nes = create(:release)
+    game = nes.game
+    atari = create(:release, game: game, system: "atari2600")
+    path = "/v1/games/#{game.public_id}.json"
+    get path
+    etag = response.headers.fetch("ETag")
+    expect(response.parsed_body).to include("preferred_system" => nil)
+
+    expect(mcp_tool(name: "edit_game", id: game.public_id, preferred_system: "snes")).to eq("code" => "invalid_input")
+    expect(mcp_tool(name: "edit_game", id: game.public_id, preferred_system: "atari2600")).to include("preferred_system" => "atari2600")
+    get path, headers: { "If-None-Match" => etag }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body).to include("preferred_system" => "atari2600")
+
+    expect(mcp_tool(name: "remove_release", release_id: nes.id)).to include("id" => nes.id)
+    expect(game.reload.preferred_system).to eq("atari2600")
+    expect(mcp_tool(name: "remove_release", release_id: atari.id)).to include("id" => atari.id)
+    expect(mcp_tool(name: "get_game", id: game.public_id)).to include("preferred_system" => nil)
+  end
+
   it "keeps the previous preference when the proposed replacement cannot be saved" do
     original = create(:release, preferred: true)
     replacement = create(:release, game: original.game)
