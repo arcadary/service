@@ -18,7 +18,7 @@ class CatalogEditService
     end
   end
 
-  def self.move_file(sha1:, release_id:, note: nil)
+  def self.move_file(sha1:, release_id:, note: nil, disk_number: nil)
     CatalogFile.transaction do
       file = CatalogService.file(sha1: sha1)
       target = CatalogService.release(id: release_id)
@@ -28,7 +28,7 @@ class CatalogEditService
         raise Video::TargetMismatch
       end
 
-      file.update!(release: target, note: note || file.note)
+      file.update!(release: target, note: note || file.note, disk_number: disk_number)
       file
     end
   end
@@ -83,11 +83,16 @@ class CatalogEditService
 
   def self.save_release(release:, attributes:)
     release.assign_attributes(merge_input_overrides(attributes: attributes, current: release.input_overrides))
+    previous_count, next_count = release.disk_count_change_to_be_saved
+    renumber_files = release.persisted? && previous_count.nil? != next_count.nil?
     if release.preferred?
       previous = Release.where(game_id: release.game_id, system: release.system, preferred: true).where.not(id: release.id).first
       previous&.update!(preferred: false)
     end
     release.save!
+    if renumber_files
+      release.files.each { |file| file.update!(disk_number: next_count && 1) }
+    end
     release
   end
   private_class_method :save_release
@@ -99,9 +104,21 @@ class CatalogEditService
   end
   private_class_method :merge_input_overrides
 
-  def self.add_file(release_id:, sha1:, status:, note:, size: nil)
-    release = CatalogService.release(id: release_id)
-    release.files.create!(sha1: sha1, status: status, note: note, size: size, source: "admin")
+  def self.add_file(release_id:, sha1:, status:, note:, size: nil, disk_number: nil)
+    CatalogFile.transaction do
+      release = CatalogService.release(id: release_id)
+      release.files.create!(sha1: sha1, status: status, note: note, size: size, source: "admin", disk_number: disk_number)
+    end
+  end
+
+  def self.set_file_disk_number(release_id:, sha1:, disk_number:)
+    CatalogFile.transaction do
+      file = CatalogService.file(sha1: sha1)
+      raise InvalidInput if file.release_id != release_id
+
+      file.update!(disk_number: disk_number)
+      file
+    end
   end
 
   def self.set_file_status(release_id:, sha1:, status:)

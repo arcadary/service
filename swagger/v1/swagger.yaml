@@ -275,6 +275,12 @@ paths:
                                 enum:
                                 - verified
                                 - unverified
+                              disk_number:
+                                type: integer
+                                minimum: 1
+                                maximum: 20
+                                description: The file's disk slot in a multi-disk
+                                  Amiga release, numbered from 1.
                         verification:
                           type: object
                           additionalProperties: false
@@ -559,6 +565,18 @@ paths:
                             release: a500-1.3 (A500, Kickstart 1.3), a500plus-2.04
                             (A500+, Kickstart 2.04) or a1200-3.1 (A1200, Kickstart
                             3.1).'
+                        disk_count:
+                          type: integer
+                          minimum: 2
+                          maximum: 20
+                          description: Number of disks in a multi-disk Amiga release.
+                        amiga_drive_count:
+                          type: integer
+                          minimum: 2
+                          maximum: 4
+                          description: Confirmed simultaneous floppy drives for a
+                            multi-disk Amiga release. Must equal the smaller of disk_count
+                            and 4. Omit for one drive.
                         controls:
                           type: array
                           maxItems: 9
@@ -597,21 +615,47 @@ paths:
                           minItems: 1
                           description: Guidance for this release. When present, replaces
                             the game's controls for this release.
-                      oneOf:
-                      - required:
-                        - kickstart
-                        properties:
-                          system:
-                            enum:
-                            - amiga
-                      - not:
-                          anyOf:
-                          - required:
-                            - kickstart
-                          - properties:
-                              system:
-                                enum:
-                                - amiga
+                      allOf:
+                      - oneOf:
+                        - required:
+                          - kickstart
+                          properties:
+                            system:
+                              enum:
+                              - amiga
+                        - not:
+                            anyOf:
+                            - required:
+                              - kickstart
+                            - properties:
+                                system:
+                                  enum:
+                                  - amiga
+                      - oneOf:
+                        - required:
+                          - disk_count
+                          properties:
+                            system:
+                              enum:
+                              - amiga
+                            files:
+                              type: array
+                              items:
+                                required:
+                                - disk_number
+                        - not:
+                            anyOf:
+                            - required:
+                              - disk_count
+                            - required:
+                              - amiga_drive_count
+                          properties:
+                            files:
+                              type: array
+                              items:
+                                not:
+                                  required:
+                                  - disk_number
                   pictures:
                     type: array
                     items:

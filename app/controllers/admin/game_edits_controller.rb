@@ -1,6 +1,6 @@
 module Admin
   class GameEditsController < BaseController
-    ADD_FILE = %i[sha1 status note size move_conflict].freeze
+    ADD_FILE = %i[sha1 status note size disk_number move_conflict].freeze
 
     rescue_from Game::NotFound, with: :show_not_found
     rescue_from GameEditorService::StaleDraft, with: :show_stale_draft
@@ -45,7 +45,7 @@ module Admin
           facts: GameEditorService::FACTS, titles: [ :language, :title ], preferred_releases: {},
           controller_profile: [ :system, :name, { bindings: ControllerProfile::PAD_INPUTS.keys, release_ids: [] } ],
           new_release: [ :system, *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE } ],
-          releases: [ *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE, moves: [ :destination ], input_overrides: InputOverrides.settings.keys } ],
+          releases: [ *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE, moves: [ :destination, :disk_number ], input_overrides: InputOverrides.settings.keys } ],
           pictures: [ :position, :remove ],
           videos: [ :title, :position, :chapters, :is_sample ]
         ).to_h.deep_symbolize_keys

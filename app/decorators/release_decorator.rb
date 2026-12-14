@@ -2,13 +2,21 @@ class ReleaseDecorator
   def self.decorate(release)
     release.slice(:system, :region, :revision, :label, :year, :publisher, :preferred).merge(
       "input_overrides" => release.input_overrides.merge(release.controller_profile&.bindings || {}),
-      "files" => release.files.map { |file| file.slice(:sha1, :status) },
+      "files" => release.files.map { |file| decorate_file(file) },
       "verification" => Release::VERIFICATION_LAYERS.transform_values { |layer| verification(release: release, layer: layer) }.stringify_keys,
       "recorded_video_ids" => release.files.flat_map { |file| file.videos.map(&:public_id) },
       "recordings" => release.recordings.map { |recording| RecordingDecorator.reference(recording) }
     ).tap do |document|
       document["controls"] = release.controls if release.controls.present?
       document["kickstart"] = release.kickstart if release.kickstart
+      document["disk_count"] = release.disk_count if release.disk_count
+      document["amiga_drive_count"] = release.amiga_drive_count if release.amiga_drive_count
+    end
+  end
+
+  def self.decorate_file(file)
+    file.slice(:sha1, :status).tap do |document|
+      document["disk_number"] = file.disk_number if file.disk_number
     end
   end
 

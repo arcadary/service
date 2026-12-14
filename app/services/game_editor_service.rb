@@ -4,7 +4,7 @@ class GameEditorService
   class FileConflict < StandardError; end
 
   FACTS = %i[title developer genre players about impact significance].freeze
-  RELEASE_FIELDS = %i[dat_name region revision label year publisher kickstart].freeze
+  RELEASE_FIELDS = %i[dat_name region revision label year publisher kickstart disk_count amiga_drive_count].freeze
   TEXT_LIMIT = 300
   LINE_LIMIT = 3
   WHY_TEXT_LIMIT = 360
@@ -236,7 +236,7 @@ class GameEditorService
         file = release.files.find_by(id: id.to_s)
         raise CatalogFile::NotFound unless file
 
-        move_file(file: file, to: move[:destination])
+        move_file(file: file, to: move[:destination], disk_number: integer(value: move[:disk_number], label: "Disk number"))
       end
     end
 
@@ -255,29 +255,30 @@ class GameEditorService
 
     def add_file(release:, input:)
       sha1 = input.fetch(:sha1).strip.downcase
+      disk_number = integer(value: input[:disk_number], label: "Disk number")
       existing = CatalogFile.find_by(sha1: sha1)
       if existing
         owner = "#{existing.release.game.title} · #{existing.release.dat_name}"
         if existing.release_id != release.id && input[:move_conflict] == "1"
-          move_file(file: existing, to: release.id)
+          move_file(file: existing, to: release.id, disk_number: disk_number)
         else
           raise FileConflict, "This SHA-1 belongs to #{owner} (release #{existing.release_id})."
         end
       else
         file = CatalogEditService.add_file(release_id: release.id, sha1: sha1, status: input[:status],
-          note: input[:note].to_s.strip, size: integer(value: input[:size], label: "File size"))
+          note: input[:note].to_s.strip, size: integer(value: input[:size], label: "File size"), disk_number: disk_number)
         @changes << Change.new(label: "Add SHA-1 to #{release.dat_name}", before: nil,
-          after: [ file.sha1, file.status, file.note, ("#{file.size} bytes" if file.size) ].compact.join(" · "))
+          after: [ file.sha1, file.status, file.note, ("Disk #{file.disk_number}" if file.disk_number), ("#{file.size} bytes" if file.size) ].compact.join(" · "))
         @checksums << sha1
       end
     end
 
-    def move_file(file:, to:)
+    def move_file(file:, to:, disk_number:)
       target = CatalogService.release(id: integer(value: to, label: "Destination release"))
       return if target.id == file.release_id
 
       source = file.release
-      CatalogEditService.move_file(sha1: file.sha1, release_id: target.id)
+      CatalogEditService.move_file(sha1: file.sha1, release_id: target.id, disk_number: disk_number)
       @game_ids.concat([ source.game.public_id, target.game.public_id ])
       @checksums << file.sha1
       @changes << Change.new(label: "Move #{file.sha1}", before: "#{source.game.title} · #{source.dat_name}",
@@ -344,7 +345,7 @@ class GameEditorService
         next if record.public_send(field).to_s == value
 
         text = value.strip.presence
-        text = integer(value: text, label: field.to_s.humanize) if %i[players year position].include?(field)
+        text = integer(value: text, label: field.to_s.humanize) if %i[players year position disk_count amiga_drive_count].include?(field)
         attributes[field] = text unless record.public_send(field) == text
       end
     end

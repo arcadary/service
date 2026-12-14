@@ -196,6 +196,19 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(release.reload.input_overrides).to eq({})
   end
 
+  it "publishes the disk count and first disk of a multi-disk Amiga release together" do
+    sha1 = "9" * 40
+    review(new_release: { system: "amiga", dat_name: "Orbit Quest (Europe)", disk_count: "2", amiga_drive_count: "2",
+      add_file: { sha1: sha1, status: "unverified", note: "First disk", disk_number: "1" } })
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("Disk count", "Amiga drive count", "Disk 1")
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    disk = CatalogService.file(sha1: sha1)
+    expect(disk.disk_number).to eq(1)
+    expect(disk.release).to have_attributes(disk_count: 2, amiga_drive_count: 2)
+  end
+
   it "offers a required Kickstart for an existing Amiga release" do
     amiga = create(:release, game: game, system: "amiga", kickstart: "a500-1.3")
     get admin_game_path(game.public_id, tab: "releases"), headers: headers
