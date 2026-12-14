@@ -13,7 +13,7 @@ module InputOverrides
       "remove_sprite_limit" => { label: "Remove sprite limit", values: { "enabled" => "On (reduce sprite flicker)" } }
     },
     "amiga" => {
-      "start_action" => { label: "Action on a tap of Start", values: { "mouse_left" => "Left mouse click" } }
+      "start_action" => { label: "Action on a tap of Start", values: { "mouse_left" => "Left mouse click", "space" => "Space" } }
     },
     "c64" => {
       "joystick_port" => { label: "Player 1 joystick port", values: { "port_1" => "Port 1", "port_2" => "Port 2" } },

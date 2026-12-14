@@ -403,6 +403,9 @@ RSpec.describe "Catalog curation over MCP", type: :request do
       expect(mcp_tool(name: "edit_release", id: europe.id, input_overrides: click)).to eq("code" => "invalid_input")
       get "/v1/games/#{game.public_id}.json"
       expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to contain_exactly(click, {}, {})
+      space = { "start_action" => "space" }
+      expect(mcp_tool(name: "edit_release", id: amiga.id, input_overrides: space)).to include("input_overrides" => space)
+      expect(mcp_tool(name: "edit_release", id: europe.id, input_overrides: space)).to eq("code" => "invalid_input")
       expect(mcp_tool(name: "edit_release", id: amiga.id, input_overrides: { start_action: nil }))
         .to include("input_overrides" => {})
     end
