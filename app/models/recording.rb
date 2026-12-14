@@ -3,9 +3,17 @@ class Recording < ApplicationRecord
 
   PUBLIC_ID = /\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/
   CORES_BY_SYSTEM = { "nes" => "Mesen", "snes" => "bsnes", "gb" => "SameBoy", "gbc" => "SameBoy",
-                      "atari2600" => "tia", "atari7800" => "ProSystem", "c64" => "VICE x64sc" }.freeze
+                      "atari2600" => "tia", "atari7800" => "ProSystem", "c64" => "VICE x64sc", "amiga" => "PUAE" }.freeze
   C64_INPUT_SETTINGS = InputOverrides.settings(system: "c64").slice("joystick_port", "video_standard", "start_key").freeze
   INPUT_OVERRIDES_SCHEMA = InputOverrides.schema(settings: C64_INPUT_SETTINGS).freeze
+  AMIGA_SETUP_SCHEMA = {
+    type: "object", additionalProperties: false, required: %w[kickstart disk_sha1s],
+    properties: {
+      kickstart: { type: "string", enum: Release::KICKSTARTS.keys },
+      disk_sha1s: { type: "array", minItems: 1, maxItems: Release::MAX_AMIGA_DRIVE_COUNT, uniqueItems: true,
+        items: { type: "string", pattern: "^[0-9a-f]{40}$" } }
+    }
+  }.freeze
   SAMEBOY_MODELS_BY_SYSTEM = { "gb" => "Game Boy", "gbc" => "Game Boy Color" }.freeze
   CORE_VERSION = /\A[0-9A-Za-z](?:[0-9A-Za-z.+-]| (?=[0-9A-Za-z])){0,31}\z/
   FILE_BYTES = 4.megabytes
@@ -25,6 +33,11 @@ class Recording < ApplicationRecord
   validates :inputs, :checkpoints, :uploader, presence: true
   validate :source_matches_video
   validate :supported_input_overrides
+  validate :valid_amiga_setup
+
+  scope :using_amiga_disk, ->(sha1) {
+    where("EXISTS (SELECT 1 FROM json_each(recordings.amiga_setup, '$.disk_sha1s') WHERE value = ?)", sha1)
+  }
 
   private
     def supported_input_overrides
@@ -32,6 +45,16 @@ class Recording < ApplicationRecord
       return if core_name == CORES_BY_SYSTEM.fetch("c64") && JSONSchemer.schema(INPUT_OVERRIDES_SCHEMA).valid?(input_overrides)
 
       errors.add(:input_overrides, :invalid)
+    end
+
+    def valid_amiga_setup
+      if release&.system == "amiga"
+        return if JSONSchemer.schema(AMIGA_SETUP_SCHEMA).valid?(amiga_setup) && amiga_setup.fetch("disk_sha1s").first == file&.sha1
+      elsif amiga_setup.nil?
+        return
+      end
+
+      errors.add(:amiga_setup, :invalid)
     end
 
     def source_matches_video

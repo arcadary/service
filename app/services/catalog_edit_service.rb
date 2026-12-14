@@ -24,7 +24,7 @@ class CatalogEditService
       target = CatalogService.release(id: release_id)
       raise InvalidInput if file.release_id == target.id
       raise CatalogFile::Shared if file.shared_disks.exists?
-      raise CatalogFile::HasRecordings if file.recordings.exists?
+      check_recorded_file(file: file)
       if file.videos.exists? && (file.release.game_id != target.game_id || file.release.system != target.system)
         raise Video::TargetMismatch
       end
@@ -39,12 +39,19 @@ class CatalogEditService
       file = CatalogService.file(sha1: sha1)
       raise CatalogFile::HasVideos if file.videos.exists?
       raise CatalogFile::Shared if file.shared_disks.exists?
-      raise CatalogFile::HasRecordings if file.recordings.exists?
+      check_recorded_file(file: file)
       raise CatalogFile::LastFile unless file.release.files.where.not(id: file.id).exists?
 
       file.destroy!
     end
   end
+
+  def self.check_recorded_file(file:)
+    if file.recordings.exists? || (file.release.system == "amiga" && Recording.using_amiga_disk(file.sha1).exists?)
+      raise CatalogFile::HasRecordings
+    end
+  end
+  private_class_method :check_recorded_file
 
   def self.remove_release(release_id:)
     Release.transaction do
@@ -87,7 +94,11 @@ class CatalogEditService
     release.assign_attributes(merge_input_overrides(attributes: attributes.except(:shared_disks), current: release.input_overrides))
     if attributes.key?(:shared_disks)
       files = resolve_shared_disks(release: release, entries: attributes.fetch(:shared_disks))
-      release.shared_disks.reject { |disk| files.include?(disk.file) }.each(&:destroy!)
+      release.shared_disks.reject { |disk| files.include?(disk.file) }.each do |disk|
+        raise CatalogFile::HasRecordings if release.recordings.using_amiga_disk(disk.sha1).exists?
+
+        disk.destroy!
+      end
       added_files = files - release.shared_disks.reload.map(&:file)
     end
     previous_count, next_count = release.disk_count_change_to_be_saved
@@ -149,8 +160,11 @@ class CatalogEditService
     CatalogFile.transaction do
       file = CatalogService.file(sha1: sha1)
       raise InvalidInput if file.release_id != release_id
+      if file.disk_number != disk_number
+        raise CatalogFile::Shared if file.shared_disks.exists?
 
-      raise CatalogFile::Shared if file.disk_number != disk_number && file.shared_disks.exists?
+        check_recorded_file(file: file)
+      end
 
       file.update!(disk_number: disk_number)
       file

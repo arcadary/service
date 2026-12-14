@@ -13,6 +13,18 @@ class RecordingService
     "vice_joyport" => [ "joystick_port", { "1" => "port_1", "2" => "port_2" } ],
     "vice_c64_model" => [ "video_standard", { "C64 PAL" => "pal", "C64 NTSC" => "ntsc" } ]
   }.freeze
+  AMIGA_PROFILES = {
+    [ "A500", "kick34005.A500" ] => "a500-1.3",
+    [ "A500PLUS", "kick37175.A500" ] => "a500plus-2.04",
+    [ "A1200OG", "kick40068.A1200" ] => "a1200-3.1"
+  }.freeze
+  AMIGA_REPLAY_DEFAULTS = {
+    "puae_video_standard" => "PAL", "puae_video_resolution" => "lores", "puae_floppy_sound" => "85",
+    "puae_floppy_sound_type" => "internal", "puae_floppy_sound_empty_mute" => "enabled",
+    "puae_floppy_write_protection" => "disabled", "puae_floppy_write_redirect" => "disabled",
+    "puae_use_whdload" => "disabled", "puae_use_boot_hd" => "disabled", "puae_mapper_r3" => "TOGGLE_VKBD",
+    "puae_mapper_start" => "---", "puae_mapper_select" => "---"
+  }.freeze
 
   def self.find_by(public_id:)
     raise Recording::NotFound unless Recording::PUBLIC_ID.match?(public_id)
@@ -35,6 +47,7 @@ class RecordingService
     UploadService.use(upload_id: upload_id, kind: "recording", uploader: uploader) do |upload|
       attributes = parse(bytes: staged(upload: upload), target_system: release.system)
       Recording.transaction do
+        validate_amiga_target!(setup: attributes.fetch(:amiga_setup), release: release, file: file) if release.system == "amiga"
         Recording.where(video: video, release: release).destroy_all
         Recording.create!(video: video, release: release, file: file, uploader: upload.uploader, **attributes)
       end
@@ -66,9 +79,10 @@ class RecordingService
     raise Video::TargetMismatch if target_system && system != target_system
     reject!("unsupported_core") unless core_name == expected_core && core_version?(core_version)
     options = source["options"]
+    amiga_setup = amiga_setup(source: source) if system == "amiga"
     input_overrides = if system == "c64"
       c64_input_overrides(options: options, start_key: source["startKey"])
-    elsif [ nil, {} ].include?(options) ||
+    elsif amiga_setup || [ nil, {} ].include?(options) ||
         (expected_core == "SameBoy" && options == { "sameboy_model" => Recording::SAMEBOY_MODELS_BY_SYSTEM.fetch(system) })
       {}
     else
@@ -84,8 +98,50 @@ class RecordingService
     attributes = { core_name: core_name, core_version: core_version, video_start: video_start,
       frames: checkpoints.last.fetch("frame"), inputs: merged_inputs(chapters: chapters), checkpoints: checkpoints }
     attributes[:input_overrides] = input_overrides if input_overrides.present?
+    attributes[:amiga_setup] = amiga_setup if amiga_setup
     attributes
   end
+
+  def self.amiga_setup(source:)
+    disks = source.fetch("disks", [])
+    reject!("invalid_recording_file") unless disks.is_a?(Array) && disks.all? { |disk| disk.is_a?(Hash) }
+    disk_sha1s = [ source["gameSha1"], *disks.map { |disk| disk["sha1"] } ]
+
+    options = source["options"]
+    reject!("unsupported_options") unless source["startKey"].nil? && (options.nil? || options.is_a?(Hash))
+    options ||= {}
+    profile = options.values_at("puae_model", "puae_kickstart")
+    kickstart = profile == [ nil, nil ] ? Release::DEFAULT_AMIGA_KICKSTART : AMIGA_PROFILES[profile]
+    reject!("unsupported_options") unless kickstart
+
+    multidrive = options["puae_floppy_multidrive"]
+    if options.key?("puae_floppy_multidrive")
+      valid = disk_sha1s.size == 1 ? %w[disabled enabled] : %w[enabled]
+      reject!("unsupported_options") unless valid.include?(multidrive)
+    end
+    expected = AMIGA_REPLAY_DEFAULTS.merge(options.slice("puae_model", "puae_kickstart", "puae_floppy_multidrive"))
+    reject!("unsupported_options") unless options.all? { |name, value| expected[name] == value && expected.key?(name) }
+
+    setup = { "kickstart" => kickstart, "disk_sha1s" => disk_sha1s }
+    reject!("invalid_recording_file") unless JSONSchemer.schema(Recording::AMIGA_SETUP_SCHEMA).valid?(setup)
+    setup
+  end
+  private_class_method :amiga_setup
+
+  def self.validate_amiga_target!(setup:, release:, file:)
+    hashes = setup.fetch("disk_sha1s")
+    unless setup.fetch("kickstart") == release.kickstart && hashes.first == file.sha1 &&
+        hashes.size == (release.disk_count || 1) && hashes.size == (release.amiga_drive_count || 1)
+      raise Video::TargetMismatch
+    end
+    return unless release.disk_count
+
+    own_slots = release.files.where(sha1: hashes).pluck(:sha1, :disk_number)
+    shared_slots = release.shared_disks.joins(:file).where(files: { sha1: hashes }).pluck("files.sha1", "files.disk_number")
+    slots = (own_slots + shared_slots).to_h
+    raise Video::TargetMismatch unless hashes.each_with_index.all? { |sha1, index| slots[sha1] == index + 1 }
+  end
+  private_class_method :validate_amiga_target!
 
   def self.c64_input_overrides(options:, start_key:)
     reject!("unsupported_options") unless options.nil? || options.is_a?(Hash)

@@ -384,6 +384,27 @@ paths:
                                 type: string
                               video_id:
                                 type: string
+                              amiga_setup:
+                                type: object
+                                additionalProperties: false
+                                required:
+                                - kickstart
+                                - disk_sha1s
+                                properties:
+                                  kickstart:
+                                    type: string
+                                    enum:
+                                    - a500-1.3
+                                    - a500plus-2.04
+                                    - a1200-3.1
+                                  disk_sha1s:
+                                    type: array
+                                    minItems: 1
+                                    maxItems: 4
+                                    uniqueItems: true
+                                    items:
+                                      type: string
+                                      pattern: "^[0-9a-f]{40}$"
                         input_overrides:
                           type: object
                           additionalProperties: false
@@ -2660,6 +2681,27 @@ paths:
                         - f6
                         - f7
                         - f8
+                  amiga_setup:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - kickstart
+                    - disk_sha1s
+                    properties:
+                      kickstart:
+                        type: string
+                        enum:
+                        - a500-1.3
+                        - a500plus-2.04
+                        - a1200-3.1
+                      disk_sha1s:
+                        type: array
+                        minItems: 1
+                        maxItems: 4
+                        uniqueItems: true
+                        items:
+                          type: string
+                          pattern: "^[0-9a-f]{40}$"
         '304':
           description: conditional request matched
           headers:

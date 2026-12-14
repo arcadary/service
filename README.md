@@ -108,7 +108,8 @@ the video files.
 
 A recording stores a playthrough video's inputs for the player's own copy.
 The service accepts `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy and Game Boy Color,
-`tia` for Atari 2600, `ProSystem` for Atari 7800 and `VICE x64sc` for C64. The recording, video and
+`tia` for Atari 2600, `ProSystem` for Atari 7800, `VICE x64sc` for C64 and
+`PUAE` for Amiga. The recording, video and
 release must match by system. The recorder's `gameboy` key maps to the catalog's
 `gb`. Recordings may omit the SameBoy model or specify the launcher model for
 their system, `{"sameboy_model":"Game Boy"}` for `gb` or
@@ -124,6 +125,12 @@ chapter with the `frame` count reached and the `picture_sha1` of the picture
 at that frame. A recording never changes under its ID. Replacing it publishes
 a new ID and the old one returns 404. For C64, `input_overrides` carries any
 joystick port, video standard and Start key specified by the recording.
+
+Amiga recordings add `amiga_setup` to both the release's recording reference and
+the recording document. It gives the `kickstart` profile and `disk_sha1s` in drive
+order starting at DF0. Each checksum covers the whole ADF. A recording supports one
+disk or up to four disks mounted together from power-on. The launcher needs all of
+those exact copies.
 
 A game's `title` is its main title. `titles` maps ISO 639-1 language codes to
 its titles in other languages, such as `{"ja": "Akumajō Dracula"}`, and is `{}`

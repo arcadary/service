@@ -177,6 +177,14 @@ recordings as `{id, release_id, sha1, core_version, frames}`. Use
 `remove_recording` with that `id` as `recording_id` to withdraw one.
 Removing a video removes its recordings.
 
+For an Amiga recording, supply the boot disk's whole ADF SHA-1 in `gameSha1` and
+each additional disk's SHA-1 in the `disks` array, starting at disk 2. Use PUAE
+in PAL mode with a supported model and its matching Kickstart. The service ignores
+the local media paths. Attach the recording using the boot disk SHA-1. The hashes
+must match the release's disk slots and each disk must be mounted from power-on.
+The release's recording reference and recording document both expose the captured
+`amiga_setup` independently of later catalog profile and file preferences.
+
 Find a screenshot or poster by `id` and `review_status` in `list_screenshots`.
 Use `pending` to identify a picture awaiting review. A null status means the
 picture is outside the review queue. Pass its ID as `picture_id` to

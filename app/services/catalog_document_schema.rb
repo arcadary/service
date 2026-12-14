@@ -28,10 +28,11 @@ module CatalogDocumentSchema
     width: INTEGER, height: INTEGER, licence: TEXT, url: TEXT).freeze
   VIDEO = object(id: TEXT, system: TEXT, kind: { type: "string", enum: Video::KINDS }, title: TEXT, position: INTEGER,
     is_sample: { type: "boolean" }, duration: INTEGER, chapters: array(object(start: { type: "number" }, title: TEXT, url: TEXT))).freeze
-  RECORDING_REFERENCE = object(id: TEXT, video_id: TEXT).freeze
-  RECORDING = object(optional: %w[input_overrides], id: TEXT, video_id: TEXT, core: object(name: TEXT, version: TEXT), video_start: INTEGER, frames: INTEGER,
+  RECORDING_REFERENCE = object(optional: %w[amiga_setup], id: TEXT, video_id: TEXT, amiga_setup: Recording::AMIGA_SETUP_SCHEMA).freeze
+  RECORDING = object(optional: %w[input_overrides amiga_setup], id: TEXT, video_id: TEXT, core: object(name: TEXT, version: TEXT), video_start: INTEGER, frames: INTEGER,
     inputs: array({ type: "array", items: INTEGER, minItems: 2, maxItems: 2 }),
-    checkpoints: array(object(frame: INTEGER, picture_sha1: SHA1)), input_overrides: Recording::INPUT_OVERRIDES_SCHEMA).freeze
+    checkpoints: array(object(frame: INTEGER, picture_sha1: SHA1)), input_overrides: Recording::INPUT_OVERRIDES_SCHEMA,
+    amiga_setup: Recording::AMIGA_SETUP_SCHEMA).freeze
   VERIFICATION = object(status: { type: "string", enum: Release::VERIFICATION_STATUSES }, reason: NULL_TEXT,
     core_version: NULL_TEXT, tested_at: NULL_TEXT.merge(format: "date-time")).freeze
   KICKSTART = { type: "string", enum: Release::KICKSTARTS.keys, description: "Required Amiga model and Kickstart for the release: a500-1.3 (A500, Kickstart 1.3), a500plus-2.04 (A500+, Kickstart 2.04) or a1200-3.1 (A1200, Kickstart 3.1)." }.freeze
