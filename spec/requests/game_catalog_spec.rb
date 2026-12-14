@@ -80,6 +80,7 @@ RSpec.describe "Public game catalog", type: :request do
         before do
           file.release.update!(year: 1990)
           create(:release, game: game, year: 1988, preferred: true, machine_status: "works", controls: controls)
+          create(:release, game: game, system: "amiga", kickstart: "a500-1.3")
           game.update!(preferred_system: "nes")
           published_recording(file: file)
           upload_screenshot(release: file.release, kind: "poster", bytes: png(width: 2, height: 3))
@@ -92,14 +93,15 @@ RSpec.describe "Public game catalog", type: :request do
         run_test! do
           expect(response.parsed_body).to include("year" => 1988, "preferred_system" => "nes", "cover_picture" => include("system" => nil, "kind" => "poster"), "controls" => [])
           expect(response.parsed_body.dig("releases", 1, "verification", "steam_machine", "status")).to eq("works")
-          expect(response.parsed_body.fetch("releases").pluck("preferred")).to eq([ false, true ])
-          expect(response.parsed_body.fetch("releases").pluck("controls")).to eq([ nil, controls ])
-          expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to eq([ {}, {} ])
+          expect(response.parsed_body.fetch("releases").pluck("preferred")).to eq([ false, true, false ])
+          expect(response.parsed_body.fetch("releases").pluck("controls")).to eq([ nil, controls, nil ])
+          expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to eq([ {}, {}, {} ])
+          expect(response.parsed_body.fetch("releases").pluck("kickstart")).to eq([ nil, nil, "a500-1.3" ])
           expect(response.parsed_body.fetch("pictures")).to match([ include("system" => nil, "kind" => "landscape", "position" => 0, "width" => 16, "height" => 9),
             include("system" => nil, "kind" => "poster", "position" => 0, "width" => 2, "height" => 3) ])
           expect(response.parsed_body.fetch("videos").sole).to include("title" => "Full run", "duration" => 3)
           expect(response.parsed_body.fetch("releases").pluck("recordings")).to eq(
-            [ [ { "id" => Recording.sole.public_id, "video_id" => Video.sole.public_id } ], [] ])
+            [ [ { "id" => Recording.sole.public_id, "video_id" => Video.sole.public_id } ], [], [] ])
           expect(response.headers["ETag"]).to match(/\A"[^"]+"\z/)
           expect(response.headers["Last-Modified"]).to eq(game.reload.updated_at.httpdate)
           expect(response.headers["Cache-Control"].split(", ").sort).to eq(%w[max-age=0 public s-maxage=86400])

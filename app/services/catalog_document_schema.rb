@@ -26,10 +26,17 @@ module CatalogDocumentSchema
     checkpoints: array(object(frame: INTEGER, picture_sha1: SHA1)), input_overrides: Recording::INPUT_OVERRIDES_SCHEMA).freeze
   VERIFICATION = object(status: { type: "string", enum: Release::VERIFICATION_STATUSES }, reason: NULL_TEXT,
     core_version: NULL_TEXT, tested_at: NULL_TEXT.merge(format: "date-time")).freeze
-  RELEASE = object(optional: %w[controls], system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
+  KICKSTART = { type: "string", enum: Release::KICKSTARTS.keys, description: "Required Kickstart for the Amiga release." }.freeze
+  AMIGA_KICKSTART_RULE = { oneOf: [
+    { required: %w[kickstart], properties: { system: { enum: %w[amiga] } } },
+    { not: { anyOf: [ { required: %w[kickstart] }, { properties: { system: { enum: %w[amiga] } } } ] } }
+  ] }.freeze
+  RELEASE = object(optional: %w[controls kickstart], system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
     preferred: { type: "boolean" }, files: array(FILE), verification: object(emulator: VERIFICATION, steam_machine: VERIFICATION, steam_deck: VERIFICATION),
     recorded_video_ids: array(TEXT), recordings: array(RECORDING_REFERENCE), input_overrides: InputOverrides.schema(settings: InputOverrides.settings.merge(ControllerProfile::SETTINGS)),
-    controls: Release::CONTROLS_SCHEMA.merge(minItems: 1, description: "Guidance for this release. When present, replaces the game's controls for this release.")).freeze
+    kickstart: KICKSTART,
+    controls: Release::CONTROLS_SCHEMA.merge(minItems: 1, description: "Guidance for this release. When present, replaces the game's controls for this release."))
+    .merge(AMIGA_KICKSTART_RULE).freeze
   PREFERRED_SYSTEM = { type: [ "string", "null" ], enum: [ *Release::SYSTEMS.keys, nil ] }.freeze
   GAME = object(id: TEXT, title: TEXT, titles: Game::TITLES_SCHEMA.except(:propertyNames), preferred_system: PREFERRED_SYSTEM, developer: NULL_TEXT, genre: NULL_TEXT, players: NULL_NUMBER, about: NULL_TEXT,
     impact: NULL_TEXT, significance: NULL_TEXT, year: NULL_NUMBER, cover_picture: PICTURE.merge(type: [ "object", "null" ]),

@@ -109,7 +109,7 @@ RSpec.describe "Catalog media over MCP", type: :request do
 
   %w[ps1 amiga].each do |system|
     it "publishes #{system} media from a registered disk image" do
-      file = create(:catalog_file, release: create(:release, system: system))
+      file = create(:catalog_file, release: create(:release, system: system, kickstart: system == "amiga" ? "a500-1.3" : nil))
       release = file.release
       screenshot = confirmed_screenshot(bytes: png(width: 640, height: 480))
       picture = mcp_tool(name: "upload_screenshot", upload_id: screenshot.public_id, release_id: release.id,

@@ -11,6 +11,8 @@ class Release < ApplicationRecord
   LAYER_LABELS = { "emulator" => "Emulator", "machine" => "Steam Machine", "deck" => "Steam Deck" }.freeze
 
   C64_KEYBOARD = "c64-keyboard".freeze
+  DEFAULT_AMIGA_KICKSTART = "a500-1.3".freeze
+  KICKSTARTS = { DEFAULT_AMIGA_KICKSTART => "A500 Kickstart 1.3" }.freeze
   CONTROLS_SCHEMA = ControlGuidance::EDIT_SCHEMA.deep_merge(items: { properties: {
     button: { enum: [ *ControlGuidance::BUTTONS, C64_KEYBOARD ] }
   } }).freeze
@@ -25,6 +27,8 @@ class Release < ApplicationRecord
   validates :system, format: { with: /\A[a-z0-9]+\z/ }
   validates :dat_name, presence: true, uniqueness: { scope: :system }
   validates :year, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  validates :kickstart, inclusion: { in: KICKSTARTS.keys }, if: -> { system == "amiga" }
+  validates :kickstart, inclusion: { in: [ nil ] }, unless: -> { system == "amiga" }
   VERIFICATION_LAYERS.each_value do |layer|
     validates "#{layer}_status", inclusion: { in: VERIFICATION_STATUSES }
     validates "#{layer}_reason", presence: true, if: -> { public_send("#{layer}_status") == "attention" }

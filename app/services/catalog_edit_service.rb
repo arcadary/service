@@ -6,6 +6,7 @@ class CatalogEditService
   end
 
   def self.create_release(game_id:, attributes:, first_file: nil)
+    attributes = attributes.reverse_merge(kickstart: Release::DEFAULT_AMIGA_KICKSTART) if attributes[:system] == "amiga"
     Release.transaction do
       release = CatalogService.game(public_id: game_id).releases.build
       save_release(release: release, attributes: attributes)

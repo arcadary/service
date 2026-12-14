@@ -264,6 +264,35 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(mcp_tool(name: "edit_release", id: nes.id, input_overrides: { true_drive_emulation: "enabled" })).to eq("code" => "invalid_input")
   end
 
+  it "publishes the required Kickstart on Amiga releases and preserves it when editing other metadata" do
+    game = create(:game)
+    create(:release, game: game, system: "nes")
+    release = mcp_tool(name: "create_release", game_id: game.public_id, system: "amiga", dat_name: "Disk revision",
+      sha1: "d" * 40, status: "unverified")
+    expect(release).to include("kickstart" => "a500-1.3")
+    expect(mcp_tool(name: "get_release", sha1: "d" * 40)).to include("kickstart" => "a500-1.3")
+    expect(mcp_tool(name: "edit_release", id: release.fetch("id"), kickstart: "a500-1.3")).to include("kickstart" => "a500-1.3")
+    expect(mcp_tool(name: "edit_release", id: release.fetch("id"), year: 1989)).to include("kickstart" => "a500-1.3")
+
+    get "/v1/games/#{game.public_id}.json"
+    releases = response.parsed_body.fetch("releases").index_by { |row| row.fetch("system") }
+    expect(releases.fetch("amiga")).to include("kickstart" => "a500-1.3")
+    expect(releases.fetch("nes")).not_to have_key("kickstart")
+  end
+
+  it "rejects clearing or setting an unsupported Kickstart and assigning it to another system" do
+    amiga = create(:release, system: "amiga", kickstart: "a500-1.3")
+    nes = create(:release, system: "nes")
+
+    expect(mcp_tool(name: "create_release", game_id: amiga.game.public_id, system: "amiga", dat_name: "Cleared disk revision",
+      sha1: "d" * 40, status: "unverified", kickstart: nil)).to eq("code" => "invalid_input")
+    expect(mcp_tool(name: "edit_release", id: amiga.id, kickstart: nil)).to eq("code" => "invalid_input")
+    expect(mcp_tool(name: "edit_release", id: amiga.id, kickstart: "a500-3.1")).to eq("code" => "invalid_input")
+    expect(mcp_tool(name: "edit_release", id: nes.id, kickstart: "a500-1.3")).to eq("code" => "invalid_input")
+    expect(amiga.reload.kickstart).to eq("a500-1.3")
+    expect(nes.reload.kickstart).to be_nil
+  end
+
   describe "release-specific controls for Tetris" do
     let(:game_controls) { [ { "button" => "a", "action" => "Rotate right" } ] }
     let(:game) { create(:game, title: "Tetris", controls: game_controls) }
