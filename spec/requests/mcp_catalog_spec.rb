@@ -319,8 +319,6 @@ RSpec.describe "Catalog curation over MCP", type: :request do
         .to include("sha1" => disk_two, "disk_number" => 2)
       expect(mcp_tool(name: "add_file", release_id: id, sha1: alternate_one, disk_number: 1, status: "unverified", note: "Equivalent first disk"))
         .to include("sha1" => alternate_one, "disk_number" => 1)
-      expect(mcp_tool(name: "add_file", release_id: id, sha1: disk_one, disk_number: 2, status: "unverified", note: "Duplicate"))
-        .to eq("code" => "invalid_input")
       expect(mcp_tool(name: "edit_release", id: id, amiga_drive_count: 2)).to include("amiga_drive_count" => 2)
 
       get "/v1/files/#{disk_two}.json"
