@@ -123,7 +123,8 @@ is the player-one libretro RetroPad bitmask, and one `checkpoints` entry per
 chapter with the `frame` count reached and the `picture_sha1` of the picture
 at that frame. A recording never changes under its ID. Replacing it publishes
 a new ID and the old one returns 404. For C64, `input_overrides` carries any
-joystick port, video standard and Start key specified by the recording.
+joystick port, video standard, Start and Select keys and button actions
+specified by the recording.
 
 A game's `title` is its main title. `titles` maps ISO 639-1 language codes to
 its titles in other languages, such as `{"ja": "Akumajō Dracula"}`, and is `{}`
@@ -146,7 +147,10 @@ are Arcadary's own names. Each linked gamepad profile supplies its effective bin
 NES has `expansion_port` with the value `none`, which disconnects an expansion
 device the emulator would select: Lode Runner (USA) needs
 `{"expansion_port": "none"}` so the Family BASIC Keyboard does not take over
-Start and Right. Nintendo 64 profiles can route stick axes and describe each stick’s action.
+Start and Right. Amiga and Commodore 64 releases can assign each gamepad button
+to a key or joystick action of that computer with `<button>_action`, such as
+`{"y_action": "run_stop"}` for RUN/STOP on the top face button of a C64 release.
+Nintendo 64 profiles can route stick axes and describe each stick’s action.
 The launcher uses the matched release’s profile for gameplay and Controls.
 
 Every Amiga release includes `kickstart`, the Amiga model and Kickstart ROM

@@ -4,7 +4,7 @@ class Recording < ApplicationRecord
   PUBLIC_ID = /\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/
   CORES_BY_SYSTEM = { "nes" => "Mesen", "snes" => "bsnes", "gb" => "SameBoy", "gbc" => "SameBoy",
                       "atari2600" => "tia", "atari7800" => "ProSystem", "c64" => "VICE x64sc" }.freeze
-  C64_INPUT_SETTINGS = InputOverrides.settings(system: "c64").slice("joystick_port", "video_standard", "start_key").freeze
+  C64_INPUT_SETTINGS = InputOverrides.settings(system: "c64").except("true_drive_emulation").freeze
   INPUT_OVERRIDES_SCHEMA = InputOverrides.schema(settings: C64_INPUT_SETTINGS).freeze
   SAMEBOY_MODELS_BY_SYSTEM = { "gb" => "Game Boy", "gbc" => "Game Boy Color" }.freeze
   CORE_VERSION = /\A[0-9A-Za-z](?:[0-9A-Za-z.+-]| (?=[0-9A-Za-z])){0,31}\z/
@@ -29,7 +29,8 @@ class Recording < ApplicationRecord
   private
     def supported_input_overrides
       return if input_overrides == {}
-      return if core_name == CORES_BY_SYSTEM.fetch("c64") && JSONSchemer.schema(INPUT_OVERRIDES_SCHEMA).valid?(input_overrides)
+      return if core_name == CORES_BY_SYSTEM.fetch("c64") && JSONSchemer.schema(INPUT_OVERRIDES_SCHEMA).valid?(input_overrides) &&
+        !InputOverrides.conflicting?(overrides: input_overrides)
 
       errors.add(:input_overrides, :invalid)
     end

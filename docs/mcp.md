@@ -52,6 +52,24 @@ drive in replays and play from here as well, not only in live play. It is
 `disabled` for a disk that only loads without drive emulation: the launcher
 then leaves it off in live play as well.
 
+On Amiga and Commodore 64, `<button>_action` assigns one of the first
+controller's buttons to an action of that computer. The buttons are `a`, `b`,
+`x` and `y` by their face labels (`a` is the bottom face button), `start`,
+`select`, `up`, `down`, `left`, `right`, `l`, `r`, `l2`, `r2`, `l3` and `r3`.
+A button without a setting keeps its usual role. On Commodore 64, an action is
+`joy_up`, `joy_down`, `joy_left`, `joy_right`, `fire`, `swap_joystick_port`,
+`keyboard` (the on-screen keyboard) or a C64 key: `a` to `z`, `0` to `9`,
+`f1` to `f8`, `space`, `return`, `run_stop`, `restore`, `commodore`, `ctrl`,
+`clr_home`, `inst_del`, `left_shift`, `right_shift`, `shift_lock`,
+`cursor_up`, `cursor_down`, `cursor_left`, `cursor_right`, `pound`,
+`up_arrow`, `left_arrow`, `at`, `asterisk`, `plus`, `minus`, `colon`,
+`semicolon`, `equals`, `comma`, `period` or `slash`. `f2`, `f4`, `f6`, `f8`,
+`cursor_up` and `cursor_left` press SHIFT with the key, as on the real
+machine. A key or joystick action is held for as long as the button is held.
+`start_action` applies to a tap of Start, since holding Start opens the
+launcher menu. A release sets either `start_key` or `start_action`, and either
+`select_key` or `select_action`; setting both returns `invalid_input`.
+
 A multi-disk Amiga release publishes `disk_count` from 2 to 20 and a
 `disk_number` from 1 to `disk_count` on each registered file. Several
 equivalent SHA-1s can occupy the same slot. A curator can register disks over
@@ -231,6 +249,8 @@ these fields and ignores every other key:
 | `coreVersion` | The exact version reported by the core, up to 32 characters. Use letters, digits, `.`, `+` or `-`. A single internal space can precede a letter or digit, as in `1.3e 8a88014`. |
 | `options` | Absent or `{}`. SameBoy accepts `{"sameboy_model":"Game Boy"}` for `gb` or `{"sameboy_model":"Game Boy Color"}` for `gbc`. C64 accepts `vice_joyport` (`1` or `2`), `vice_c64_model` (`C64 PAL` or `C64 NTSC`) and fixed VICE settings that match the launcher’s replay defaults. Option values are strings. |
 | `startKey` | Optional C64 key sent by a recorded Start tap. Accepts `Space`, `Return` or `F1` through `F8`, case-insensitively. |
+| `selectKey` | Optional C64 key sent by a recorded Select tap, with the same values as `startKey`. |
+| `buttonActions` | Optional C64 object from a button name to an action, with the buttons and actions of `<button>_action`, such as `{"y": "run_stop"}`. `start` cannot be combined with `startKey`, nor `select` with `selectKey`. |
 | `chapters` | 1 to 1024 chapters. Each has `runs`, a non-empty list of `[buttons, frames]` with the player-one RetroPad bitmask from 0 to 65535 and at least one frame, and `pictureSha1`, 40 lowercase hexadecimal digits for the picture after the chapter's last frame. At most 8,000,000 frames in total. |
 | `videoStart` | The number of frames run before the first filmed chapter: 0 or the frame count at which a later chapter starts |
 
@@ -241,7 +261,8 @@ JSON is refused at the PUT with HTTP 400. `upload_recording` stores the runs
 joined from power-on, one checkpoint per chapter, the core name and version
 and the video start. For C64, it publishes any supplied replay settings as
 `input_overrides` with `joystick_port` (`port_1` or `port_2`),
-`video_standard` (`pal` or `ntsc`) and a lowercase `start_key`. It drops `media`, `game` and `gameSha1`. The recording
+`video_standard` (`pal` or `ntsc`), a lowercase `start_key` and
+`select_key`, and one `<button>_action` per entry in `buttonActions`. It drops `media`, `game` and `gameSha1`. The recording
 belongs to the video and to the release of the given `sha1`, which must be on
 the video's game and system. The recording must also match that system. A
 mismatch returns `target_mismatch`. Attaching to a video and release that

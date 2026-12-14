@@ -67,7 +67,8 @@ class RecordingService
     reject!("unsupported_core") unless core_name == expected_core && core_version?(core_version)
     options = source["options"]
     input_overrides = if system == "c64"
-      c64_input_overrides(options: options, start_key: source["startKey"])
+      c64_input_overrides(options: options, keys: { "start_key" => source["startKey"], "select_key" => source["selectKey"] },
+        button_actions: source["buttonActions"])
     elsif [ nil, {} ].include?(options) ||
         (expected_core == "SameBoy" && options == { "sameboy_model" => Recording::SAMEBOY_MODELS_BY_SYSTEM.fetch(system) })
       {}
@@ -87,8 +88,9 @@ class RecordingService
     attributes
   end
 
-  def self.c64_input_overrides(options:, start_key:)
+  def self.c64_input_overrides(options:, keys:, button_actions:)
     reject!("unsupported_options") unless options.nil? || options.is_a?(Hash)
+    reject!("unsupported_options") unless button_actions.nil? || button_actions.is_a?(Hash)
 
     overrides = (options || {}).each_with_object({}) do |(option, value), result|
       if (mapping = C64_RECORDING_OPTIONS[option])
@@ -98,10 +100,15 @@ class RecordingService
         reject!("unsupported_options")
       end
     end
-    if !start_key.nil?
-      reject!("unsupported_options") unless start_key.is_a?(String) && InputOverrides::C64_KEYS.key?(start_key.downcase)
-      overrides["start_key"] = start_key.downcase
+    keys.compact.each do |setting, key|
+      reject!("unsupported_options") unless key.is_a?(String) && InputOverrides::C64_KEYS.key?(key.downcase)
+      overrides[setting] = key.downcase
     end
+    (button_actions || {}).each do |button, action|
+      reject!("unsupported_options") unless InputOverrides::GAMEPAD_BUTTONS.include?(button) && InputOverrides::C64_ACTIONS.key?(action)
+      overrides["#{button}_action"] = action
+    end
+    reject!("unsupported_options") if InputOverrides.conflicting?(overrides: overrides)
     overrides
   end
   private_class_method :c64_input_overrides
