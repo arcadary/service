@@ -264,6 +264,16 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(mcp_tool(name: "edit_release", id: nes.id, input_overrides: { true_drive_emulation: "enabled" })).to eq("code" => "invalid_input")
   end
 
+  it "publishes C64 button actions beside the existing Start and Select keys and refuses both for one button" do
+    release = create(:release, system: "c64", input_overrides: { "joystick_port" => "port_1", "start_key" => "f7", "select_key" => "return" })
+    actions = { "y_action" => "run_stop", "l_action" => "f2", "r3_action" => "commodore", "select_action" => "restore", "x_action" => "swap_joystick_port" }
+    expect(mcp_tool(name: "edit_release", id: release.id, input_overrides: { select_key: nil, **actions }))
+      .to include("input_overrides" => { "joystick_port" => "port_1", "start_key" => "f7", **actions })
+    expect(mcp_tool(name: "edit_release", id: release.id, input_overrides: { start_action: "space" })).to eq("code" => "invalid_input")
+    expect(mcp_tool(name: "edit_release", id: release.id, input_overrides: { a_action: "mouse_left" })).to eq("code" => "invalid_input")
+    expect(release.reload.input_overrides).to eq("joystick_port" => "port_1", "start_key" => "f7", **actions)
+  end
+
   it "publishes the required Kickstart on Amiga releases and preserves it when editing other metadata" do
     game = create(:game)
     create(:release, game: game, system: "nes")
@@ -482,7 +492,6 @@ RSpec.describe "Catalog curation over MCP", type: :request do
       expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to contain_exactly(click, {}, {})
       space = { "start_action" => "space" }
       expect(mcp_tool(name: "edit_release", id: amiga.id, input_overrides: space)).to include("input_overrides" => space)
-      expect(mcp_tool(name: "edit_release", id: europe.id, input_overrides: space)).to eq("code" => "invalid_input")
       expect(mcp_tool(name: "edit_release", id: amiga.id, input_overrides: { start_action: nil }))
         .to include("input_overrides" => {})
     end

@@ -108,7 +108,10 @@ class McpCatalogToolsService
         "On Amiga, kickstart selects the machine model and Kickstart ROM. " \
         "Setting disk_count on a single-disk Amiga release puts its registered copies in slot 1. Null restores single-disk mode after disks above slot 1 are removed or reassigned. Use shared_disks to link compatible secondary disks by SHA-1 and slot. " \
         "On Commodore 64, joystick_port selects port_1 or port_2, and video_standard selects PAL or NTSC. " \
-        "start_key and select_key send a keyboard key on a tap of Start or Select, respectively. Both accept space, return, or f1 through f8. On Amiga, <button>_action maps a gamepad button to a key, joystick action, mouse click or virtual keyboard. Start applies to taps only. L/R swap disks when needed. " \
+        "start_key and select_key send a keyboard key on a tap of Start or Select, respectively. Both accept space, return, or f1 through f8. " \
+        "On Amiga and Commodore 64, <button>_action maps a gamepad button (a, b, x, y by their face labels, start, select, d-pad up to right, l, r, l2, r2, l3, r3) " \
+        "to a key, joystick action or virtual keyboard, and on Amiga to a mouse click. C64 keys use their C64 names, such as run_stop, commodore, restore or f2. " \
+        "A release sets start_key or start_action, and select_key or select_action, not both. Start applies to taps only. L/R swap Amiga disks when needed. " \
         "Set true_drive_emulation to enabled for disks whose loader or copy protection needs drive emulation, also in replays, or to disabled for disks that only load without it, also in live play. " \
         "Use set_controller_profile for SNES or N64 gamepad bindings.",
       input: { id: POSITIVE_INTEGER, **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s),

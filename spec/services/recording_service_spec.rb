@@ -26,6 +26,14 @@ RSpec.describe RecordingService do
     expect(parse(source)).not_to have_key(:input_overrides)
   end
 
+  it "keeps the C64 Select key and button actions a replay needs" do
+    source = recording_source(system: "c64", coreName: "VICE x64sc", startKey: "F7", selectKey: "Return",
+      buttonActions: { "y" => "run_stop", "l2" => "fire" })
+
+    expect(parse(source).fetch(:input_overrides))
+      .to eq("start_key" => "f7", "select_key" => "return", "y_action" => "run_stop", "l2_action" => "fire")
+  end
+
   it "rejects C64 settings and input formats the launcher cannot replay" do
     chapter = recording_source.fetch("chapters").first
     {
@@ -33,6 +41,9 @@ RSpec.describe RecordingService do
       { "options" => { "vice_drive_true_emulation" => "enabled" } } => "unsupported_options",
       { "options" => { "vice_unknown" => nil } } => "unsupported_options",
       { "startKey" => "ESCAPE" } => "unsupported_options",
+      { "buttonActions" => { "guide" => "space" } } => "unsupported_options",
+      { "buttonActions" => { "a" => "mouse_left" } } => "unsupported_options",
+      { "startKey" => "F1", "buttonActions" => { "start" => "space" } } => "unsupported_options",
       { "chapters" => [ chapter.merge("runs" => [ [ 0, 3, [ 282 ] ] ]) ] } => "invalid_recording_chapters"
     }.each do |change, reason|
       source = recording_source(system: "c64", coreName: "VICE x64sc", **change)
