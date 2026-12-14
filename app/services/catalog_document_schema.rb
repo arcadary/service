@@ -16,6 +16,10 @@ module CatalogDocumentSchema
 
   DISK_COUNT = { type: "integer", minimum: 2, maximum: Release::MAX_DISK_COUNT, description: "Number of disks in a multi-disk Amiga release." }.freeze
   DISK_NUMBER = { type: "integer", minimum: 1, maximum: Release::MAX_DISK_COUNT, description: "The file's disk slot in a multi-disk Amiga release, numbered from 1." }.freeze
+  SHARED_DISK = object(sha1: SHA1, disk_number: DISK_NUMBER.merge(minimum: 2,
+    description: "The shared file's secondary disk slot, which must match the owning release's slot.")).freeze
+  SHARED_DISKS = array(SHARED_DISK).merge(uniqueItems: true,
+    description: "Compatible secondary disks explicitly shared by other Amiga releases of the same game at the same slot. Each checksum retains its original release.").freeze
   AMIGA_DRIVE_COUNT = { type: "integer", minimum: 2, maximum: Release::MAX_AMIGA_DRIVE_COUNT,
     description: "Confirmed simultaneous floppy drives for a multi-disk Amiga release. Must equal the smaller of disk_count and 4. Omit for one drive." }.freeze
   FILE = object(optional: %w[disk_number], sha1: SHA1, status: FILE_STATUS, disk_number: DISK_NUMBER).freeze
@@ -37,15 +41,15 @@ module CatalogDocumentSchema
   ] }.freeze
   AMIGA_DISK_RULE = { oneOf: [
     { required: %w[disk_count], properties: { system: { enum: %w[amiga] }, files: array({ required: %w[disk_number] }) } },
-    { not: { anyOf: [ { required: %w[disk_count] }, { required: %w[amiga_drive_count] } ] },
+    { not: { anyOf: [ { required: %w[disk_count] }, { required: %w[amiga_drive_count] }, { required: %w[shared_disks] } ] },
       properties: { files: array({ not: { required: %w[disk_number] } }) } }
   ] }.freeze
   RELEASE_RULES = { allOf: [ AMIGA_KICKSTART_RULE, AMIGA_DISK_RULE ] }.freeze
-  RELEASE = object(optional: %w[controls kickstart disk_count amiga_drive_count], system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
+  RELEASE = object(optional: %w[controls kickstart disk_count amiga_drive_count shared_disks], system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
     preferred: { type: "boolean" }, files: array(FILE), verification: object(emulator: VERIFICATION, steam_machine: VERIFICATION, steam_deck: VERIFICATION),
     recorded_video_ids: array(TEXT), recordings: array(RECORDING_REFERENCE), input_overrides: InputOverrides.schema(settings: InputOverrides.settings.merge(ControllerProfile::SETTINGS)),
     kickstart: KICKSTART,
-    disk_count: DISK_COUNT, amiga_drive_count: AMIGA_DRIVE_COUNT,
+    disk_count: DISK_COUNT, amiga_drive_count: AMIGA_DRIVE_COUNT, shared_disks: SHARED_DISKS.merge(minItems: 1),
     controls: Release::CONTROLS_SCHEMA.merge(minItems: 1, description: "Guidance for this release. When present, replaces the game's controls for this release."))
     .merge(RELEASE_RULES).freeze
   PREFERRED_SYSTEM = { type: [ "string", "null" ], enum: [ *Release::SYSTEMS.keys, nil ] }.freeze

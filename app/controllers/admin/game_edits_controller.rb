@@ -7,6 +7,7 @@ module Admin
     rescue_from GameEditorService::InvalidDraft, GameEditorService::FileConflict, with: :show_draft_error
     rescue_from ActiveRecord::RecordInvalid, with: :show_validation_error
     rescue_from ActiveRecord::RecordNotUnique, with: -> { show_error("That catalog entry already exists.", status: :conflict) }
+    rescue_from CatalogFile::Shared, with: -> { show_error("Clear this file's shared disk references before moving it.") }
     rescue_from Video::TargetMismatch, with: -> { show_error("This SHA-1 has a video on its current game and cannot move to another game or system.") }
     rescue_from CatalogFile::HasRecordings, with: -> { show_error("This SHA-1 has a recording checked with it. Remove the recording before moving it.") }
     rescue_from Video::InvalidInput, with: -> { show_error("The video position must be within the list.") }
@@ -45,7 +46,7 @@ module Admin
           facts: GameEditorService::FACTS, titles: [ :language, :title ], preferred_releases: {},
           controller_profile: [ :system, :name, { bindings: ControllerProfile::PAD_INPUTS.keys, release_ids: [] } ],
           new_release: [ :system, *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE } ],
-          releases: [ *GameEditorService::RELEASE_FIELDS, { add_file: ADD_FILE, moves: [ :destination, :disk_number ], input_overrides: InputOverrides.settings.keys } ],
+          releases: [ *GameEditorService::RELEASE_FIELDS, :shared_disks, { add_file: ADD_FILE, moves: [ :destination, :disk_number ], input_overrides: InputOverrides.settings.keys } ],
           pictures: [ :position, :remove ],
           videos: [ :title, :position, :chapters, :is_sample ]
         ).to_h.deep_symbolize_keys

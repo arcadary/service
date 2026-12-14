@@ -26,6 +26,7 @@ class Release < ApplicationRecord
   belongs_to :controller_profile, optional: true
   belongs_to :game, touch: true
   has_many :files, -> { order(:id) }, class_name: "CatalogFile", inverse_of: :release
+  has_many :shared_disks, inverse_of: :release, dependent: :destroy
   has_many :pictures
   has_many :recordings, -> { order(:id) }, inverse_of: :release
 
@@ -46,6 +47,7 @@ class Release < ApplicationRecord
   validate :matching_controller_profile
   validate :valid_input_overrides, if: -> { will_save_change_to_input_overrides? || will_save_change_to_system? }
   validate :valid_disk_count, if: -> { will_save_change_to_disk_count? || will_save_change_to_system? }
+  validate :shared_disks_stay_in_game, if: :will_save_change_to_game_id?, on: :update
   validate :valid_amiga_drive_count, if: :amiga_drive_count
 
   after_update :schedule_lookup_purge, if: -> { (saved_changes.keys & LOOKUP_FIELDS).any? }
@@ -64,6 +66,15 @@ class Release < ApplicationRecord
       if persisted? && files.where("disk_number > ?", disk_count || 1).exists?
         errors.add(:disk_count, "is below an existing disk number")
       end
+      if persisted? && shared_disks.joins(:file).where("files.disk_number > ?", disk_count || 1).exists?
+        errors.add(:disk_count, "is below a shared disk number")
+      end
+    end
+
+    def shared_disks_stay_in_game
+      return unless persisted? && (shared_disks.exists? || SharedDisk.where(file_id: files.select(:id)).exists?)
+
+      errors.add(:game, "cannot change while disks are shared")
     end
 
     def valid_amiga_drive_count

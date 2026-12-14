@@ -65,6 +65,11 @@
             <% end %>
           <% end %>
         </div>
+        <% if release.system == "amiga" %>
+          <%= render "editor_field", key: key, name: :shared_disks, label: "Shared secondary disks", type: :textarea,
+            value: draft.fetch(:shared_disks) { GameEditorService.shared_disk_text(disks: ReleaseDecorator.shared_disks(release)) },
+            hint: "Enter one disk number (2 or higher) and SHA-1 per line. Use a compatible disk registered for another release of this game at the same slot. Leave blank for no shared disks." %>
+        <% end %>
         <%= render "add_file", key: "#{key}[add_file]", draft: draft.fetch(:add_file, {}), system: release.system %>
       </div>
     <% end %>

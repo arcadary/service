@@ -359,6 +359,72 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     end
   end
 
+  describe "shared Amiga secondary disks" do
+    let(:game) { create(:game) }
+    let(:owner) { create(:release, game: game, system: "amiga", kickstart: "a500-1.3", disk_count: 3, revision: "1") }
+    let(:recipient) { create(:release, game: game, system: "amiga", kickstart: "a500-1.3", disk_count: 3, revision: "2") }
+    let!(:secondary) { create(:catalog_file, release: owner, disk_number: 3) }
+    let!(:boot) { create(:catalog_file, release: owner, disk_number: 1) }
+    let!(:target_boot) { create(:catalog_file, release: recipient, disk_number: 1) }
+    let(:links) { [ { "sha1" => secondary.sha1, "disk_number" => 3 } ] }
+
+    it "publishes compatible secondary disks separately and keeps the canonical lookup" do
+      get "/v1/games/#{game.public_id}.json"
+      etag = response.headers.fetch("ETag")
+      expect(mcp_tool(name: "edit_release", id: recipient.id, shared_disks: links)).to include("shared_disks" => links)
+      expect(mcp_tool(name: "edit_release", id: recipient.id, year: 1992)).to include("shared_disks" => links)
+      expect(mcp_tool(name: "get_release", sha1: secondary.sha1)).to include("id" => owner.id)
+      get "/v1/files/#{secondary.sha1}.json"
+      expect(response.parsed_body).to include("revision" => "1")
+      get "/v1/games/#{game.public_id}.json", headers: { "If-None-Match" => etag }
+      expect(response).to have_http_status(:ok)
+      source, target = response.parsed_body.fetch("releases")
+      expect(source).not_to have_key("shared_disks")
+      expect(target.fetch("shared_disks")).to eq(links)
+      expect(target.fetch("files").pluck("sha1")).to eq([ target_boot.sha1 ])
+    end
+
+    it "creates a release with a registered boot disk and shared secondary disk" do
+      sha1 = "b" * 40
+      created = mcp_tool(name: "create_release", game_id: game.public_id, system: "amiga", dat_name: "Shared disk release",
+        sha1: sha1, status: "unverified", disk_count: 3, disk_number: 1, shared_disks: links)
+      expect(created).to include("shared_disks" => links)
+      expect(created.fetch("files").sole).to include("sha1" => sha1, "disk_number" => 1)
+    end
+
+    it "rejects links to a boot disk, the recipient's own file, another game, or a mismatched slot" do
+      local_secondary = create(:catalog_file, release: recipient, disk_number: 2)
+      other = create(:catalog_file, release: create(:release, system: "amiga", kickstart: "a500-1.3", disk_count: 3), disk_number: 3)
+      snes = create(:release, game: game, system: "snes")
+      [ [ boot.sha1, 1 ], [ local_secondary.sha1, 2 ], [ other.sha1, 3 ], [ secondary.sha1, 2 ] ].each do |sha1, slot|
+        expect(mcp_tool(name: "edit_release", id: recipient.id, shared_disks: [ { sha1: sha1, disk_number: slot } ])).to eq("code" => "invalid_input")
+      end
+      expect(mcp_tool(name: "edit_release", id: snes.id, shared_disks: links)).to eq("code" => "invalid_input")
+      expect(recipient.shared_disks).to be_empty
+    end
+
+    it "protects a disk and its slot until the link is cleared" do
+      mcp_tool(name: "edit_release", id: recipient.id, shared_disks: links)
+      expect(mcp_tool(name: "move_file", sha1: secondary.sha1, release_id: recipient.id, disk_number: 3, note: "Move disk")).to eq("code" => "file_shared")
+      expect(mcp_tool(name: "remove_file", sha1: secondary.sha1)).to eq("code" => "file_shared")
+      expect(mcp_tool(name: "set_file_disk_number", release_id: owner.id, sha1: secondary.sha1, disk_number: 2)).to eq("code" => "file_shared")
+      expect(mcp_tool(name: "edit_release", id: recipient.id, disk_count: 2)).to eq("code" => "invalid_input")
+
+      updated = mcp_tool(name: "edit_release", id: recipient.id, disk_count: 2, shared_disks: [])
+      expect(updated).to include("disk_count" => 2)
+      expect(updated).not_to have_key("shared_disks")
+      expect(mcp_tool(name: "set_file_disk_number", release_id: owner.id, sha1: secondary.sha1, disk_number: 2)).to include("disk_number" => 2)
+    end
+
+    it "preserves the link when both releases move in a game merge" do
+      mcp_tool(name: "edit_release", id: recipient.id, shared_disks: links)
+      destination = create(:game)
+      merged = mcp_tool(name: "merge_games", source_id: game.public_id, target_id: destination.public_id)
+      expect(merged.fetch("releases").find { |release| release.fetch("id") == recipient.id }).to include("shared_disks" => links)
+      expect(owner.reload.game).to eq(destination)
+    end
+  end
+
   describe "release-specific controls for Tetris" do
     let(:game_controls) { [ { "button" => "a", "action" => "Rotate right" } ] }
     let(:game) { create(:game, title: "Tetris", controls: game_controls) }

@@ -23,6 +23,7 @@ class CatalogEditService
       file = CatalogService.file(sha1: sha1)
       target = CatalogService.release(id: release_id)
       raise InvalidInput if file.release_id == target.id
+      raise CatalogFile::Shared if file.shared_disks.exists?
       raise CatalogFile::HasRecordings if file.recordings.exists?
       if file.videos.exists? && (file.release.game_id != target.game_id || file.release.system != target.system)
         raise Video::TargetMismatch
@@ -37,6 +38,7 @@ class CatalogEditService
     CatalogFile.transaction do
       file = CatalogService.file(sha1: sha1)
       raise CatalogFile::HasVideos if file.videos.exists?
+      raise CatalogFile::Shared if file.shared_disks.exists?
       raise CatalogFile::HasRecordings if file.recordings.exists?
       raise CatalogFile::LastFile unless file.release.files.where.not(id: file.id).exists?
 
@@ -82,7 +84,12 @@ class CatalogEditService
   end
 
   def self.save_release(release:, attributes:)
-    release.assign_attributes(merge_input_overrides(attributes: attributes, current: release.input_overrides))
+    release.assign_attributes(merge_input_overrides(attributes: attributes.except(:shared_disks), current: release.input_overrides))
+    if attributes.key?(:shared_disks)
+      files = resolve_shared_disks(release: release, entries: attributes.fetch(:shared_disks))
+      release.shared_disks.reject { |disk| files.include?(disk.file) }.each(&:destroy!)
+      added_files = files - release.shared_disks.reload.map(&:file)
+    end
     previous_count, next_count = release.disk_count_change_to_be_saved
     renumber_files = release.persisted? && previous_count.nil? != next_count.nil?
     if release.preferred?
@@ -93,9 +100,36 @@ class CatalogEditService
     if renumber_files
       release.files.each { |file| file.update!(disk_number: next_count && 1) }
     end
+    added_files&.each { |file| release.shared_disks.create!(file: file) }
     release
   end
   private_class_method :save_release
+
+  def self.resolve_shared_disks(release:, entries:)
+    disks = entries.as_json
+    unless JSONSchemer.schema(CatalogDocumentSchema::SHARED_DISKS).valid?(disks)
+      release.errors.add(:shared_disks, "need a SHA-1 and a secondary disk number for each entry")
+      raise ActiveRecord::RecordInvalid, release
+    end
+
+    checksums = disks.pluck("sha1")
+    if checksums.uniq != checksums
+      release.errors.add(:shared_disks, "must list each SHA-1 once")
+      raise ActiveRecord::RecordInvalid, release
+    end
+
+    files = CatalogFile.where(sha1: checksums).includes(:release).index_by(&:sha1)
+    disks.map do |disk|
+      file = files[disk.fetch("sha1")]
+      unless file && file.disk_number == disk.fetch("disk_number")
+        release.errors.add(:shared_disks, "must use a registered SHA-1 at the requested disk number")
+        raise ActiveRecord::RecordInvalid, release
+      end
+
+      file
+    end
+  end
+  private_class_method :resolve_shared_disks
 
   def self.merge_input_overrides(attributes:, current:)
     return attributes unless attributes.key?(:input_overrides)
@@ -115,6 +149,8 @@ class CatalogEditService
     CatalogFile.transaction do
       file = CatalogService.file(sha1: sha1)
       raise InvalidInput if file.release_id != release_id
+
+      raise CatalogFile::Shared if file.disk_number != disk_number && file.shared_disks.exists?
 
       file.update!(disk_number: disk_number)
       file

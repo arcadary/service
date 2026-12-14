@@ -2305,6 +2305,29 @@ paths:
                           description: Confirmed simultaneous floppy drives for a
                             multi-disk Amiga release. Must equal the smaller of disk_count
                             and 4. Omit for one drive.
+                        shared_disks:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required:
+                            - sha1
+                            - disk_number
+                            properties:
+                              sha1:
+                                type: string
+                                pattern: "^[0-9a-f]{40}$"
+                              disk_number:
+                                type: integer
+                                minimum: 2
+                                maximum: 20
+                                description: The shared file's secondary disk slot,
+                                  which must match the owning release's slot.
+                          uniqueItems: true
+                          description: Compatible secondary disks explicitly shared
+                            by other Amiga releases of the same game at the same slot.
+                            Each checksum retains its original release.
+                          minItems: 1
                         controls:
                           type: array
                           maxItems: 9
@@ -2377,6 +2400,8 @@ paths:
                               - disk_count
                             - required:
                               - amiga_drive_count
+                            - required:
+                              - shared_disks
                           properties:
                             files:
                               type: array

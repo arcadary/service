@@ -11,6 +11,14 @@ class ReleaseDecorator
       document["kickstart"] = release.kickstart if release.kickstart
       document["disk_count"] = release.disk_count if release.disk_count
       document["amiga_drive_count"] = release.amiga_drive_count if release.amiga_drive_count
+      shared = shared_disks(release)
+      document["shared_disks"] = shared if shared.present?
+    end
+  end
+
+  def self.shared_disks(release)
+    release.shared_disks.sort_by { |disk| [ disk.disk_number, disk.sha1 ] }.map do |disk|
+      { "sha1" => disk.sha1, "disk_number" => disk.disk_number }
     end
   end
 

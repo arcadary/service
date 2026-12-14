@@ -19,6 +19,8 @@ class McpCatalogToolsService
     disk_count: SCHEMA::DISK_COUNT.merge(type: [ "integer", "null" ],
       description: "Set the number of disks for a multi-disk Amiga release. Use null for a single-disk release."),
     amiga_drive_count: SCHEMA::AMIGA_DRIVE_COUNT.merge(type: [ "integer", "null" ], description: "#{SCHEMA::AMIGA_DRIVE_COUNT.fetch(:description)} Use null to restore one drive."),
+    shared_disks: SCHEMA::SHARED_DISKS.merge(description: "#{SCHEMA::SHARED_DISKS.fetch(:description)} " \
+      "Pass the full list, or an empty array to clear the links. Omit to keep existing links."),
     input_overrides: InputOverrides.schema(clearable: true),
     controls: Release::CONTROLS_SCHEMA.merge(description: "Replaces control guidance for this release only. " \
       "Use one line of up to #{ControlGuidance::LABEL_LIMIT} characters for each action and put longer instructions in detail. " \
@@ -26,7 +28,7 @@ class McpCatalogToolsService
   SEARCH = { query: TEXT, after_id: POSITIVE_INTEGER, limit: POSITIVE_INTEGER.merge(maximum: 50) }.freeze
   GAME_SUMMARY = SCHEMA.object(id: SCHEMA::TEXT, title: SCHEMA::TEXT)
   ADMIN_FILE = SCHEMA.object(optional: %w[disk_number], **SCHEMA::FILE.fetch(:properties).merge(source: SCHEMA::TEXT, note: SCHEMA::NULL_TEXT, size: SCHEMA::NULL_NUMBER))
-  ADMIN_RELEASE = SCHEMA.object(optional: %w[controls kickstart disk_count amiga_drive_count], **SCHEMA::RELEASE.fetch(:properties).merge(id: POSITIVE_INTEGER, game_id: SCHEMA::TEXT,
+  ADMIN_RELEASE = SCHEMA.object(optional: %w[controls kickstart disk_count amiga_drive_count shared_disks], **SCHEMA::RELEASE.fetch(:properties).merge(id: POSITIVE_INTEGER, game_id: SCHEMA::TEXT,
     dat_name: SCHEMA::TEXT, files: SCHEMA.array(ADMIN_FILE))).merge(SCHEMA::RELEASE_RULES)
   PROFILE_BINDINGS = InputOverrides.schema(settings: ControllerProfile::SETTINGS)
   PROFILE_RELEASE_IDS = SCHEMA.array(POSITIVE_INTEGER).merge(uniqueItems: true)
@@ -43,7 +45,7 @@ class McpCatalogToolsService
     Game::NotFound => "not_found", Release::NotFound => "not_found", CatalogFile::NotFound => "not_found", Picture::NotFound => "not_found",
     CatalogFile::InvalidSha1 => "invalid_input", CatalogEditService::InvalidInput => "invalid_input",
     ActiveRecord::RecordInvalid => "invalid_input", ActiveRecord::RecordNotUnique => "conflict",
-    CatalogFile::LastFile => "last_file", CatalogFile::HasVideos => "file_has_videos",
+    CatalogFile::Shared => "file_shared", CatalogFile::LastFile => "last_file", CatalogFile::HasVideos => "file_has_videos",
     CatalogFile::HasRecordings => "file_has_recordings",
     Release::InUse => "release_in_use", Video::TargetMismatch => "target_mismatch", Game::MergeConflict => "merge_conflict"
   }.freeze
@@ -85,7 +87,8 @@ class McpCatalogToolsService
     "create_release" => {
       description: "Create a release with its first SHA-1 and known-copy status. Use the confirmed catalog entry name as dat_name (Redump for PlayStation). " \
         "For multi-disk Amiga releases, supply disk_count and the first file's disk_number. Register remaining disks with add_file. " \
-        "Optional input_overrides set emulated hardware, kickstart selects the Amiga model and Kickstart ROM, and controls set release-specific action guidance, as in edit_release.",
+        "Optional input_overrides set emulated hardware, kickstart selects the Amiga model and Kickstart ROM, controls set release-specific action guidance, " \
+        "and shared_disks links compatible secondary disks, as in edit_release.",
       input: { game_id: TEXT, system: { type: "string", enum: Release::SYSTEMS.keys }, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS,
         disk_number: SCHEMA::DISK_NUMBER, **EDITABLE_RELEASE }, optional: [ *EDITABLE_RELEASE.keys.map(&:to_s), "disk_number" ] - %w[dat_name],
       output: ADMIN_RELEASE, annotations: NEW.merge(destructive_hint: true)
@@ -103,7 +106,7 @@ class McpCatalogToolsService
         "emulator default, and settings left out keep their value. On NES, expansion_port none disconnects an expansion device " \
         "the emulator would select. Set controller_port_2 to zapper to aim and shoot with a gamepad. Set remove_sprite_limit to enabled to reduce NES sprite flicker. " \
         "On Amiga, kickstart selects the machine model and Kickstart ROM. " \
-        "Setting disk_count on a single-disk Amiga release puts its registered copies in slot 1. Null restores single-disk mode after disks above slot 1 are removed or reassigned. " \
+        "Setting disk_count on a single-disk Amiga release puts its registered copies in slot 1. Null restores single-disk mode after disks above slot 1 are removed or reassigned. Use shared_disks to link compatible secondary disks by SHA-1 and slot. " \
         "On Commodore 64, joystick_port selects port_1 or port_2, and video_standard selects PAL or NTSC. " \
         "start_key and select_key send a keyboard key on a tap of Start or Select, respectively. Both accept space, return, or f1 through f8. On Amiga, <button>_action maps a gamepad button to a key, joystick action, mouse click or virtual keyboard. Start applies to taps only. L/R swap disks when needed. " \
         "Set true_drive_emulation to enabled for disks whose loader or copy protection needs drive emulation, also in replays, or to disabled for disks that only load without it, also in live play. " \
@@ -124,18 +127,18 @@ class McpCatalogToolsService
       output: ADMIN_FILE, annotations: EDIT
     },
     "set_file_disk_number" => {
-      description: "Correct the disk number of a registered SHA-1 on its current multi-disk Amiga release.",
+      description: "Correct the disk number of a registered SHA-1 on its current multi-disk Amiga release. Clear any shared disk links first.",
       input: { release_id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1, disk_number: SCHEMA::DISK_NUMBER },
       output: ADMIN_FILE, annotations: EDIT
     },
     "move_file" => {
       description: "Move a SHA-1 to another release and record why it belongs there. Supply disk_number when the destination is a multi-disk Amiga release. " \
-        "A recorded video prevents moving it to another game or system, and a recording checked with it prevents any move.",
+        "A recorded video prevents moving it to another game or system, and a recording checked with it prevents any move. Clear any shared disk links first.",
       input: { sha1: SCHEMA::SHA1, release_id: POSITIVE_INTEGER, note: TEXT, disk_number: SCHEMA::DISK_NUMBER },
       optional: %w[disk_number], output: ADMIN_FILE, annotations: REMOVE
     },
     "remove_file" => {
-      description: "Remove a SHA-1 that has no recorded videos or recordings and is not the release's last file.",
+      description: "Remove a SHA-1 that has no recorded videos or recordings and is not the release's last file. Clear any shared disk links first.",
       input: { sha1: SCHEMA::SHA1 }, output: ADMIN_FILE, annotations: REMOVE
     },
     "remove_release" => {
@@ -161,7 +164,7 @@ class McpCatalogToolsService
   def self.perform(tool:, input:)
     case tool
     when "search_games" then search(scope: Game.all, **input) { |game| { "id" => game.public_id, "title" => game.title } }
-    when "search_releases" then search(scope: Release.joins(:game).includes(:game, :controller_profile, files: :videos, recordings: :video), **input) { |release| release_json(release: release) }
+    when "search_releases" then search(scope: Release.joins(:game).includes(:game, :controller_profile, files: :videos, recordings: :video, shared_disks: :file), **input) { |release| release_json(release: release) }
     when "get_game" then game_json(game: get_game(**input))
     when "get_release" then release_json(release: get_release(**input))
     when "create_game" then game_json(game: CatalogEditService.create_game(attributes: input))

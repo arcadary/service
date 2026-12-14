@@ -1,5 +1,5 @@
 class GameDecorator
-  DOC_VERSION = 16
+  DOC_VERSION = 17
 
   def self.decorate(game)
     cover = game.cover
