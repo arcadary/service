@@ -43,6 +43,7 @@
                   <tr>
                     <td>
                       <code class="text-xs"><%= file.sha1 %></code>
+                      <% if file.disk_number %><p class="text-xs text-muted">Disk <%= file.disk_number %></p><% end %>
                       <% if file.size %><p class="text-xs text-muted"><%= number_to_human_size(file.size) %></p><% end %>
                     </td>
                     <td><%= render StatusBadgeComponent.new(status: file.status) %></td>
@@ -53,6 +54,9 @@
                         <summary class="cursor-pointer text-sm">Move SHA-1</summary>
                         <%= render "editor_field", key: "#{key}[moves][#{file.id}]", name: :destination, label: "Destination release ID",
                           value: draft.dig(:moves, file.id.to_s.to_sym, :destination), options: { list: "game-release-ids" } %>
+                        <%= render "editor_field", key: "#{key}[moves][#{file.id}]", name: :disk_number, label: "Destination Amiga disk number",
+                          value: draft.dig(:moves, file.id.to_s.to_sym, :disk_number), type: :number, options: { min: 1, max: Release::MAX_DISK_COUNT },
+                          hint: "Required only for a multi-disk Amiga release." %>
                       </details>
                     </td>
                   </tr>

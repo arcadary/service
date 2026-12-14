@@ -46,7 +46,7 @@ its 16-byte iNES header. For SNES, omit any 512-byte copier header.
 For Nintendo 64, calculate the SHA-1 in big-endian `.z64` byte order.
 For PlayStation, hash the complete `.chd` disc file and use Redump for the entry name.
 Register each equivalent CHD encoding with its own SHA-1 after verifying the disc contents.
-For Amiga, hash the complete single-disk `.adf` image and record its catalog provenance.
+For Amiga, hash each complete `.adf` disk image separately and record its catalog provenance.
 For Game Boy and Game Boy Color, use the SHA-1 of the whole cartridge file.
 For Atari 2600, use the No-Intro SHA-1 for the whole
 cartridge file. For Atari 7800, use the No-Intro SHA-1 for the exact `.a78`
@@ -157,6 +157,26 @@ Creating an Amiga release with the field omitted stores `a500-1.3`. Curators
 can set the requirement through the release editor or MCP `create_release`
 and `edit_release`. Editing other fields keeps the requirement. An Amiga
 release must always have a valid value. Other systems omit the field.
+
+A multi-disk Amiga release publishes `disk_count` from 2 to 20 and a
+`disk_number` from 1 to `disk_count` on each registered file. Several
+equivalent SHA-1s can occupy the same slot. A curator can register disks over
+several edits. Each checksum still identifies exactly one file and release.
+The checksum lookup keeps its existing fields. Single-disk releases omit
+both disk fields.
+
+Set `disk_count` and the first file's `disk_number` in `create_release`, then
+register the remaining files with `add_file`. Both `add_file` and `move_file`
+require the disk number for a multi-disk destination. Use
+`set_file_disk_number` to correct a registered file's slot. Setting
+`disk_count` through `edit_release` on a single-disk Amiga release assigns all
+its existing equivalent copies to disk 1. The count cannot be reduced below
+an occupied slot. Pass `null` to restore single-disk mode after disks above
+slot 1 have been removed or reassigned.
+
+For a release confirmed to work with multiple drives, set
+`amiga_drive_count` to the smaller of `disk_count` and 4. With the field
+omitted, the launcher uses one drive. Pass `null` to restore one drive.
 
 Child changes touch the game and invalidate its document. A file change or a
 change to release fields in the lookup invalidates affected checksum URLs,

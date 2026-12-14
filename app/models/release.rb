@@ -11,6 +11,8 @@ class Release < ApplicationRecord
   LAYER_LABELS = { "emulator" => "Emulator", "machine" => "Steam Machine", "deck" => "Steam Deck" }.freeze
 
   C64_KEYBOARD = "c64-keyboard".freeze
+  MAX_DISK_COUNT = 20
+  MAX_AMIGA_DRIVE_COUNT = 4
   DEFAULT_AMIGA_KICKSTART = "a500-1.3".freeze
   KICKSTARTS = {
     DEFAULT_AMIGA_KICKSTART => "A500 Kickstart 1.3",
@@ -33,6 +35,8 @@ class Release < ApplicationRecord
   validates :year, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validates :kickstart, inclusion: { in: KICKSTARTS.keys }, if: -> { system == "amiga" }
   validates :kickstart, inclusion: { in: [ nil ] }, unless: -> { system == "amiga" }
+  validates :disk_count, numericality: { only_integer: true, in: 2..MAX_DISK_COUNT }, allow_nil: true
+  validates :amiga_drive_count, numericality: { only_integer: true, in: 2..MAX_AMIGA_DRIVE_COUNT }, allow_nil: true
   VERIFICATION_LAYERS.each_value do |layer|
     validates "#{layer}_status", inclusion: { in: VERIFICATION_STATUSES }
     validates "#{layer}_reason", presence: true, if: -> { public_send("#{layer}_status") == "attention" }
@@ -41,6 +45,8 @@ class Release < ApplicationRecord
   validate :valid_controls, if: -> { will_save_change_to_controls? || will_save_change_to_system? }
   validate :matching_controller_profile
   validate :valid_input_overrides, if: -> { will_save_change_to_input_overrides? || will_save_change_to_system? }
+  validate :valid_disk_count, if: -> { will_save_change_to_disk_count? || will_save_change_to_system? }
+  validate :valid_amiga_drive_count, if: :amiga_drive_count
 
   after_update :schedule_lookup_purge, if: -> { (saved_changes.keys & LOOKUP_FIELDS).any? }
 
@@ -53,6 +59,19 @@ class Release < ApplicationRecord
   end
 
   private
+    def valid_disk_count
+      errors.add(:disk_count, "is only supported on Amiga") if disk_count && system != "amiga"
+      if persisted? && files.where("disk_number > ?", disk_count || 1).exists?
+        errors.add(:disk_count, "is below an existing disk number")
+      end
+    end
+
+    def valid_amiga_drive_count
+      unless system == "amiga" && disk_count && amiga_drive_count == [ disk_count, MAX_AMIGA_DRIVE_COUNT ].min
+        errors.add(:amiga_drive_count, "must equal the Amiga disk count or 4, whichever is smaller")
+      end
+    end
+
     def valid_controls
       if !ControlGuidance.valid?(entries: controls, schema: CONTROLS_SCHEMA) ||
           (system != "c64" && controls.as_json.pluck("button").include?(C64_KEYBOARD))

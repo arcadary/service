@@ -12,6 +12,14 @@
     <%= render "editor_field", key: key, name: field, label: title, value: draft.fetch(field, release.public_send(field)),
       type: field == :year ? :number : :text %>
   <% end %>
+  <% if release.new_record? || release.system == "amiga" %>
+    <%= render "editor_field", key: key, name: :disk_count, label: "Amiga disk count", type: :number,
+      value: draft.fetch(:disk_count, release.disk_count), options: { min: 2, max: Release::MAX_DISK_COUNT },
+      hint: "Leave blank for a single-disk release. Adding a count assigns its current copies to disk 1." %>
+    <%= render "editor_field", key: key, name: :amiga_drive_count, label: "Amiga floppy drives", type: :number,
+      value: draft.fetch(:amiga_drive_count, release.amiga_drive_count), options: { min: 2, max: Release::MAX_AMIGA_DRIVE_COUNT },
+      hint: "Leave blank to use one drive. If multidrive was verified, enter the disk count capped at four." %>
+  <% end %>
   <% if release.persisted? %>
     <% if release.system == "amiga" %>
       <%= render "editor_field", key: key, name: :kickstart, label: "Kickstart", type: :select,

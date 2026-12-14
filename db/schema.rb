@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_180000) do
   create_table "controller_profiles", force: :cascade do |t|
     t.integer "game_id", null: false
     t.string "system", null: false
@@ -31,6 +31,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_150000) do
     t.integer "size"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "disk_number"
     t.index ["release_id"], name: "index_files_on_release_id"
     t.index ["sha1"], name: "index_files_on_sha1", unique: true
     t.check_constraint "length(sha1) = 40 AND length(CAST(sha1 AS BLOB)) = 40 AND sha1 NOT GLOB '*[^0-9a-f]*'", name: "files_sha1"
@@ -143,6 +144,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_150000) do
     t.boolean "preferred", default: false, null: false
     t.json "controls", default: [], null: false
     t.string "kickstart"
+    t.integer "disk_count"
+    t.integer "amiga_drive_count"
     t.index ["controller_profile_id"], name: "index_releases_on_controller_profile_id"
     t.index ["game_id", "system"], name: "index_preferred_release_per_game_system", unique: true, where: "preferred = 1"
     t.index ["game_id"], name: "index_releases_on_game_id"

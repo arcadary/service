@@ -16,15 +16,18 @@ class McpCatalogToolsService
     kickstart: SCHEMA::KICKSTART.merge(description: "#{SCHEMA::KICKSTART.fetch(:description)} " \
       "Use a500-1.3 for most floppy games, a500plus-2.04 for games that need Kickstart 2 and a1200-3.1 for AGA games. " \
       "Omit to use a500-1.3 on creation or keep the current value on edit."),
+    disk_count: SCHEMA::DISK_COUNT.merge(type: [ "integer", "null" ],
+      description: "Set the number of disks for a multi-disk Amiga release. Use null for a single-disk release."),
+    amiga_drive_count: SCHEMA::AMIGA_DRIVE_COUNT.merge(type: [ "integer", "null" ], description: "#{SCHEMA::AMIGA_DRIVE_COUNT.fetch(:description)} Use null to restore one drive."),
     input_overrides: InputOverrides.schema(clearable: true),
     controls: Release::CONTROLS_SCHEMA.merge(description: "Replaces control guidance for this release only. " \
       "Use one line of up to #{ControlGuidance::LABEL_LIMIT} characters for each action and put longer instructions in detail. " \
       "Use c64-keyboard for the on-screen keyboard on a Commodore 64 release. Pass an empty array to fall back to the game's controls.") }.freeze
   SEARCH = { query: TEXT, after_id: POSITIVE_INTEGER, limit: POSITIVE_INTEGER.merge(maximum: 50) }.freeze
   GAME_SUMMARY = SCHEMA.object(id: SCHEMA::TEXT, title: SCHEMA::TEXT)
-  ADMIN_FILE = SCHEMA.object(sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS, source: SCHEMA::TEXT, note: SCHEMA::NULL_TEXT, size: SCHEMA::NULL_NUMBER)
-  ADMIN_RELEASE = SCHEMA.object(optional: %w[controls kickstart], **SCHEMA::RELEASE.fetch(:properties).merge(id: POSITIVE_INTEGER, game_id: SCHEMA::TEXT,
-    dat_name: SCHEMA::TEXT, files: SCHEMA.array(ADMIN_FILE))).merge(SCHEMA::AMIGA_KICKSTART_RULE)
+  ADMIN_FILE = SCHEMA.object(optional: %w[disk_number], **SCHEMA::FILE.fetch(:properties).merge(source: SCHEMA::TEXT, note: SCHEMA::NULL_TEXT, size: SCHEMA::NULL_NUMBER))
+  ADMIN_RELEASE = SCHEMA.object(optional: %w[controls kickstart disk_count amiga_drive_count], **SCHEMA::RELEASE.fetch(:properties).merge(id: POSITIVE_INTEGER, game_id: SCHEMA::TEXT,
+    dat_name: SCHEMA::TEXT, files: SCHEMA.array(ADMIN_FILE))).merge(SCHEMA::RELEASE_RULES)
   PROFILE_BINDINGS = InputOverrides.schema(settings: ControllerProfile::SETTINGS)
   PROFILE_RELEASE_IDS = SCHEMA.array(POSITIVE_INTEGER).merge(uniqueItems: true)
   PROFILE = SCHEMA.object(system: TEXT, name: TEXT, bindings: PROFILE_BINDINGS, release_ids: PROFILE_RELEASE_IDS)
@@ -81,9 +84,11 @@ class McpCatalogToolsService
     },
     "create_release" => {
       description: "Create a release with its first SHA-1 and known-copy status. Use the confirmed catalog entry name as dat_name (Redump for PlayStation). " \
+        "For multi-disk Amiga releases, supply disk_count and the first file's disk_number. Register remaining disks with add_file. " \
         "Optional input_overrides set emulated hardware, kickstart selects the Amiga model and Kickstart ROM, and controls set release-specific action guidance, as in edit_release.",
       input: { game_id: TEXT, system: { type: "string", enum: Release::SYSTEMS.keys }, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS,
-        **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s) - %w[dat_name], output: ADMIN_RELEASE, annotations: NEW.merge(destructive_hint: true)
+        disk_number: SCHEMA::DISK_NUMBER, **EDITABLE_RELEASE }, optional: [ *EDITABLE_RELEASE.keys.map(&:to_s), "disk_number" ] - %w[dat_name],
+      output: ADMIN_RELEASE, annotations: NEW.merge(destructive_hint: true)
     },
     "set_controller_profile" => {
       description: "Save a named SNES or N64 gamepad profile. Bindings replace the whole map. N64 maps pad_east, pad_north, pad_lt and pad_rt to a, b or z. " \
@@ -98,6 +103,7 @@ class McpCatalogToolsService
         "emulator default, and settings left out keep their value. On NES, expansion_port none disconnects an expansion device " \
         "the emulator would select. Set controller_port_2 to zapper to aim and shoot with a gamepad. Set remove_sprite_limit to enabled to reduce NES sprite flicker. " \
         "On Amiga, kickstart selects the machine model and Kickstart ROM. " \
+        "Setting disk_count on a single-disk Amiga release puts its registered copies in slot 1. Null restores single-disk mode after disks above slot 1 are removed or reassigned. " \
         "On Commodore 64, joystick_port selects port_1 or port_2, and video_standard selects PAL or NTSC. " \
         "start_key and select_key send a keyboard key on a tap of Start or Select, respectively. Both accept space, return, or f1 through f8. " \
         "Set true_drive_emulation to enabled for disks whose loader or copy protection needs drive emulation, also in replays, or to disabled for disks that only load without it, also in live play. " \
@@ -106,9 +112,10 @@ class McpCatalogToolsService
       output: ADMIN_RELEASE, annotations: EDIT
     },
     "add_file" => {
-      description: "Add a SHA-1 for an equivalent copy of a release. Record why the copy belongs to this release in note.",
-      input: { release_id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS, note: TEXT, size: POSITIVE_INTEGER },
-      optional: %w[size], output: ADMIN_FILE, annotations: NEW
+      description: "Add a SHA-1 for a file of this release. For a multi-disk Amiga release, supply the disk_number, allowing more than one equivalent copy per slot. " \
+        "Record why the copy belongs to this release in note.",
+      input: { release_id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS, note: TEXT, size: POSITIVE_INTEGER, disk_number: SCHEMA::DISK_NUMBER },
+      optional: %w[size disk_number], output: ADMIN_FILE, annotations: NEW
     },
     "set_file_status" => {
       description: "Set the known-copy status of one registered SHA-1 on its current release. Use verified when the checksum matches a known good dump. " \
@@ -116,9 +123,16 @@ class McpCatalogToolsService
       input: { release_id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS },
       output: ADMIN_FILE, annotations: EDIT
     },
+    "set_file_disk_number" => {
+      description: "Correct the disk number of a registered SHA-1 on its current multi-disk Amiga release.",
+      input: { release_id: POSITIVE_INTEGER, sha1: SCHEMA::SHA1, disk_number: SCHEMA::DISK_NUMBER },
+      output: ADMIN_FILE, annotations: EDIT
+    },
     "move_file" => {
-      description: "Move a SHA-1 to another release and record why it belongs there. A recorded video prevents moving it to another game or system, and a recording checked with it prevents any move.",
-      input: { sha1: SCHEMA::SHA1, release_id: POSITIVE_INTEGER, note: TEXT }, output: ADMIN_FILE, annotations: REMOVE
+      description: "Move a SHA-1 to another release and record why it belongs there. Supply disk_number when the destination is a multi-disk Amiga release. " \
+        "A recorded video prevents moving it to another game or system, and a recording checked with it prevents any move.",
+      input: { sha1: SCHEMA::SHA1, release_id: POSITIVE_INTEGER, note: TEXT, disk_number: SCHEMA::DISK_NUMBER },
+      optional: %w[disk_number], output: ADMIN_FILE, annotations: REMOVE
     },
     "remove_file" => {
       description: "Remove a SHA-1 that has no recorded videos or recordings and is not the release's last file.",
@@ -155,12 +169,13 @@ class McpCatalogToolsService
     when "merge_games" then game_json(game: GameMergeService.merge(**input))
     when "create_release"
       release_json(release: CatalogEditService.create_release(game_id: input.fetch(:game_id),
-        attributes: input.except(:game_id, :sha1, :status), first_file: input.slice(:sha1, :status)))
+        attributes: input.except(:game_id, :sha1, :status, :disk_number), first_file: input.slice(:sha1, :status, :disk_number)))
     when "set_controller_profile"
       profile_json(profile: ControllerProfileService.save(game: CatalogService.game(public_id: input.fetch(:game_id)), name: input.fetch(:profile_name), **input.except(:game_id, :profile_name)))
     when "edit_release" then release_json(release: CatalogEditService.release(id: input.fetch(:id), attributes: input.except(:id)))
     when "add_file" then file_json(file: CatalogEditService.add_file(**input))
     when "set_file_status" then file_json(file: CatalogEditService.set_file_status(**input))
+    when "set_file_disk_number" then file_json(file: CatalogEditService.set_file_disk_number(**input))
     when "move_file" then file_json(file: CatalogEditService.move_file(**input))
     when "remove_file" then file_json(file: CatalogEditService.remove_file(**input))
     when "remove_release" then release_json(release: CatalogEditService.remove_release(**input))
@@ -217,7 +232,7 @@ class McpCatalogToolsService
   private_class_method :profile_json
 
   def self.file_json(file:)
-    file.slice(:sha1, :status, :source, :note, :size)
+    ReleaseDecorator.decorate_file(file).merge(file.slice(:source, :note, :size))
   end
   private_class_method :file_json
 end

@@ -16,11 +16,12 @@ authenticated upload URLs for binary content. A tool returns either
 | `create_game` | Supply `title` and optional titles, developer, genre, players, about, impact and significance. The title supplies the stable `public_id` by default. If the slug is taken, supply a unique lowercase slug. Set `preferred_system` with `edit_game` once the game has releases. |
 | `edit_game` | Edit title, titles, `preferred_system`, developer, genre, players, About, impact or significance. `titles` maps ISO 639-1 language codes to titles in other languages, such as `{"ja": "Akumajō Dracula"}`, and replaces the whole map. `{}` clears it. `preferred_system` is the supported system ID the launcher opens by default when the game has releases on several systems; the game needs a release on that system, otherwise `invalid_input`. Null clears other optional fields. |
 | `merge_games` | Supply `source_id` and `target_id` to fold a duplicate game into another. See [Merge duplicate games](#merge-duplicate-games). |
-| `create_release` | Supply `game_id`, the supported `system` ID, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year, publisher, `preferred` and `input_overrides` are optional. The release and its first file are saved together. |
-| `edit_release` | Supply the release `id` and changes to `dat_name`, region, revision, label, year, publisher, `preferred` or `input_overrides`. Pass `preferred: true` to replace the recommendation for this game and system, or `false` to clear it on this release. Omit the field to keep its value. Null clears optional metadata fields such as region and year. The DAT entry name must be unique on the system. |
-| `add_file` | Add a lowercase SHA-1 with `status` and a required equivalence `note`. The file's source is `admin`. |
+| `create_release` | Supply `game_id`, the supported `system` ID, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year, publisher, `preferred` and `input_overrides` are optional. For multi-disk Amiga releases, supply `disk_count` and the first file's `disk_number`; `amiga_drive_count` is optional. The release and its first file are saved together. |
+| `edit_release` | Supply the release `id` and changes to `dat_name`, region, revision, label, year, publisher, `preferred`, `input_overrides`, `disk_count` or `amiga_drive_count`. Pass `preferred: true` to replace the recommendation for this game and system, or `false` to clear it on this release. Omit the field to keep its value. Null clears optional metadata fields such as region and year. The DAT entry name must be unique on the system. |
+| `add_file` | Add a lowercase SHA-1 with `release_id`, `status` and a required `note` explaining why it belongs to the release. Supply `disk_number` for a multi-disk Amiga destination, allowing equivalent copies per slot. The file's source is `admin`. |
 | `set_file_status` | Supply `release_id`, the registered lowercase `sha1` and `status` (`verified` or `unverified`). Use `verified` when the checksum matches a known good dump. Returns the file entry. The release's play-test results and other files keep their current status. |
-| `move_file` | Supply `sha1`, the destination `release_id` and a `note` explaining why it belongs there. The destination must differ from the current release. A file with a recorded video can only move within the same game and system. A file a recording was checked with stays on its release. |
+| `set_file_disk_number` | Supply `release_id`, the registered lowercase `sha1` and `disk_number` to correct a file's slot on a multi-disk Amiga release. Returns the file entry. |
+| `move_file` | Supply `sha1`, the destination `release_id` and a `note` explaining why it belongs there. Supply `disk_number` for a multi-disk Amiga destination. The destination must differ from the current release. A file with a recorded video can only move within the same game and system. A file a recording was checked with stays on its release. |
 | `remove_file` | Supply `sha1`. Keep the last file of each release and any file with a recorded video or a recording checked with it. |
 | `remove_release` | Supply `release_id`. The release must have no files or pictures and all three verification results must be `unknown`. Moving the last file can empty a release. Removing the game's last release on its preferred system clears `preferred_system`. |
 | `set_verification` | Supply the release ID and exact file SHA-1. Overwrite the current result for `emulator`, `steam_machine` or `steam_deck`. |
@@ -51,8 +52,23 @@ drive in replays and play from here as well, not only in live play. It is
 `disabled` for a disk that only loads without drive emulation: the launcher
 then leaves it off in live play as well.
 
-A duplicate or invalid game ID, duplicate DAT entry name or SHA-1, or move to
-the current release returns `invalid_input`. A concurrent unique-key collision
+A multi-disk Amiga release publishes `disk_count` from 2 to 20 and a
+`disk_number` from 1 to `disk_count` on each registered file. Several
+equivalent SHA-1s can occupy the same slot. A curator can register disks over
+several edits. Each checksum still identifies exactly one file and release.
+The checksum lookup keeps its existing fields. Single-disk releases omit
+both disk fields.
+
+Setting `disk_count` through `edit_release` on a single-disk Amiga release
+assigns all its existing equivalent copies to disk 1. Pass `null` to restore
+single-disk mode after disks above slot 1 have been removed or reassigned.
+For a release confirmed to work with multiple drives, set
+`amiga_drive_count` to the smaller of `disk_count` and 4. With the field
+omitted, the launcher uses one drive. Pass `null` to restore one drive.
+
+A duplicate or invalid game ID, duplicate DAT entry name or SHA-1, move to
+the current release, `disk_number` outside `1..disk_count`, or lowering
+`disk_count` below an occupied slot returns `invalid_input`. A concurrent unique-key collision
 returns `conflict`. A move that crosses a recorded video's game or system
 returns `target_mismatch`. Setting the status of an unknown SHA-1 returns
 `not_found`. A release mismatch returns `invalid_input`. Moving or removing a file a recording was checked
@@ -102,7 +118,7 @@ The admin offers the same merge from the source game's page.
    For Nintendo 64, hash the ROM in big-endian `.z64` byte order.
    For PlayStation, hash the complete self-contained `.chd` file. Use Redump track
    hashes to verify the disc contents. Each equivalent CHD encoding can have its own file hash.
-   For Amiga, hash the complete single-disk `.adf` image and record its catalog provenance.
+   For Amiga, hash each complete `.adf` disk image separately and record its catalog provenance.
    For Game Boy, Game Boy Color and Commodore 64, use the SHA-1 of the whole game file.
    For Atari 2600, use the No-Intro SHA-1 for
    the whole cartridge file. For Atari 7800, use the No-Intro SHA-1 for the

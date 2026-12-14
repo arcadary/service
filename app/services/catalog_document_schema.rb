@@ -14,7 +14,11 @@ module CatalogDocumentSchema
     { type: "array", items: items }
   end
 
-  FILE = object(sha1: SHA1, status: FILE_STATUS).freeze
+  DISK_COUNT = { type: "integer", minimum: 2, maximum: Release::MAX_DISK_COUNT, description: "Number of disks in a multi-disk Amiga release." }.freeze
+  DISK_NUMBER = { type: "integer", minimum: 1, maximum: Release::MAX_DISK_COUNT, description: "The file's disk slot in a multi-disk Amiga release, numbered from 1." }.freeze
+  AMIGA_DRIVE_COUNT = { type: "integer", minimum: 2, maximum: Release::MAX_AMIGA_DRIVE_COUNT,
+    description: "Confirmed simultaneous floppy drives for a multi-disk Amiga release. Must equal the smaller of disk_count and 4. Omit for one drive." }.freeze
+  FILE = object(optional: %w[disk_number], sha1: SHA1, status: FILE_STATUS, disk_number: DISK_NUMBER).freeze
   LOOKUP = object(sha1: SHA1, status: FILE_STATUS, game_id: TEXT, system: TEXT, region: NULL_TEXT, revision: NULL_TEXT).freeze
   PICTURE = object(system: NULL_TEXT, kind: { type: "string", enum: Picture::KINDS }, position: INTEGER,
     width: INTEGER, height: INTEGER, licence: TEXT, url: TEXT).freeze
@@ -31,12 +35,19 @@ module CatalogDocumentSchema
     { required: %w[kickstart], properties: { system: { enum: %w[amiga] } } },
     { not: { anyOf: [ { required: %w[kickstart] }, { properties: { system: { enum: %w[amiga] } } } ] } }
   ] }.freeze
-  RELEASE = object(optional: %w[controls kickstart], system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
+  AMIGA_DISK_RULE = { oneOf: [
+    { required: %w[disk_count], properties: { system: { enum: %w[amiga] }, files: array({ required: %w[disk_number] }) } },
+    { not: { anyOf: [ { required: %w[disk_count] }, { required: %w[amiga_drive_count] } ] },
+      properties: { files: array({ not: { required: %w[disk_number] } }) } }
+  ] }.freeze
+  RELEASE_RULES = { allOf: [ AMIGA_KICKSTART_RULE, AMIGA_DISK_RULE ] }.freeze
+  RELEASE = object(optional: %w[controls kickstart disk_count amiga_drive_count], system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
     preferred: { type: "boolean" }, files: array(FILE), verification: object(emulator: VERIFICATION, steam_machine: VERIFICATION, steam_deck: VERIFICATION),
     recorded_video_ids: array(TEXT), recordings: array(RECORDING_REFERENCE), input_overrides: InputOverrides.schema(settings: InputOverrides.settings.merge(ControllerProfile::SETTINGS)),
     kickstart: KICKSTART,
+    disk_count: DISK_COUNT, amiga_drive_count: AMIGA_DRIVE_COUNT,
     controls: Release::CONTROLS_SCHEMA.merge(minItems: 1, description: "Guidance for this release. When present, replaces the game's controls for this release."))
-    .merge(AMIGA_KICKSTART_RULE).freeze
+    .merge(RELEASE_RULES).freeze
   PREFERRED_SYSTEM = { type: [ "string", "null" ], enum: [ *Release::SYSTEMS.keys, nil ] }.freeze
   GAME = object(id: TEXT, title: TEXT, titles: Game::TITLES_SCHEMA.except(:propertyNames), preferred_system: PREFERRED_SYSTEM, developer: NULL_TEXT, genre: NULL_TEXT, players: NULL_NUMBER, about: NULL_TEXT,
     impact: NULL_TEXT, significance: NULL_TEXT, year: NULL_NUMBER, cover_picture: PICTURE.merge(type: [ "object", "null" ]),

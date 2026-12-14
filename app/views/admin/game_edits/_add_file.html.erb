@@ -18,6 +18,10 @@
     <%= render "editor_field", key: key, name: :note, label: "Equivalence note", value: draft[:note],
       hint: "Explain why this file belongs to the release." %>
     <%= render "editor_field", key: key, name: :size, label: "Size in bytes (optional)", value: draft[:size], type: :number, options: { min: 1 } %>
+    <% if system.nil? || system == "amiga" %>
+      <%= render "editor_field", key: key, name: :disk_number, label: "Amiga disk number", value: draft[:disk_number],
+        type: :number, options: { min: 1, max: Release::MAX_DISK_COUNT }, hint: "Leave blank for a single-disk release." %>
+    <% end %>
   </div>
   <label class="mt-3 flex items-center gap-2 text-sm">
     <%= check_box_tag "#{key}[move_conflict]", "1", draft[:move_conflict] == "1" %>

@@ -298,6 +298,67 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(nes.reload.kickstart).to be_nil
   end
 
+  describe "multi-disk Amiga releases" do
+    let(:game) { create(:game, title: "Sensible World of Soccer") }
+    let(:disk_one) { "d" * 40 }
+    let(:disk_two) { "e" * 40 }
+    let(:alternate_one) { "f" * 40 }
+
+    def create_disk_release(**attributes)
+      mcp_tool(name: "create_release", game_id: game.public_id, dat_name: "Sensible World of Soccer (Europe)",
+        status: "unverified", sha1: disk_one, **attributes)
+    end
+
+    it "registers partial disk sets and publishes additional disks and variants with their original SHA-1s" do
+      release = create_disk_release(system: "amiga", disk_count: 2, disk_number: 1)
+      id = release.fetch("id")
+      expect(release).to include("disk_count" => 2)
+      expect(release).not_to have_key("amiga_drive_count")
+      expect(release.fetch("files").sole).to include("sha1" => disk_one, "disk_number" => 1)
+      expect(mcp_tool(name: "add_file", release_id: id, sha1: disk_two, disk_number: 2, status: "unverified", note: "Second disk"))
+        .to include("sha1" => disk_two, "disk_number" => 2)
+      expect(mcp_tool(name: "add_file", release_id: id, sha1: alternate_one, disk_number: 1, status: "unverified", note: "Equivalent first disk"))
+        .to include("sha1" => alternate_one, "disk_number" => 1)
+      expect(mcp_tool(name: "edit_release", id: id, amiga_drive_count: 2)).to include("amiga_drive_count" => 2)
+
+      get "/v1/files/#{disk_two}.json"
+      expect(response.parsed_body).to include("sha1" => disk_two, "game_id" => game.public_id)
+      expect(response.parsed_body).not_to have_key("disk_number")
+      get "/v1/games/#{game.public_id}.json"
+      published = response.parsed_body.fetch("releases").sole
+      expect(published).to include("disk_count" => 2, "amiga_drive_count" => 2)
+      expect(published.fetch("files").pluck("sha1", "disk_number")).to contain_exactly([ disk_one, 1 ], [ disk_two, 2 ], [ alternate_one, 1 ])
+    end
+
+    it "converts legacy variants to disk one and protects occupied slots when changing the count" do
+      release = create_disk_release(system: "amiga")
+      id = release.fetch("id")
+      expect(release).not_to have_key("disk_count")
+      expect(release.fetch("files").sole).not_to have_key("disk_number")
+      mcp_tool(name: "add_file", release_id: id, sha1: alternate_one, status: "unverified", note: "Equivalent first disk")
+
+      updated = mcp_tool(name: "edit_release", id: id, disk_count: 3, amiga_drive_count: 3)
+      expect(updated.fetch("files").pluck("disk_number")).to eq([ 1, 1 ])
+      mcp_tool(name: "add_file", release_id: id, sha1: disk_two, disk_number: 3, status: "unverified", note: "Third disk")
+      expect(mcp_tool(name: "edit_release", id: id, disk_count: 2, amiga_drive_count: 2)).to eq("code" => "invalid_input")
+      expect(mcp_tool(name: "set_file_disk_number", release_id: id, sha1: disk_two, disk_number: 1)).to include("disk_number" => 1)
+      single = mcp_tool(name: "edit_release", id: id, disk_count: nil, amiga_drive_count: nil)
+      expect(single).not_to have_key("disk_count")
+      expect(single).not_to have_key("amiga_drive_count")
+      expect(single.fetch("files").pluck("disk_number")).to eq([ nil, nil, nil ])
+    end
+
+    it "rejects unsupported systems, numbers outside the release, and incorrect drive counts" do
+      expect(create_disk_release(system: "nes", disk_count: 2, disk_number: 1)).to eq("code" => "invalid_input")
+      expect(create_disk_release(system: "amiga", disk_count: 2)).to eq("code" => "invalid_input")
+      expect(create_disk_release(system: "amiga", disk_count: 2, disk_number: 3)).to eq("code" => "invalid_input")
+      expect(create_disk_release(system: "amiga", disk_count: 3, disk_number: 1, amiga_drive_count: 2)).to eq("code" => "invalid_input")
+      expect(Release.where(game: game)).to be_empty
+      expect(create_disk_release(system: "amiga", disk_count: 6, disk_number: 1, amiga_drive_count: 4))
+        .to include("disk_count" => 6, "amiga_drive_count" => 4)
+    end
+  end
+
   describe "release-specific controls for Tetris" do
     let(:game_controls) { [ { "button" => "a", "action" => "Rotate right" } ] }
     let(:game) { create(:game, title: "Tetris", controls: game_controls) }
