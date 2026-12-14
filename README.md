@@ -174,6 +174,14 @@ its existing equivalent copies to disk 1. The count cannot be reduced below
 an occupied slot. Pass `null` to restore single-disk mode after disks above
 slot 1 have been removed or reassigned.
 
+When two Amiga releases of the same game use a compatible secondary disk,
+a curator can share that disk in the release editor or through MCP. The
+recipient publishes `shared_disks` with each SHA-1 and `disk_number`. The
+slot must match the source release and be at least 2. The source retains
+ownership of the SHA-1 and remains the release identified by checksum lookup.
+The recipient's `files` continue to list its own registered copies. The
+`shared_disks` field appears only when the release has shared links.
+
 For a release confirmed to work with multiple drives, set
 `amiga_drive_count` to the smaller of `disk_count` and 4. With the field
 omitted, the launcher uses one drive. Pass `null` to restore one drive.

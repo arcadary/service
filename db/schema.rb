@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_200000) do
   create_table "controller_profiles", force: :cascade do |t|
     t.integer "game_id", null: false
     t.string "system", null: false
@@ -158,6 +158,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_180000) do
     t.check_constraint "machine_status IN ('works', 'attention', 'does_not_work', 'unknown')", name: "releases_machine_status"
   end
 
+  create_table "shared_disks", force: :cascade do |t|
+    t.integer "release_id", null: false
+    t.integer "file_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["file_id"], name: "index_shared_disks_on_file_id"
+    t.index ["release_id", "file_id"], name: "index_shared_disks_on_release_id_and_file_id", unique: true
+  end
+
   create_table "upload_files", force: :cascade do |t|
     t.integer "upload_id", null: false
     t.text "name", null: false
@@ -217,6 +226,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_180000) do
   add_foreign_key "recordings", "videos"
   add_foreign_key "releases", "controller_profiles"
   add_foreign_key "releases", "games"
+  add_foreign_key "shared_disks", "files"
+  add_foreign_key "shared_disks", "releases"
   add_foreign_key "upload_files", "uploads"
   add_foreign_key "videos", "files"
   add_foreign_key "videos", "games"

@@ -5,6 +5,7 @@ class CatalogFile < ApplicationRecord
   class InvalidSha1 < StandardError; end
   class HasVideos < StandardError; end
   class HasRecordings < StandardError; end
+  class Shared < StandardError; end
   class LastFile < StandardError; end
 
   SHA1 = /\A[0-9a-f]{40}\z/
@@ -12,6 +13,7 @@ class CatalogFile < ApplicationRecord
   SOURCES = %w[dat admin].freeze
 
   belongs_to :release, touch: true
+  has_many :shared_disks, foreign_key: :file_id, dependent: :restrict_with_exception
   has_many :videos, foreign_key: :file_id, inverse_of: :file
   has_many :recordings, foreign_key: :file_id, inverse_of: :file
 
@@ -22,6 +24,7 @@ class CatalogFile < ApplicationRecord
   validates :size, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validates :disk_number, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validate :valid_disk_number
+  validate :shared_disk_identity, on: :update
 
   after_commit :purge_lookup
 
@@ -32,6 +35,12 @@ class CatalogFile < ApplicationRecord
       elsif disk_number
         errors.add(:disk_number, "is only supported on multi-disk Amiga releases")
       end
+    end
+
+    def shared_disk_identity
+      return unless (will_save_change_to_release_id? || will_save_change_to_disk_number? || will_save_change_to_sha1?) && shared_disks.exists?
+
+      errors.add(:base, "Clear the file's shared disk references before changing its release, disk number or SHA-1.")
     end
 
     def purge_lookup

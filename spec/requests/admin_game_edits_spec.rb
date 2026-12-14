@@ -57,6 +57,29 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(response.body).to include("Changes published")
   end
 
+  it "reviews, publishes and clears a shared secondary disk" do
+    source = create(:release, game: game, system: "amiga", kickstart: "a500-1.3", disk_count: 2)
+    target = create(:release, game: game, system: "amiga", kickstart: "a500-1.3", disk_count: 2)
+    disk = create(:catalog_file, release: source, disk_number: 2)
+    text = "2 #{disk.sha1}"
+
+    get admin_game_path(game.public_id), headers: headers
+    expect(Nokogiri::HTML(response.body).at_css("textarea[name='draft[releases][#{target.id}][shared_disks]']")).to be_present
+    review(releases: { target.id.to_s => { shared_disks: text } })
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(text)
+    expect(target.shared_disks).to be_empty
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    expect(target.shared_disks.reload.sole.file).to eq(disk)
+
+    review(releases: { target.id.to_s => { shared_disks: "" } })
+    expect(response).to have_http_status(:ok)
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    expect(target.shared_disks.reload).to be_empty
+  end
+
   it "adds and removes alternative titles and explains an invalid row" do
     review(titles: [ { language: "ja", title: "Hoshi no Tabi" }, { language: "", title: "" } ])
     expect(response.body).to include("ja: Hoshi no Tabi")

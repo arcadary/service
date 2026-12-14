@@ -16,8 +16,8 @@ authenticated upload URLs for binary content. A tool returns either
 | `create_game` | Supply `title` and optional titles, developer, genre, players, about, impact and significance. The title supplies the stable `public_id` by default. If the slug is taken, supply a unique lowercase slug. Set `preferred_system` with `edit_game` once the game has releases. |
 | `edit_game` | Edit title, titles, `preferred_system`, developer, genre, players, About, impact or significance. `titles` maps ISO 639-1 language codes to titles in other languages, such as `{"ja": "Akumajō Dracula"}`, and replaces the whole map. `{}` clears it. `preferred_system` is the supported system ID the launcher opens by default when the game has releases on several systems; the game needs a release on that system, otherwise `invalid_input`. Null clears other optional fields. |
 | `merge_games` | Supply `source_id` and `target_id` to fold a duplicate game into another. See [Merge duplicate games](#merge-duplicate-games). |
-| `create_release` | Supply `game_id`, the supported `system` ID, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year, publisher, `preferred` and `input_overrides` are optional. For multi-disk Amiga releases, supply `disk_count` and the first file's `disk_number`; `amiga_drive_count` is optional. The release and its first file are saved together. |
-| `edit_release` | Supply the release `id` and changes to `dat_name`, region, revision, label, year, publisher, `preferred`, `input_overrides`, `disk_count` or `amiga_drive_count`. Pass `preferred: true` to replace the recommendation for this game and system, or `false` to clear it on this release. Omit the field to keep its value. Null clears optional metadata fields such as region and year. The DAT entry name must be unique on the system. |
+| `create_release` | Supply `game_id`, the supported `system` ID, the confirmed `dat_name`, the first lowercase `sha1` and its `status` (`verified` or `unverified`). Region, revision, label, year, publisher, `preferred` and `input_overrides` are optional. For multi-disk Amiga releases, supply `disk_count` and the first file's `disk_number`; `amiga_drive_count` and `shared_disks` are optional. The release and its first file are saved together. |
+| `edit_release` | Supply the release `id` and changes to `dat_name`, region, revision, label, year, publisher, `preferred`, `input_overrides`, `disk_count`, `amiga_drive_count` or `shared_disks`. Pass `preferred: true` to replace the recommendation for this game and system, or `false` to clear it on this release. Omit the field to keep its value. Null clears optional metadata fields such as region and year. The DAT entry name must be unique on the system. |
 | `add_file` | Add a lowercase SHA-1 with `release_id`, `status` and a required `note` explaining why it belongs to the release. Supply `disk_number` for a multi-disk Amiga destination, allowing equivalent copies per slot. The file's source is `admin`. |
 | `set_file_status` | Supply `release_id`, the registered lowercase `sha1` and `status` (`verified` or `unverified`). Use `verified` when the checksum matches a known good dump. Returns the file entry. The release's play-test results and other files keep their current status. |
 | `set_file_disk_number` | Supply `release_id`, the registered lowercase `sha1` and `disk_number` to correct a file's slot on a multi-disk Amiga release. Returns the file entry. |
@@ -65,6 +65,18 @@ single-disk mode after disks above slot 1 have been removed or reassigned.
 For a release confirmed to work with multiple drives, set
 `amiga_drive_count` to the smaller of `disk_count` and 4. With the field
 omitted, the launcher uses one drive. Pass `null` to restore one drive.
+
+Set `shared_disks` on a multi-disk Amiga release to allow explicitly
+compatible secondary disks from other Amiga releases of the same game.
+Supply the full list of `{ "sha1": "…", "disk_number": 2 }` entries. The
+SHA-1 must be registered to another release at the same slot, from 2 through
+the recipient's `disk_count`. A SHA-1 may appear once per recipient. Omit
+`shared_disks` to keep the current links or supply `[]` to clear them. The
+public and admin release documents omit the field when the list is empty.
+The owning release remains the result of a lookup by SHA-1. Renumbering,
+moving or removing a shared source file returns `file_shared` until the
+curator clears its links. A recipient's disk count must cover every retained
+shared slot.
 
 A duplicate or invalid game ID, duplicate DAT entry name or SHA-1, move to
 the current release, `disk_number` outside `1..disk_count`, or lowering

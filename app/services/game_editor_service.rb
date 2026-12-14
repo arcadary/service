@@ -64,6 +64,10 @@ class GameEditorService
     raise StaleDraft
   end
 
+  def self.shared_disk_text(disks:)
+    disks.map { |disk| "#{disk.fetch('disk_number')} #{disk.fetch('sha1')}" }.join("\n")
+  end
+
   def self.verifier
     Rails.application.message_verifier(:admin_catalog)
   end
@@ -221,10 +225,20 @@ class GameEditorService
       attributes = normalized(input, record: release, fields: RELEASE_FIELDS.excluding(:dat_name))
       overrides = changed_input_overrides(release: release, input: input.fetch(:input_overrides, {}))
       attributes[:input_overrides] = overrides if overrides.any?
+      before_shared_disks = ReleaseDecorator.shared_disks(release)
+      if input.key?(:shared_disks)
+        shared_disks = parse_shared_disks(text: input.fetch(:shared_disks))
+        attributes[:shared_disks] = shared_disks if shared_disks != before_shared_disks
+      end
       label = release.dat_name
       if attributes.any?
         changed = CatalogEditService.release(id: release.id, attributes: attributes)
-        record_changes(before: release, after: changed, fields: attributes.keys.excluding(:input_overrides), label: label)
+        record_changes(before: release, after: changed, fields: attributes.keys.excluding(:input_overrides, :shared_disks), label: label)
+        if attributes.key?(:shared_disks)
+          after_shared_disks = ReleaseDecorator.shared_disks(changed)
+          compare(label: "#{label} · Shared secondary disks", before: self.class.shared_disk_text(disks: before_shared_disks),
+            after: self.class.shared_disk_text(disks: after_shared_disks))
+        end
         record_input_override_changes(before: release, after: changed, settings: overrides.keys)
         @checksums.concat(release.files.map(&:sha1)) if (attributes.keys.map(&:to_s) & Release::LOOKUP_FIELDS).any?
       end
@@ -238,6 +252,15 @@ class GameEditorService
 
         move_file(file: file, to: move[:destination], disk_number: integer(value: move[:disk_number], label: "Disk number"))
       end
+    end
+
+    def parse_shared_disks(text:)
+      text.lines.map(&:strip).reject(&:empty?).map do |line|
+        match = /\A(\d+)\s+([0-9a-f]{40})\z/i.match(line)
+        raise InvalidDraft, "Enter one disk number and a 40-digit hexadecimal SHA-1 per line." unless match
+
+        { "disk_number" => match[1].to_i, "sha1" => match[2].downcase }
+      end.sort_by { |disk| [ disk.fetch("disk_number"), disk.fetch("sha1") ] }
     end
 
     def changed_input_overrides(release:, input:)

@@ -23,7 +23,10 @@ class GameMergeService
       raise Game::MergeConflict, conflict if conflict
 
       source.controller_profiles.each { |profile| profile.update!(game: target) }
-      source.releases.each { |release| release.update!(game: target) }
+      source.releases.each do |release|
+        release.game = target
+        release.save!(context: :merge_game)
+      end
       target.update!(FACTS.select { |fact| target[fact].blank? && source[fact].present? }.index_with { |fact| source[fact] })
       append(records: source.pictures, group: target.pictures)
       append(records: source.videos, group: target.videos)
