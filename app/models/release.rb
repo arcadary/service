@@ -12,7 +12,6 @@ class Release < ApplicationRecord
 
   C64_KEYBOARD = "c64-keyboard".freeze
   DEFAULT_AMIGA_KICKSTART = "a500-1.3".freeze
-  # Each value names a PUAE machine model and the Kickstart ROM it boots.
   KICKSTARTS = {
     DEFAULT_AMIGA_KICKSTART => "A500 Kickstart 1.3",
     "a500plus-2.04" => "A500+ Kickstart 2.04",

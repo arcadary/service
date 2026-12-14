@@ -13,7 +13,9 @@ class McpCatalogToolsService
   EDITABLE_RELEASE = { dat_name: TEXT, region: SCHEMA::NULL_TEXT, revision: SCHEMA::NULL_TEXT,
     label: SCHEMA::NULL_TEXT, year: SCHEMA::NULL_NUMBER, publisher: SCHEMA::NULL_TEXT,
     preferred: { type: "boolean", description: "True replaces the preferred release for this game and system. False clears this release's preference." },
-    kickstart: SCHEMA::KICKSTART.merge(description: "Required firmware for an Amiga release. Omit to use a500-1.3 on creation or keep the current value on edit."),
+    kickstart: SCHEMA::KICKSTART.merge(description: "#{SCHEMA::KICKSTART.fetch(:description)} " \
+      "Use a500-1.3 for most floppy games, a500plus-2.04 for games that need Kickstart 2 and a1200-3.1 for AGA games. " \
+      "Omit to use a500-1.3 on creation or keep the current value on edit."),
     input_overrides: InputOverrides.schema(clearable: true),
     controls: Release::CONTROLS_SCHEMA.merge(description: "Replaces control guidance for this release only. " \
       "Use one line of up to #{ControlGuidance::LABEL_LIMIT} characters for each action and put longer instructions in detail. " \
@@ -79,7 +81,7 @@ class McpCatalogToolsService
     },
     "create_release" => {
       description: "Create a release with its first SHA-1 and known-copy status. Use the confirmed catalog entry name as dat_name (Redump for PlayStation). " \
-        "Optional input_overrides set emulated hardware, kickstart sets required Amiga firmware, and controls set release-specific action guidance, as in edit_release.",
+        "Optional input_overrides set emulated hardware, kickstart selects the Amiga model and Kickstart ROM, and controls set release-specific action guidance, as in edit_release.",
       input: { game_id: TEXT, system: { type: "string", enum: Release::SYSTEMS.keys }, sha1: SCHEMA::SHA1, status: SCHEMA::FILE_STATUS,
         **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s) - %w[dat_name], output: ADMIN_RELEASE, annotations: NEW.merge(destructive_hint: true)
     },
@@ -95,6 +97,7 @@ class McpCatalogToolsService
         "input_overrides configure emulator settings for the release's system: a setting with a value sets it, null restores the " \
         "emulator default, and settings left out keep their value. On NES, expansion_port none disconnects an expansion device " \
         "the emulator would select. Set controller_port_2 to zapper to aim and shoot with a gamepad. Set remove_sprite_limit to enabled to reduce NES sprite flicker. " \
+        "On Amiga, kickstart selects the machine model and Kickstart ROM. " \
         "On Commodore 64, joystick_port selects port_1 or port_2, and video_standard selects PAL or NTSC. " \
         "start_key and select_key send a keyboard key on a tap of Start or Select, respectively. Both accept space, return, or f1 through f8. " \
         "Set true_drive_emulation to enabled for disks whose loader or copy protection needs drive emulation, also in replays, or to disabled for disks that only load without it, also in live play. " \

@@ -272,7 +272,6 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(release).to include("kickstart" => "a500-1.3")
     expect(mcp_tool(name: "get_release", sha1: "d" * 40)).to include("kickstart" => "a500-1.3")
     expect(mcp_tool(name: "edit_release", id: release.fetch("id"), kickstart: "a500-1.3")).to include("kickstart" => "a500-1.3")
-    expect(mcp_tool(name: "edit_release", id: release.fetch("id"), year: 1989)).to include("kickstart" => "a500-1.3")
     expect(mcp_tool(name: "edit_release", id: release.fetch("id"), kickstart: "a500plus-2.04")).to include("kickstart" => "a500plus-2.04")
     expect(mcp_tool(name: "edit_release", id: release.fetch("id"), kickstart: "a1200-3.1")).to include("kickstart" => "a1200-3.1")
     expect(mcp_tool(name: "edit_release", id: release.fetch("id"), year: 1992)).to include("kickstart" => "a1200-3.1")
