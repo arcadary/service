@@ -396,6 +396,17 @@ RSpec.describe "Catalog curation over MCP", type: :request do
       expect(response.parsed_body.fetch("releases").pluck("controls")).to all(be_nil)
     end
 
+    it "limits a Start click to the chosen Amiga release and allows clearing it" do
+      amiga = create(:release, game: game, system: "amiga", kickstart: "a500-1.3")
+      click = { "start_action" => "mouse_left" }
+      expect(mcp_tool(name: "edit_release", id: amiga.id, input_overrides: click)).to include("input_overrides" => click)
+      expect(mcp_tool(name: "edit_release", id: europe.id, input_overrides: click)).to eq("code" => "invalid_input")
+      get "/v1/games/#{game.public_id}.json"
+      expect(response.parsed_body.fetch("releases").pluck("input_overrides")).to contain_exactly(click, {}, {})
+      expect(mcp_tool(name: "edit_release", id: amiga.id, input_overrides: { start_action: nil }))
+        .to include("input_overrides" => {})
+    end
+
     it "publishes the Select key only for the selected Commodore 64 release and can clear it" do
       nes = create(:release, game: game, system: "nes")
       select_key = { "select_key" => "space" }

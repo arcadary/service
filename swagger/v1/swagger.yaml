@@ -400,6 +400,10 @@ paths:
                               type: string
                               enum:
                               - enabled
+                            start_action:
+                              type: string
+                              enum:
+                              - mouse_left
                             joystick_port:
                               type: string
                               enum:
