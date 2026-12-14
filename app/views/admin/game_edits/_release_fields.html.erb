@@ -6,7 +6,7 @@
       hint: "A distinct name for this release, including its region and revision when known." %>
     <%= render "editor_field", key: key, name: :kickstart, label: "Kickstart", type: :select,
       choices: [ [ "Use system default", "" ], *Release::KICKSTARTS.invert ],
-      value: draft[:kickstart].to_s, hint: "Amiga releases use A500 Kickstart 1.3 by default." %>
+      value: draft[:kickstart].to_s, hint: "Amiga releases use A500 Kickstart 1.3 by default. Choose A500+ for games that need Kickstart 2 and A1200 for AGA games." %>
   <% end %>
   <% { region: "Region", revision: "Revision", label: "Label", year: "Year", publisher: "Publisher" }.each do |field, title| %>
     <%= render "editor_field", key: key, name: field, label: title, value: draft.fetch(field, release.public_send(field)),

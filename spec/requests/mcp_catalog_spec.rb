@@ -272,12 +272,17 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(release).to include("kickstart" => "a500-1.3")
     expect(mcp_tool(name: "get_release", sha1: "d" * 40)).to include("kickstart" => "a500-1.3")
     expect(mcp_tool(name: "edit_release", id: release.fetch("id"), kickstart: "a500-1.3")).to include("kickstart" => "a500-1.3")
-    expect(mcp_tool(name: "edit_release", id: release.fetch("id"), year: 1989)).to include("kickstart" => "a500-1.3")
+    expect(mcp_tool(name: "edit_release", id: release.fetch("id"), kickstart: "a500plus-2.04")).to include("kickstart" => "a500plus-2.04")
+    expect(mcp_tool(name: "edit_release", id: release.fetch("id"), kickstart: "a1200-3.1")).to include("kickstart" => "a1200-3.1")
+    expect(mcp_tool(name: "edit_release", id: release.fetch("id"), year: 1992)).to include("kickstart" => "a1200-3.1")
+    aga = mcp_tool(name: "create_release", game_id: game.public_id, system: "amiga", dat_name: "AGA disk revision",
+      sha1: "e" * 40, status: "unverified", kickstart: "a1200-3.1")
+    expect(aga).to include("kickstart" => "a1200-3.1")
 
     get "/v1/games/#{game.public_id}.json"
-    releases = response.parsed_body.fetch("releases").index_by { |row| row.fetch("system") }
-    expect(releases.fetch("amiga")).to include("kickstart" => "a500-1.3")
-    expect(releases.fetch("nes")).not_to have_key("kickstart")
+    releases = response.parsed_body.fetch("releases").group_by { |row| row.fetch("system") }
+    expect(releases.fetch("amiga").pluck("kickstart")).to contain_exactly("a1200-3.1", "a1200-3.1")
+    expect(releases.fetch("nes").sole).not_to have_key("kickstart")
   end
 
   it "rejects clearing or setting an unsupported Kickstart and assigning it to another system" do

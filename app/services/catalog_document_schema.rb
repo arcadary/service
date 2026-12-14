@@ -26,7 +26,7 @@ module CatalogDocumentSchema
     checkpoints: array(object(frame: INTEGER, picture_sha1: SHA1)), input_overrides: Recording::INPUT_OVERRIDES_SCHEMA).freeze
   VERIFICATION = object(status: { type: "string", enum: Release::VERIFICATION_STATUSES }, reason: NULL_TEXT,
     core_version: NULL_TEXT, tested_at: NULL_TEXT.merge(format: "date-time")).freeze
-  KICKSTART = { type: "string", enum: Release::KICKSTARTS.keys, description: "Required Kickstart for the Amiga release." }.freeze
+  KICKSTART = { type: "string", enum: Release::KICKSTARTS.keys, description: "Required Amiga model and Kickstart for the release: a500-1.3 (A500, Kickstart 1.3), a500plus-2.04 (A500+, Kickstart 2.04) or a1200-3.1 (A1200, Kickstart 3.1)." }.freeze
   AMIGA_KICKSTART_RULE = { oneOf: [
     { required: %w[kickstart], properties: { system: { enum: %w[amiga] } } },
     { not: { anyOf: [ { required: %w[kickstart] }, { properties: { system: { enum: %w[amiga] } } } ] } }

@@ -202,11 +202,15 @@ RSpec.describe "Admin game publishing", type: :request do
     document = Nokogiri::HTML(response.body)
     expect(document.at_css("select[name='draft[releases][#{release.id}][kickstart]']")).to be_nil
     options = document.css("select[name='draft[releases][#{amiga.id}][kickstart]'] option")
-    expect(options.map { |option| option["value"] }).to eq([ "a500-1.3" ])
+    expect(options.map { |option| option["value"] }).to eq(%w[a500-1.3 a500plus-2.04 a1200-3.1])
 
     review(releases: { amiga.id.to_s => { kickstart: "" } })
     expect(response).to have_http_status(:unprocessable_content)
     expect(amiga.reload.kickstart).to eq("a500-1.3")
+
+    review(releases: { amiga.id.to_s => { kickstart: "a1200-3.1" } })
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(amiga.reload.kickstart).to eq("a1200-3.1")
   end
 
   it "rejects an input override the release's system does not support" do

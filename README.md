@@ -149,8 +149,10 @@ device the emulator would select: Lode Runner (USA) needs
 Start and Right. Nintendo 64 profiles can route stick axes and describe each stick’s action.
 The launcher uses the matched release’s profile for gameplay and Controls.
 
-Every Amiga release includes `kickstart`. The supported value is `a500-1.3`
-for A500 Kickstart 1.3, which the launcher checks for on the player's device.
+Every Amiga release includes `kickstart`, the Amiga model and Kickstart ROM
+the release needs, which the launcher checks for on the player's device:
+`a500-1.3` (A500, Kickstart 1.3), `a500plus-2.04` (A500+, Kickstart 2.04, for
+games that need Kickstart 2) or `a1200-3.1` (A1200, Kickstart 3.1, for AGA games).
 Creating an Amiga release with the field omitted stores `a500-1.3`. Curators
 can set the requirement through the release editor or MCP `create_release`
 and `edit_release`. Editing other fields keeps the requirement. An Amiga
