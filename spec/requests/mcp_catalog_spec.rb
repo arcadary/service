@@ -396,6 +396,17 @@ RSpec.describe "Catalog curation over MCP", type: :request do
       expect(response.parsed_body.fetch("releases").pluck("controls")).to all(be_nil)
     end
 
+    it "publishes independent Amiga button actions and rejects unknown mappings" do
+      amiga = create(:release, game: game, system: "amiga", kickstart: "a500-1.3")
+      actions = { "start_action" => "f1", "x_action" => "mouse_right", "l2_action" => "fire", "up_action" => "kp_enter" }
+      expect(mcp_tool(name: "edit_release", id: amiga.id, input_overrides: actions)).to include("input_overrides" => actions)
+      expect(mcp_tool(name: "edit_release", id: amiga.id, input_overrides: { x_action: nil }))
+        .to include("input_overrides" => actions.except("x_action"))
+      expect(amiga.reload.controls).to be_blank
+      expect(amiga.update(input_overrides: { "start_action" => "reset" })).to be(false)
+      expect(amiga.update(input_overrides: { "guide_action" => "space" })).to be(false)
+    end
+
     it "limits a Start click to the chosen Amiga release and allows clearing it" do
       amiga = create(:release, game: game, system: "amiga", kickstart: "a500-1.3")
       click = { "start_action" => "mouse_left" }
