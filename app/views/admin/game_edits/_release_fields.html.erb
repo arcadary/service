@@ -4,12 +4,20 @@
       choices: Release::SYSTEMS.invert, value: draft.fetch(:system, "nes") %>
     <%= render "editor_field", key: key, name: :dat_name, label: "Catalog entry name", value: draft[:dat_name],
       hint: "A distinct name for this release, including its region and revision when known." %>
+    <%= render "editor_field", key: key, name: :kickstart, label: "Kickstart", type: :select,
+      choices: [ [ "Use system default", "" ], *Release::KICKSTARTS.invert ],
+      value: draft[:kickstart].to_s, hint: "Amiga releases use A500 Kickstart 1.3 by default." %>
   <% end %>
   <% { region: "Region", revision: "Revision", label: "Label", year: "Year", publisher: "Publisher" }.each do |field, title| %>
     <%= render "editor_field", key: key, name: field, label: title, value: draft.fetch(field, release.public_send(field)),
       type: field == :year ? :number : :text %>
   <% end %>
   <% if release.persisted? %>
+    <% if release.system == "amiga" %>
+      <%= render "editor_field", key: key, name: :kickstart, label: "Kickstart", type: :select,
+        choices: Release::KICKSTARTS.invert,
+        value: draft.fetch(:kickstart, release.kickstart).to_s %>
+    <% end %>
     <% InputOverrides::REGISTRY.fetch(release.system, {}).each do |setting, details| %>
       <% stored = release.input_overrides[setting] %>
       <%= render "editor_field", key: "#{key}[input_overrides]", name: setting, label: details.fetch(:label), type: :select,

@@ -4,7 +4,7 @@ class GameEditorService
   class FileConflict < StandardError; end
 
   FACTS = %i[title developer genre players about impact significance].freeze
-  RELEASE_FIELDS = %i[dat_name region revision label year publisher].freeze
+  RELEASE_FIELDS = %i[dat_name region revision label year publisher kickstart].freeze
   TEXT_LIMIT = 300
   LINE_LIMIT = 3
   WHY_TEXT_LIMIT = 360
@@ -213,7 +213,7 @@ class GameEditorService
       raise InvalidDraft, "Choose a supported system." unless Release::SYSTEMS.key?(system)
       attributes = normalized(input, record: Release.new, fields: RELEASE_FIELDS)
       release = CatalogEditService.create_release(game_id: game_id, attributes: attributes.merge(system: system))
-      record_changes(before: Release.new, after: release, fields: [ :system, *attributes.keys ], label: "New release")
+      record_changes(before: Release.new, after: release, fields: [ :system, *attributes.keys, :kickstart ].uniq, label: "New release")
       add_file(release: release, input: input[:add_file]) if input.dig(:add_file, :sha1).present?
     end
 

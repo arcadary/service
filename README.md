@@ -149,6 +149,13 @@ device the emulator would select: Lode Runner (USA) needs
 Start and Right. Nintendo 64 profiles can route stick axes and describe each stick’s action.
 The launcher uses the matched release’s profile for gameplay and Controls.
 
+Every Amiga release includes `kickstart`. The supported value is `a500-1.3`
+for A500 Kickstart 1.3, which the launcher checks for on the player's device.
+Creating an Amiga release with the field omitted stores `a500-1.3`. Curators
+can set the requirement through the release editor or MCP `create_release`
+and `edit_release`. Editing other fields keeps the requirement. An Amiga
+release must always have a valid value. Other systems omit the field.
+
 Child changes touch the game and invalidate its document. A file change or a
 change to release fields in the lookup invalidates affected checksum URLs,
 including a previously cached 404 when a file is added. A game document shape

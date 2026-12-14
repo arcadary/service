@@ -8,6 +8,7 @@ class ReleaseDecorator
       "recordings" => release.recordings.map { |recording| RecordingDecorator.reference(recording) }
     ).tap do |document|
       document["controls"] = release.controls if release.controls.present?
+      document["kickstart"] = release.kickstart if release.kickstart
     end
   end
 

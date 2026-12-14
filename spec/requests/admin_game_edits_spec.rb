@@ -196,6 +196,19 @@ RSpec.describe "Admin game publishing", type: :request do
     expect(release.reload.input_overrides).to eq({})
   end
 
+  it "offers a required Kickstart for an existing Amiga release" do
+    amiga = create(:release, game: game, system: "amiga", kickstart: "a500-1.3")
+    get admin_game_path(game.public_id, tab: "releases"), headers: headers
+    document = Nokogiri::HTML(response.body)
+    expect(document.at_css("select[name='draft[releases][#{release.id}][kickstart]']")).to be_nil
+    options = document.css("select[name='draft[releases][#{amiga.id}][kickstart]'] option")
+    expect(options.map { |option| option["value"] }).to eq([ "a500-1.3" ])
+
+    review(releases: { amiga.id.to_s => { kickstart: "" } })
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(amiga.reload.kickstart).to eq("a500-1.3")
+  end
+
   it "rejects an input override the release's system does not support" do
     review(releases: { release.id.to_s => { input_overrides: { expansion_port: "zapper" } } })
     expect(response).to have_http_status(:unprocessable_content)
@@ -348,6 +361,12 @@ RSpec.describe "Admin game publishing", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body.fetch("releases")).to include(a_hash_including("system" => system, "region" => "Europe",
         "files" => [ { "sha1" => sha1, "status" => "verified" } ]))
+      published = response.parsed_body.fetch("releases").find { |release| release.fetch("system") == system }
+      if system == "amiga"
+        expect(published).to include("kickstart" => "a500-1.3")
+      else
+        expect(published).not_to have_key("kickstart")
+      end
     end
   end
 
