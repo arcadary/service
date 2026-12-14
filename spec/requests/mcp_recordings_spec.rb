@@ -19,6 +19,50 @@ RSpec.describe "Playthrough recordings over MCP", type: :request do
     upload_id
   end
 
+  it "publishes the exact mounted Amiga disks and protects every disk in the recording" do
+    release = create(:release, system: "amiga", kickstart: "a500-1.3", disk_count: 2, amiga_drive_count: 2)
+    boot_disk = create(:catalog_file, release: release, disk_number: 1)
+    second_disk = create(:catalog_file, release: release, disk_number: 2)
+    video = published_video(file: boot_disk)
+    source = recording_source(system: "amiga", coreName: "PUAE", coreVersion: "5.3.172eb664",
+      gameSha1: boot_disk.sha1, disks: [ { "media" => "Private/Disk 2.adf", "sha1" => second_disk.sha1 } ],
+      options: { "puae_model" => "A500", "puae_kickstart" => "kick34005.A500", "puae_floppy_multidrive" => "enabled" })
+    attach = { name: "upload_recording", video_id: video.public_id, sha1: boot_disk.sha1 }
+    published = mcp_tool(**attach, upload_id: stage_recording(source))
+    setup = { "kickstart" => "a500-1.3", "disk_sha1s" => [ boot_disk.sha1, second_disk.sha1 ] }
+    reference = { "id" => published.fetch("id"), "video_id" => video.public_id, "amiga_setup" => setup }
+
+    get "/v1/recordings/#{published.fetch("id")}.json"
+    expect(response.parsed_body).to eq(recording_document.merge(reference).merge("core" => { "name" => "PUAE", "version" => "5.3.172eb664" }))
+    get "/v1/games/#{release.game.public_id}.json"
+    expect(response.parsed_body.dig("releases", 0, "recordings")).to eq([ reference ])
+    expect(mcp_tool(name: "remove_file", sha1: second_disk.sha1)).to eq("code" => "file_has_recordings")
+
+    alternate_boot = create(:catalog_file, release: release, disk_number: 1)
+    mismatched = source.merge("disks" => [ { "sha1" => alternate_boot.sha1 } ])
+    expect(mcp_tool(**attach, upload_id: stage_recording(mismatched))).to eq("code" => "target_mismatch")
+    expect(video.recordings.reload.pluck(:public_id)).to eq([ published.fetch("id") ])
+  end
+
+  it "accepts a shared secondary disk but protects its share while a recording uses it" do
+    release = create(:release, system: "amiga", kickstart: "a500-1.3", disk_count: 2, amiga_drive_count: 2)
+    owner = create(:release, game: release.game, system: "amiga", kickstart: "a500-1.3", disk_count: 2)
+    boot_disk = create(:catalog_file, release: release, disk_number: 1)
+    shared_disk = create(:catalog_file, release: owner, disk_number: 2)
+    release.shared_disks.create!(file: shared_disk)
+    video = published_video(file: boot_disk)
+    source = recording_source(system: "amiga", coreName: "PUAE", gameSha1: boot_disk.sha1,
+      disks: [ { "sha1" => shared_disk.sha1 } ])
+    published = mcp_tool(name: "upload_recording", video_id: video.public_id, sha1: boot_disk.sha1, upload_id: stage_recording(source))
+    expect(published).to include("release_id" => release.id)
+    edit = { name: "edit_release", id: release.id, shared_disks: [] }
+    expect(mcp_tool(**edit)).to eq("code" => "file_has_recordings")
+
+    mcp_tool(name: "remove_recording", recording_id: published.fetch("id"))
+    expect(mcp_tool(**edit)).not_to have_key("code")
+    expect(release.shared_disks.reload).to be_empty
+  end
+
   it "publishes a recording for a video and release, replaces it under a new ID and removes it" do
     file = create(:catalog_file)
     video = published_video(file: file)
