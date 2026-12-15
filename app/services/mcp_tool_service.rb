@@ -53,8 +53,17 @@ class McpToolService
     error[:reason] = { type: "string", enum: reasons, description: "Which rule refused the call, for codes that name one." } if reasons.any?
     {
       type: "object", additionalProperties: false, oneOf: [ { required: [ "data" ] }, { required: [ "error" ] } ],
-      properties: { data: data, error: { type: "object", additionalProperties: false, required: [ "code" ], properties: error } }
+      properties: { data: open_objects(data), error: { type: "object", additionalProperties: false, required: [ "code" ], properties: error } }
     }
   end
   private_class_method :output_schema
+
+  def self.open_objects(schema)
+    case schema
+    when Hash then schema.reject { |key, value| key.to_s == "additionalProperties" && value == false }.transform_values { |value| open_objects(value) }
+    when Array then schema.map { |value| open_objects(value) }
+    else schema
+    end
+  end
+  private_class_method :open_objects
 end
