@@ -5,7 +5,10 @@ the shared admin Basic credentials. Clients should supply the Authorization
 header from their secret store. The endpoint checks Host and Origin and
 returns `Cache-Control: no-store`. MCP calls carry metadata. Use the
 authenticated upload URLs for binary content. A tool returns either
-`{data: ...}` or `{error: {code: ...}}` in its structured result.
+`{data: ...}` or `{error: {code: ...}}` in its structured result. Data
+objects may gain fields in a later deploy. Their output schemas allow fields
+they do not list, so a client that listed the tools earlier keeps validating
+results. Ignore fields you do not know.
 
 ## Catalog
 
