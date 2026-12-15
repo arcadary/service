@@ -125,13 +125,15 @@ chapter with the `frame` count reached and the `picture_sha1` of the picture
 at that frame. A recording never changes under its ID. Replacing it publishes
 a new ID and the old one returns 404. For C64, `input_overrides` carries any
 joystick port, video standard, Start and Select keys and button actions
-specified by the recording.
+specified by the recording, and for Amiga its button actions.
 
 Amiga recordings add `amiga_setup` to both the release's recording reference and
-the recording document. It gives the `kickstart` profile and `disk_sha1s` in drive
-order starting at DF0. Each checksum covers the whole ADF. A recording supports one
-disk or up to four disks mounted together from power-on. The launcher needs all of
-those exact copies.
+the recording document. It gives the `kickstart` profile, the release's whole disk
+set as `disk_sha1s` in slot order starting at disk 1, and `drive_count`, the drives
+mounted from power-on (1, or the disk count up to four). Each checksum covers the
+whole ADF. The launcher needs all of those exact copies. An Amiga recording is
+accepted only with its release's Kickstart, disk count, drive count and button
+actions, and the release keeps them while the recording exists.
 
 A game's `title` is its main title. `titles` maps ISO 639-1 language codes to
 its titles in other languages, such as `{"ja": "Akumajō Dracula"}`, and is `{}`

@@ -10,6 +10,7 @@ module Admin
     rescue_from CatalogFile::Shared, with: -> { show_error("Clear this file's shared disk references before moving it.") }
     rescue_from Video::TargetMismatch, with: -> { show_error("This SHA-1 has a video on its current game and cannot move to another game or system.") }
     rescue_from CatalogFile::HasRecordings, with: -> { show_error("This SHA-1 has a recording checked with it. Remove the recording before moving it.") }
+    rescue_from Release::HasRecordings, with: -> { show_error("A recording uses this Amiga release's Kickstart, disk setup and button actions. Remove the recording before changing them.") }
     rescue_from Video::InvalidInput, with: -> { show_error("The video position must be within the list.") }
     rescue_from Video::InvalidChapters, with: -> { show_error("Chapters need increasing start times within the video and a title on each line.") }
     rescue_from CatalogFile::InvalidSha1, with: -> { show_error("Enter a 40-digit hexadecimal SHA-1.") }

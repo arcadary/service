@@ -47,9 +47,11 @@ class RecordingService
     UploadService.use(upload_id: upload_id, kind: "recording", uploader: uploader) do |upload|
       attributes = parse(bytes: staged(upload: upload), target_system: release.system)
       Recording.transaction do
-        validate_amiga_target!(setup: attributes.fetch(:amiga_setup), release: release, file: file) if release.system == "amiga"
+        recording = Recording.new(video: video, release: release, file: file, uploader: upload.uploader, **attributes)
+        check_amiga_release!(recording: recording) if release.system == "amiga"
         Recording.where(video: video, release: release).destroy_all
-        Recording.create!(video: video, release: release, file: file, uploader: upload.uploader, **attributes)
+        recording.save!
+        recording
       end
     end
   end
@@ -83,7 +85,9 @@ class RecordingService
     input_overrides = if system == "c64"
       c64_input_overrides(options: options, keys: { "start_key" => source["startKey"], "select_key" => source["selectKey"] },
         button_actions: source["buttonActions"])
-    elsif amiga_setup || [ nil, {} ].include?(options) ||
+    elsif amiga_setup
+      button_actions(actions: source["buttonActions"], values: InputOverrides::AMIGA_ACTIONS)
+    elsif [ nil, {} ].include?(options) ||
         (expected_core == "SameBoy" && options == { "sameboy_model" => Recording::SAMEBOY_MODELS_BY_SYSTEM.fetch(system) })
       {}
     else
@@ -105,36 +109,29 @@ class RecordingService
 
   def self.amiga_setup(source:)
     disks = source.fetch("disks", [])
-    reject!("invalid_recording_file") unless disks.is_a?(Array) && disks.all? { |disk| disk.is_a?(Hash) }
-    disk_sha1s = [ source["gameSha1"], *disks.map { |disk| disk["sha1"] } ]
+    reject!("invalid_recording_file") unless disks.is_a?(Array) && disks.all?(Hash)
+    disk_sha1s = [ source["gameSha1"], *disks.pluck("sha1") ]
 
-    options = source["options"]
-    reject!("unsupported_options") unless source["startKey"].nil? && (options.nil? || options.is_a?(Hash))
-    options ||= {}
+    options = source["options"] || {}
+    reject!("unsupported_options") unless source["startKey"].nil? && source["selectKey"].nil? && options.is_a?(Hash)
     profile = options.values_at("puae_model", "puae_kickstart")
     kickstart = profile == [ nil, nil ] ? Release::DEFAULT_AMIGA_KICKSTART : AMIGA_PROFILES[profile]
-    reject!("unsupported_options") unless kickstart
-
-    multidrive = options["puae_floppy_multidrive"]
-    if options.key?("puae_floppy_multidrive")
-      valid = disk_sha1s.size == 1 ? %w[disabled enabled] : %w[enabled]
-      reject!("unsupported_options") unless valid.include?(multidrive)
-    end
+    multidrive = options["puae_floppy_multidrive"] || ("disabled" if disk_sha1s.one?)
+    reject!("unsupported_options") unless kickstart && %w[enabled disabled].include?(multidrive)
     expected = AMIGA_REPLAY_DEFAULTS.merge(options.slice("puae_model", "puae_kickstart", "puae_floppy_multidrive"))
-    reject!("unsupported_options") unless options.all? { |name, value| expected[name] == value && expected.key?(name) }
+    reject!("unsupported_options") unless options.all? { |name, value| expected.key?(name) && expected[name] == value }
 
-    setup = { "kickstart" => kickstart, "disk_sha1s" => disk_sha1s }
+    drive_count = multidrive == "enabled" ? [ disk_sha1s.size, Release::MAX_AMIGA_DRIVE_COUNT ].min : 1
+    setup = { "kickstart" => kickstart, "disk_sha1s" => disk_sha1s, "drive_count" => drive_count }
     reject!("invalid_recording_file") unless JSONSchemer.schema(Recording::AMIGA_SETUP_SCHEMA).valid?(setup)
     setup
   end
   private_class_method :amiga_setup
 
-  def self.validate_amiga_target!(setup:, release:, file:)
-    hashes = setup.fetch("disk_sha1s")
-    unless setup.fetch("kickstart") == release.kickstart && hashes.first == file.sha1 &&
-        hashes.size == (release.disk_count || 1) && hashes.size == (release.amiga_drive_count || 1)
-      raise Video::TargetMismatch
-    end
+  def self.check_amiga_release!(recording:)
+    release, hashes = recording.release, recording.amiga_setup.fetch("disk_sha1s")
+    raise Video::TargetMismatch unless hashes.first == recording.file.sha1
+    raise Recording::SettingsMismatch unless recording.amiga_settings == release.amiga_settings
     return unless release.disk_count
 
     own_slots = release.files.where(sha1: hashes).pluck(:sha1, :disk_number)
@@ -142,11 +139,10 @@ class RecordingService
     slots = (own_slots + shared_slots).to_h
     raise Video::TargetMismatch unless hashes.each_with_index.all? { |sha1, index| slots[sha1] == index + 1 }
   end
-  private_class_method :validate_amiga_target!
+  private_class_method :check_amiga_release!
 
   def self.c64_input_overrides(options:, keys:, button_actions:)
     reject!("unsupported_options") unless options.nil? || options.is_a?(Hash)
-    reject!("unsupported_options") unless button_actions.nil? || button_actions.is_a?(Hash)
 
     overrides = (options || {}).each_with_object({}) do |(option, value), result|
       if (mapping = C64_RECORDING_OPTIONS[option])
@@ -160,14 +156,21 @@ class RecordingService
       reject!("unsupported_options") unless key.is_a?(String) && InputOverrides::C64_KEYS.key?(key.downcase)
       overrides[setting] = key.downcase
     end
-    (button_actions || {}).each do |button, action|
-      reject!("unsupported_options") unless InputOverrides::GAMEPAD_BUTTONS.include?(button) && InputOverrides::C64_ACTIONS.key?(action)
-      overrides["#{button}_action"] = action
-    end
+    overrides.merge!(button_actions(actions: button_actions, values: InputOverrides::C64_ACTIONS))
     reject!("unsupported_options") if InputOverrides.conflicting?(overrides: overrides)
     overrides
   end
   private_class_method :c64_input_overrides
+
+  def self.button_actions(actions:, values:)
+    reject!("unsupported_options") unless actions.nil? || actions.is_a?(Hash)
+
+    (actions || {}).to_h do |button, action|
+      reject!("unsupported_options") unless InputOverrides::GAMEPAD_BUTTONS.include?(button) && values.key?(action)
+      [ "#{button}_action", action ]
+    end
+  end
+  private_class_method :button_actions
 
   def self.staged(upload:)
     files = upload.files.map { |file| [ file.name, file.content_type ] }

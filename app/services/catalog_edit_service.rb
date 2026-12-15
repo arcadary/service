@@ -107,6 +107,8 @@ class CatalogEditService
       previous = Release.where(game_id: release.game_id, system: release.system, preferred: true).where.not(id: release.id).first
       previous&.update!(preferred: false)
     end
+    raise Release::HasRecordings if release.recordings.any? { |recording| recording.amiga_settings != release.amiga_settings }
+
     release.save!
     if renumber_files
       release.files.each { |file| file.update!(disk_number: next_count && 1) }

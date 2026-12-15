@@ -110,7 +110,9 @@ returns `target_mismatch`. Setting the status of an unknown SHA-1 returns
 Amiga secondary disk. The shared-source and video guards above can take
 precedence. Removing a `shared_disks` link through
 `edit_release` also returns `file_has_recordings` while a recording on that
-release uses the disk. Removal guards also return `last_file`,
+release uses the disk. Changing the `kickstart`, `disk_count`,
+`amiga_drive_count` or a `<button>_action` of an Amiga release with a
+recording returns `release_has_recordings`. Removal guards also return `last_file`,
 `file_has_videos` or `release_in_use`.
 
 ### One game per game
@@ -204,12 +206,16 @@ recordings as `{id, release_id, sha1, core_version, frames}`. Use
 Removing a video removes its recordings.
 
 For an Amiga recording, supply the boot disk's whole ADF SHA-1 in `gameSha1` and
-each additional disk's SHA-1 in the `disks` array, starting at disk 2. Use PUAE
-in PAL mode with a supported model and its matching Kickstart. The service ignores
-the local media paths. Attach the recording using the boot disk SHA-1. The hashes
-must match the release's disk slots and each disk must be mounted from power-on.
-The release's recording reference and recording document both expose the captured
-`amiga_setup` independently of later catalog profile and file preferences.
+each additional disk's SHA-1 in the `disks` array, starting at disk 2. Record it
+with the release's settings: PUAE in PAL mode with the model and Kickstart of its
+`kickstart`, its drive count and its `<button>_action` settings as `buttonActions`.
+The service ignores the local media paths. Attach the recording using the boot
+disk SHA-1. The hashes must match the release's disk slots, and the settings must
+equal the release's. The release's recording reference and recording document
+both expose the captured `amiga_setup`, and the recording document the button
+actions, so the launcher replays it with the settings it was recorded with.
+While the recording exists, the release keeps those settings: see
+[Recordings](#recordings).
 
 Find a screenshot or poster by `id` and `review_status` in `list_screenshots`.
 Use `pending` to identify a picture awaiting review. A null status means the
@@ -266,7 +272,7 @@ these fields and ignores every other key:
 | `options` | Absent or `{}`. SameBoy accepts `{"sameboy_model":"Game Boy"}` for `gb` or `{"sameboy_model":"Game Boy Color"}` for `gbc`. C64 accepts `vice_joyport` (`1` or `2`), `vice_c64_model` (`C64 PAL` or `C64 NTSC`) and fixed VICE settings that match the launcher’s replay defaults. Amiga accepts the PUAE profiles, multidrive setting and fixed values below. Option values are strings. |
 | `startKey` | Optional C64 key sent by a recorded Start tap. Accepts `Space`, `Return` or `F1` through `F8`, case-insensitively. |
 | `selectKey` | Optional C64 key sent by a recorded Select tap, with the same values as `startKey`. |
-| `buttonActions` | Optional C64 object from a button name to an action, with the buttons and actions of `<button>_action`, such as `{"y": "run_stop"}`. `start` cannot be combined with `startKey`, nor `select` with `selectKey`. |
+| `buttonActions` | Optional C64 or Amiga object from a button name to an action, with the buttons and the system's actions of `<button>_action`, such as `{"y": "run_stop"}` on C64 or `{"start": "f1"}` on Amiga. On C64, `start` cannot be combined with `startKey`, nor `select` with `selectKey`. |
 | `gameSha1` | Required for Amiga: the boot disk's whole-ADF SHA-1, 40 lowercase hexadecimal digits. Ignored for other systems. |
 | `disks` | Optional Amiga secondary disks as objects with `sha1`, starting at disk 2 in drive order. Each `sha1` is a whole-ADF checksum, 40 lowercase hexadecimal digits. Omit or send `[]` for one disk. Local media paths are ignored. |
 | `chapters` | 1 to 1024 chapters. Each has `runs`, a non-empty list of `[buttons, frames]` with the player-one RetroPad bitmask from 0 to 65535 and at least one frame, and `pictureSha1`, 40 lowercase hexadecimal digits for the picture after the chapter's last frame. At most 8,000,000 frames in total. |
@@ -283,11 +289,14 @@ PUAE recordings use PAL (50 Hz). Set both `puae_model` and
 | `A500PLUS` | `kick37175.A500` | `a500plus-2.04` |
 | `A1200OG` | `kick40068.A1200` | `a1200-3.1` |
 
-`puae_floppy_multidrive` may be omitted or `enabled`. A single-disk
-recording also accepts `disabled`. Recordings support one disk, or two to
-four disks mounted together from power-on; disk swapping is unsupported.
-The checksums must be distinct.
-`startKey` must be absent or null for Amiga.
+`puae_floppy_multidrive` sets the drive count, as the launcher does in live
+play: `enabled` mounts the first disks in DF0 to DF3 from power-on, up to the
+disk count or four drives, and `disabled` mounts only DF0. A recording with
+several disks must set it; a single-disk recording may omit it. A recording
+lists the release's whole disk set, up to 20 distinct checksums. The
+recorded inputs cannot swap disks, so with one drive the replay reads only
+the boot disk. `startKey` and `selectKey` must be absent or null for Amiga.
+Button actions go in `buttonActions`, not in `puae_mapper_*` options.
 
 The following options may be omitted or supplied with these exact values.
 Other options or values return `unsupported_options`:
@@ -318,8 +327,9 @@ and the video start. For C64, it publishes any supplied replay settings as
 `input_overrides` with `joystick_port` (`port_1` or `port_2`),
 `video_standard` (`pal` or `ntsc`), a lowercase `start_key` and
 `select_key`, and one `<button>_action` per entry in `buttonActions`. For Amiga,
-it stores `gameSha1` followed by `disks[].sha1` as `amiga_setup.disk_sha1s`
-in drive order from DF0, together with the captured `kickstart` profile.
+it publishes the `buttonActions` the same way, and stores `gameSha1` followed
+by `disks[].sha1` as `amiga_setup.disk_sha1s` in slot order from disk 1,
+together with the captured `kickstart` profile and `drive_count` (1 to 4).
 Both `releases[].recordings` references and the anonymous
 `GET /v1/recordings/{public_id}.json` document include this `amiga_setup`.
 Other systems omit it. It drops `media` and `game`, and ignores `gameSha1`
@@ -327,11 +337,16 @@ outside Amiga. The recording
 belongs to the video and to the release of the given `sha1`, which must be on
 the video's game and system. The recording must also match that system. A
 mismatch returns `target_mismatch`. An Amiga recording's boot disk must be
-the attachment's `sha1`. Its profile, complete disk count and simultaneous
-drive count must match the release, and each checksum must occupy the
-matching disk slot, either on that release or through an explicit
-`shared_disks` link for a secondary disk. Invalid profiles and disk layouts
-fail before replacing an existing recording. Attaching to a video and release that
+the attachment's `sha1`, and each checksum must occupy the matching disk
+slot, either on that release or through an explicit `shared_disks` link for
+a secondary disk; otherwise it returns `target_mismatch`. Its `kickstart`,
+disk count, drive count (`amiga_drive_count`, or 1 without it) and button
+actions (every `<button>_action` of the release, and no others) must equal
+the release's; otherwise it returns `settings_mismatch`. Both fail before
+replacing an existing recording. While an Amiga release has a recording,
+`edit_release` refuses to change its `kickstart`, `disk_count`,
+`amiga_drive_count` or a `<button>_action` with `release_has_recordings`.
+Remove the recording, change the setting, and record again. Attaching to a video and release that
 already have a recording replaces it under a new ID. Staging a recording does
 not need media storage.
 
