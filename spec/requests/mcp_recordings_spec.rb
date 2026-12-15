@@ -123,4 +123,31 @@ RSpec.describe "Playthrough recordings over MCP", type: :request do
       expect(releases.fetch(system).fetch("recordings")).to eq([ { "id" => published.fetch("id"), "video_id" => video.public_id } ])
     end
   end
+  it "publishes the timeline only for its video upload and removes it when the video is replaced" do
+    file = create(:catalog_file, release: create(:release, system: "n64"))
+    video = published_video(file: file)
+    source = recording_source(system: "n64", coreName: "Mupen64Plus-Next", chapters: [
+      { "runs" => [ [ 0, 3, 0, 0, 0, 0 ] ], "pictureSha1" => "1" * 40 },
+      { "runs" => [ [ 0, 180, 0, 0, 0, 0 ] ], "pictureSha1" => "2" * 40 }
+    ])
+    timeline = { "framesPerSecond" => 60, "segments" => [ [ 4, 70 ], [ 84, 95 ] ], "uploadId" => video.upload.public_id }
+    source["videoTimeline"] = timeline
+    attach = { name: "upload_recording", video_id: video.public_id, sha1: file.sha1 }
+    invalid = stage_recording(source.merge("videoTimeline" => timeline.merge("uploadId" => SecureRandom.uuid)))
+    expect(mcp_tool(**attach, upload_id: invalid)).to eq("code" => "target_mismatch")
+    expect(mcp_tool(name: "confirm_upload", upload_id: invalid)).to include("state" => "confirmed")
+
+    recording = mcp_tool(**attach, upload_id: stage_recording(source))
+    route = "/v1/recordings/#{recording.fetch("id")}.json"
+    get route
+    expect(response.parsed_body.fetch("video_timeline")).to eq(
+      "frames_per_second" => 60, "segments" => timeline.fetch("segments"))
+
+    replacement = confirmed_upload(kind: "video", files: video_package_files)
+    mcp_tool(name: "upload_video", sha1: file.sha1, kind: "playthrough",
+      upload_id: replacement.public_id, video_id: video.public_id)
+    get route
+    expect(response).to have_http_status(:not_found)
+    expect(video.recordings.reload).to be_empty
+  end
 end

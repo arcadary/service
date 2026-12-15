@@ -247,20 +247,32 @@ these fields and ignores every other key:
 
 | Field | Accepted |
 | --- | --- |
-| `system` | `nes`, `snes`, `gb`, `gbc`, `atari2600`, `atari7800` or `c64`. The recorder's `gameboy` alias maps to `gb`. |
-| `coreName` | `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy and Game Boy Color, `tia` for Atari 2600, `ProSystem` for Atari 7800 or `VICE x64sc` for C64 |
+| `system` | `nes`, `snes`, `gb`, `gbc`, `atari2600`, `atari7800`, `c64` or `n64`. The recorder's `gameboy` alias maps to `gb`. |
+| `coreName` | `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy and Game Boy Color, `tia` for Atari 2600, `ProSystem` for Atari 7800, `VICE x64sc` for C64 or `Mupen64Plus-Next` for Nintendo 64 |
 | `coreVersion` | The exact version reported by the core, up to 32 characters. Use letters, digits, `.`, `+` or `-`. A single internal space can precede a letter or digit, as in `1.3e 8a88014`. |
 | `options` | Absent or `{}`. SameBoy accepts `{"sameboy_model":"Game Boy"}` for `gb` or `{"sameboy_model":"Game Boy Color"}` for `gbc`. C64 accepts `vice_joyport` (`1` or `2`), `vice_c64_model` (`C64 PAL` or `C64 NTSC`) and fixed VICE settings that match the launcher’s replay defaults. Option values are strings. |
 | `startKey` | Optional C64 key sent by a recorded Start tap. Accepts `Space`, `Return` or `F1` through `F8`, case-insensitively. |
 | `selectKey` | Optional C64 key sent by a recorded Select tap, with the same values as `startKey`. |
 | `buttonActions` | Optional C64 object from a button name to an action, with the buttons and actions of `<button>_action`, such as `{"y": "run_stop"}`. `start` cannot be combined with `startKey`, nor `select` with `selectKey`. |
-| `chapters` | 1 to 1024 chapters. Each has `runs`, a non-empty list of `[buttons, frames]` with the player-one RetroPad bitmask from 0 to 65535 and at least one frame, and `pictureSha1`, 40 lowercase hexadecimal digits for the picture after the chapter's last frame. At most 8,000,000 frames in total. |
+| `chapters` | 1 to 1024 chapters. Each has `runs`, a non-empty list of input runs starting with the player-one RetroPad bitmask from 0 to 65535 and a positive frame count, and `pictureSha1`, 40 lowercase hexadecimal digits for the picture after the chapter's last frame. At most 8,000,000 frames in total. |
 | `videoStart` | The number of frames run before the first filmed chapter: 0 or the frame count at which a later chapter starts |
+| `videoTimeline` | Optional for edited Nintendo 64 video. Object with the published video package’s `uploadId`, `framesPerSecond` (50 or 60), and up to 1024 `segments`. Each segment is `[firstFrame, count]`. Frame 1 is the picture after the first emulator step. |
+
+Most systems use `[buttons, frames]`. Nintendo 64 uses
+`[buttons, frames, stick_x, stick_y, c_stick_x, c_stick_y]`. Each axis is an
+integer from −32767 to 32767, with zero for a centered axis. The launcher
+uses the recorded Mupen64Plus-Next version, Angrylion, CXD4, a 15% stick
+deadzone and 100% stick sensitivity for replay.
+
+Edited segments must be in ascending source-frame order and may skip gameplay.
+Their combined length in frames must agree with the published video duration.
+The timeline belongs to a specific video upload and is discarded when that
+video is replaced.
 
 Confirmation rejects the upload with `invalid_recording_file`,
 `unsupported_system`, `unsupported_core`, `unsupported_options`,
-`invalid_recording_chapters` or `invalid_video_start`. A body that is not
-JSON is refused at the PUT with HTTP 400. `upload_recording` stores the runs
+`invalid_recording_chapters`, `invalid_video_start` or `invalid_video_timeline`.
+A body that is not JSON is refused at the PUT with HTTP 400. `upload_recording` stores the runs
 joined from power-on, one checkpoint per chapter, the core name and version
 and the video start. For C64, it publishes any supplied replay settings as
 `input_overrides` with `joystick_port` (`port_1` or `port_2`),

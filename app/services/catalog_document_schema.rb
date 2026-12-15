@@ -29,9 +29,17 @@ module CatalogDocumentSchema
   VIDEO = object(id: TEXT, system: TEXT, kind: { type: "string", enum: Video::KINDS }, title: TEXT, position: INTEGER,
     is_sample: { type: "boolean" }, duration: INTEGER, chapters: array(object(start: { type: "number" }, title: TEXT, url: TEXT))).freeze
   RECORDING_REFERENCE = object(id: TEXT, video_id: TEXT).freeze
-  RECORDING = object(optional: %w[input_overrides], id: TEXT, video_id: TEXT, core: object(name: TEXT, version: TEXT), video_start: INTEGER, frames: INTEGER,
-    inputs: array({ type: "array", items: INTEGER, minItems: 2, maxItems: 2 }),
-    checkpoints: array(object(frame: INTEGER, picture_sha1: SHA1)), input_overrides: Recording::INPUT_OVERRIDES_SCHEMA).freeze
+  VIDEO_TIMELINE = object(frames_per_second: INTEGER.merge(enum: [ 50, 60 ]),
+    segments: array(array(INTEGER.merge(minimum: 1)).merge(minItems: 2, maxItems: 2,
+      description: "First source frame after power-on and number of consecutive frames"))
+      .merge(minItems: 1, maxItems: RecordingService::MAX_VIDEO_SEGMENTS)).freeze
+  RECORDING = object(optional: %w[input_overrides video_timeline], id: TEXT, video_id: TEXT, core: object(name: TEXT, version: TEXT), video_start: INTEGER, frames: INTEGER,
+    inputs: array(oneOf: [
+      array(INTEGER).merge(minItems: 2, maxItems: 2, description: "Buttons and frames"),
+      array(INTEGER).merge(minItems: 6, maxItems: 6, description: "N64 buttons, frames, stick X/Y and C-stick X/Y")
+    ]),
+    checkpoints: array(object(frame: INTEGER, picture_sha1: SHA1)), input_overrides: Recording::INPUT_OVERRIDES_SCHEMA,
+    video_timeline: VIDEO_TIMELINE).freeze
   VERIFICATION = object(status: { type: "string", enum: Release::VERIFICATION_STATUSES }, reason: NULL_TEXT,
     core_version: NULL_TEXT, tested_at: NULL_TEXT.merge(format: "date-time")).freeze
   KICKSTART = { type: "string", enum: Release::KICKSTARTS.keys, description: "Required Amiga model and Kickstart for the release: a500-1.3 (A500, Kickstart 1.3), a500plus-2.04 (A500+, Kickstart 2.04) or a1200-3.1 (A1200, Kickstart 3.1)." }.freeze
