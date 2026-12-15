@@ -123,6 +123,24 @@ RSpec.describe "Playthrough recordings over MCP", type: :request do
       expect(releases.fetch(system).fetch("recordings")).to eq([ { "id" => published.fetch("id"), "video_id" => video.public_id } ])
     end
   end
+
+  it "rejects a timeline whose duration differs from the video without replacing the recording" do
+    file = create(:catalog_file, release: create(:release, system: "n64"))
+    video = published_video(file: file)
+    source = recording_source(system: "n64", coreName: "Mupen64Plus-Next", chapters: [
+      { "runs" => [ [ 0, 3, 0, 0, 0, 0 ] ], "pictureSha1" => "1" * 40 },
+      { "runs" => [ [ 0, 300, 0, 0, 0, 0 ] ], "pictureSha1" => "2" * 40 }
+    ])
+    attach = { name: "upload_recording", video_id: video.public_id, sha1: file.sha1 }
+    recording = mcp_tool(**attach, upload_id: stage_recording(source))
+    source["videoTimeline"] = { "framesPerSecond" => 60, "segments" => [ [ 4, 300 ] ], "uploadId" => video.upload.public_id }
+    upload_id = stage_recording(source)
+
+    expect(mcp_tool(**attach, upload_id: upload_id)).to eq("code" => "upload_rejected")
+    expect(mcp_tool(name: "confirm_upload", upload_id: upload_id)).to include("state" => "confirmed", "rejection_reason" => nil)
+    expect(video.recordings.reload.pluck(:public_id)).to eq([ recording.fetch("id") ])
+  end
+
   it "publishes the timeline only for its video upload and removes it when the video is replaced" do
     file = create(:catalog_file, release: create(:release, system: "n64"))
     video = published_video(file: file)

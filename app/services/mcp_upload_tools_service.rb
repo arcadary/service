@@ -52,7 +52,8 @@ class McpUploadToolsService
     },
     "upload_video" => {
       description: "Publish a confirmed video for the game and system of the exact recorded file. Include a title for a new video. " \
-        "One video per game and system. Supply its video_id to replace it or receive video_already_exists.",
+        "One video per game and system. Supply its video_id to replace it or receive video_already_exists. " \
+        "Replacing the video package removes recordings with a video timeline.",
       input: { upload_id: UPLOAD_ID, sha1: SCHEMA::SHA1, kind: { type: "string", enum: Video::KINDS }, title: TEXT, video_id: TEXT,
         is_sample: { type: "boolean", description: "New videos default to full playthroughs; omitting this on replacement keeps the current value." } },
       optional: %w[title video_id is_sample], output: VIDEO, annotations: EDIT

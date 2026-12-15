@@ -108,8 +108,9 @@ the video files.
 
 A recording stores a playthrough video's inputs for the player's own copy.
 The service accepts `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy and Game Boy Color,
-`tia` for Atari 2600, `ProSystem` for Atari 7800 and `VICE x64sc` for C64. The recording, video and
-release must match by system. The recorder's `gameboy` key maps to the catalog's
+`tia` for Atari 2600, `ProSystem` for Atari 7800, `VICE x64sc` for C64 and
+`Mupen64Plus-Next` for Nintendo 64. The recording, video and release must match
+by system. The recorder's `gameboy` key maps to the catalog's
 `gb`. Recordings may omit the SameBoy model or specify the launcher model for
 their system, `{"sameboy_model":"Game Boy"}` for `gb` or
 `{"sameboy_model":"Game Boy Color"}` for `gbc`.
@@ -118,13 +119,25 @@ Each release lists its recordings as `{id, video_id}`. The launcher offers
 Play from here on supported releases with a matching recording. The
 recording document has the emulator `core` name and
 version, `video_start` (the frame shown at video time zero), the total
-`frames`, `inputs` as `[buttons, frames]` runs from power-on, where `buttons`
-is the player-one libretro RetroPad bitmask, and one `checkpoints` entry per
+`frames`, `inputs` as runs from power-on, and one `checkpoints` entry per
 chapter with the `frame` count reached and the `picture_sha1` of the picture
-at that frame. A recording never changes under its ID. Replacing it publishes
+at that frame. Runs are `[buttons, frames]`, or
+`[buttons, frames, stick_x, stick_y, c_stick_x, c_stick_y]` for Nintendo 64.
+`buttons` is the player-one libretro RetroPad bitmask. Each analog axis is an
+integer from -32767 to 32767, with zero at the center.
+A recording never changes under its ID. Replacing it publishes
 a new ID and the old one returns 404. For C64, `input_overrides` carries any
 joystick port, video standard, Start and Select keys and button actions
 specified by the recording.
+
+Edited Nintendo 64 recordings can include `video_timeline`, with
+`frames_per_second` (50 or 60) and `segments` as `[first_frame, count]` pairs.
+Frame 1 is the picture after the first emulator step. Segments are in ascending,
+non-overlapping source-frame order, at or after `max(1, video_start)` and within
+`frames`. They may skip gameplay. Their combined duration, rounded up to whole
+seconds, equals the published video's duration. The timeline is bound to the
+video package used at publication. Replacing that package with `upload_video`
+removes recordings with a timeline; their old IDs return 404.
 
 A game's `title` is its main title. `titles` maps ISO 639-1 language codes to
 its titles in other languages, such as `{"ja": "Akumajō Dracula"}`, and is `{}`

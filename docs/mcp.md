@@ -256,7 +256,7 @@ these fields and ignores every other key:
 | `buttonActions` | Optional C64 object from a button name to an action, with the buttons and actions of `<button>_action`, such as `{"y": "run_stop"}`. `start` cannot be combined with `startKey`, nor `select` with `selectKey`. |
 | `chapters` | 1 to 1024 chapters. Each has `runs`, a non-empty list of input runs starting with the player-one RetroPad bitmask from 0 to 65535 and a positive frame count, and `pictureSha1`, 40 lowercase hexadecimal digits for the picture after the chapter's last frame. At most 8,000,000 frames in total. |
 | `videoStart` | The number of frames run before the first filmed chapter: 0 or the frame count at which a later chapter starts |
-| `videoTimeline` | Optional for edited Nintendo 64 video. Object with the published video package’s `uploadId`, `framesPerSecond` (50 or 60), and up to 1024 `segments`. Each segment is `[firstFrame, count]`. Frame 1 is the picture after the first emulator step. |
+| `videoTimeline` | Optional for edited Nintendo 64 video. Object with the published video package’s `uploadId`, `framesPerSecond` (50 or 60), and 1 to 1024 `segments`. Each segment is `[firstFrame, count]`. Frame 1 is the picture after the first emulator step. |
 
 Most systems use `[buttons, frames]`. Nintendo 64 uses
 `[buttons, frames, stick_x, stick_y, c_stick_x, c_stick_y]`. Each axis is an
@@ -264,17 +264,25 @@ integer from −32767 to 32767, with zero for a centered axis. The launcher
 uses the recorded Mupen64Plus-Next version, Angrylion, CXD4, a 15% stick
 deadzone and 100% stick sensitivity for replay.
 
-Edited segments must be in ascending source-frame order and may skip gameplay.
-Their combined length in frames must agree with the published video duration.
-The timeline belongs to a specific video upload and is discarded when that
-video is replaced.
+Edited segments must be ascending and non-overlapping, start at or after
+`max(1, videoStart)`, and stay within the recording's total frames. Each count
+is positive. Segments may skip gameplay. At `upload_recording`, their combined
+frame count divided by `framesPerSecond`, rounded up to whole seconds, must
+equal the published video duration. A duration mismatch returns
+`upload_rejected`. A timeline whose `uploadId` differs from the video's current
+upload returns `target_mismatch`. Both failures leave the upload `confirmed`
+with no `rejection_reason` and preserve any existing recording. Replacing the
+video package through `upload_video` removes recordings that have a timeline;
+their old IDs return 404.
 
 Confirmation rejects the upload with `invalid_recording_file`,
 `unsupported_system`, `unsupported_core`, `unsupported_options`,
 `invalid_recording_chapters`, `invalid_video_start` or `invalid_video_timeline`.
 A body that is not JSON is refused at the PUT with HTTP 400. `upload_recording` stores the runs
 joined from power-on, one checkpoint per chapter, the core name and version
-and the video start. For C64, it publishes any supplied replay settings as
+and the video start. Edited Nintendo 64 recordings publish `video_timeline`
+with `frames_per_second` and `segments`; the public document omits `uploadId`.
+For C64, it publishes any supplied replay settings as
 `input_overrides` with `joystick_port` (`port_1` or `port_2`),
 `video_standard` (`pal` or `ntsc`), a lowercase `start_key` and
 `select_key`, and one `<button>_action` per entry in `buttonActions`. It drops `media`, `game` and `gameSha1`. The recording
