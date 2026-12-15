@@ -34,6 +34,42 @@ RSpec.describe RecordingService do
       .to eq("start_key" => "f7", "select_key" => "return", "y_action" => "run_stop", "l2_action" => "fire")
   end
 
+  it "reconstructs the supported single-disk Amiga profile from recorder options" do
+    source = recording_source(system: "amiga", coreName: "PUAE",
+      options: { "puae_model" => "A1200OG", "puae_kickstart" => "kick40068.A1200" })
+
+    expect(parse(source).fetch(:amiga_setup)).to eq("kickstart" => "a1200-3.1", "disk_sha1s" => [ "a" * 40 ], "drive_count" => 1)
+  end
+
+  it "keeps the Amiga button actions and drive count a replay needs" do
+    disks = (2..5).map { |number| { "sha1" => number.to_s * 40 } }
+    source = recording_source(system: "amiga", coreName: "PUAE", disks: disks, buttonActions: { "start" => "f1", "l2" => "mouse_left" },
+      options: { "puae_floppy_multidrive" => "enabled" })
+
+    expect(parse(source)).to include(input_overrides: { "start_action" => "f1", "l2_action" => "mouse_left" },
+      amiga_setup: { "kickstart" => "a500-1.3", "disk_sha1s" => [ "a" * 40, *disks.pluck("sha1") ], "drive_count" => 4 })
+    expect(parse(source.merge("options" => { "puae_floppy_multidrive" => "disabled" })).fetch(:amiga_setup)).to include("drive_count" => 1)
+  end
+
+  it "rejects Amiga keys, C64 actions and an unstated drive setup for several disks" do
+    source = recording_source(system: "amiga", coreName: "PUAE")
+    [
+      { "startKey" => "F1" }, { "selectKey" => "Return" }, { "buttonActions" => { "y" => "run_stop" } },
+      { "buttonActions" => { "z" => "fire" } }, { "options" => { "puae_mapper_y" => "RETROK_F1" } },
+      { "disks" => [ { "sha1" => "b" * 40 } ] }
+    ].each do |change|
+      expect { parse(source.merge(change)) }.to raise_error(Upload::Rejected, "unsupported_options")
+    end
+  end
+
+  it "rejects Amiga recordings with a non-reproducible profile or invalid disk checksums" do
+    source = recording_source(system: "amiga", coreName: "PUAE")
+    expect { parse(source.merge("options" => { "puae_video_standard" => "NTSC" })) }
+      .to raise_error(Upload::Rejected, "unsupported_options")
+    expect { parse(source.merge("disks" => [ { "sha1" => "a" * 40 } ], "options" => { "puae_floppy_multidrive" => "enabled" })) }
+      .to raise_error(Upload::Rejected, "invalid_recording_file")
+  end
+
   it "rejects C64 settings and input formats the launcher cannot replay" do
     chapter = recording_source.fetch("chapters").first
     {
