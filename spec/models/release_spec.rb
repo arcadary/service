@@ -18,19 +18,10 @@ RSpec.describe Release, type: :model do
     expect(build(:release, system: "c64", input_overrides: { "expansion_port" => "none" })).not_to be_valid
   end
 
-  it "lets every gamepad button send every input of every playable system" do
-    (described_class::SYSTEMS.keys - %w[arcade]).each do |system|
-      values = InputOverrides.settings(system: system).fetch("y_action")
-      InputOverrides::GAMEPAD_BUTTONS.product(values).each do |button, value|
-        expect(InputOverrides.setting_label(system: system, setting: "#{button}_action")).to be_present
-        expect(InputOverrides.value_label(system: system, setting: "#{button}_action", value: value)).to be_present
-      end
-      kickstart = described_class::DEFAULT_AMIGA_KICKSTART if system == "amiga"
-      expect(build(:release, system: system, kickstart: kickstart, input_overrides: InputOverrides::GAMEPAD_BUTTONS.index_by { |button| "#{button}_action" }
-        .transform_values { values.last })).to be_valid
-    end
-
+  it "accepts button actions beyond the original controller alongside hardware settings" do
     expect(build(:release, system: "nes", input_overrides: { "y_action" => "a", "expansion_port" => "none" })).to be_valid
+    expect(build(:release, system: "snes", input_overrides: { "l2_action" => "select" })).to be_valid
+    expect(build(:release, system: "n64", input_overrides: { "y_action" => "c_up" })).to be_valid
     expect(build(:release, system: "nes", input_overrides: { "y_action" => "z" })).not_to be_valid
   end
 

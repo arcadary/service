@@ -168,9 +168,12 @@ are Arcadary's own names. Each linked gamepad profile supplies its effective bin
 NES has `expansion_port` with the value `none`, which disconnects an expansion
 device the emulator would select: Lode Runner (USA) needs
 `{"expansion_port": "none"}` so the Family BASIC Keyboard does not take over
-Start and Right. Amiga and Commodore 64 releases can assign each gamepad button
-to a key or joystick action of that computer with `<button>_action`, such as
-`{"y_action": "run_stop"}` for RUN/STOP on the top face button of a C64 release.
+Start and Right. On every system except Arcade, releases can assign any of the
+16 gamepad buttons to any input of that system with `<button>_action`, such as
+`{"l2_action": "select"}` on SNES or `{"y_action": "run_stop"}` on Commodore 64.
+`none` switches a button off, including on Amiga and Commodore 64.
+On SNES and Nintendo 64, a button action takes precedence over its controller profile.
+The system inputs are listed in [the MCP reference](docs/mcp.md#catalog).
 Nintendo 64 profiles can route stick axes and describe each stick’s action.
 The launcher uses the matched release’s profile for gameplay and Controls.
 

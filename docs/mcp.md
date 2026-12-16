@@ -90,7 +90,20 @@ release's controller profile. On Commodore 64, an action is
 `up_arrow`, `left_arrow`, `at`, `asterisk`, `plus`, `minus`, `colon`,
 `semicolon`, `equals`, `comma`, `period` or `slash`. `f2`, `f4`, `f6`, `f8`,
 `cursor_up` and `cursor_left` press SHIFT with the key, as on the real
-machine. A key or joystick action is held for as long as the button is held.
+machine.
+
+On Amiga, an action is `mouse_left`, `mouse_right`, `mouse_middle`,
+`joy_up`, `joy_down`, `joy_left`, `joy_right`, `fire`, `fire_2`,
+`keyboard` (the on-screen keyboard) or an Amiga key: `a` to `z`, `0` to `9`,
+`f1` to `f10`, `backspace`, `tab`, `return`, `escape`, `space`, `quote`,
+`comma`, `minus`, `period`, `slash`, `semicolon`, `less`, `equals`,
+`leftbracket`, `backslash`, `rightbracket`, `backquote`, `up`, `down`,
+`left`, `right`, `delete`, `capslock`, `lshift`, `rshift`, `lalt`, `ralt`,
+`help`, `ctrl`, `amiga_left`, `amiga_right`, `kp0` to `kp9`, `kp_period`,
+`kp_divide`, `kp_multiply`, `kp_minus`, `kp_plus`, `kp_enter`,
+`kp_leftparen` or `kp_rightparen`. `none` is also accepted on both computers.
+
+A key or joystick action is held for as long as the button is held.
 `start_action` applies to a tap of Start, since holding Start opens the
 launcher menu. A release sets either `start_key` or `start_action`, and either
 `select_key` or `select_action`; setting both returns `invalid_input`.
