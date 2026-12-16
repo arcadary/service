@@ -410,6 +410,22 @@ RSpec.describe "Admin game publishing", type: :request do
     end
   end
 
+  it "publishes the MAME shortname from the Arcade release editor" do
+    get admin_game_path(game.public_id, tab: "releases"), headers: headers
+    form = Nokogiri::HTML(response.body)
+    expect(form.at_css('select[name="draft[new_release][system]"] option[value="arcade"]').text).to eq("Arcade")
+    expect(form.at_css('input[name="draft[new_release][mame_shortname]"]')).to be_present
+
+    review(new_release: { system: "arcade", dat_name: "Orbit Quest (World)", mame_shortname: "orbitq",
+      add_file: { sha1: "9" * 40, status: "unverified", note: "Arcade ZIP." } })
+    expect(response).to have_http_status(:ok)
+    expect(game.releases.reload.pluck(:system)).to eq([ "nes" ])
+
+    post admin_publish_game_path(game.public_id), params: { review_token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    expect(game.releases.find_by!(system: "arcade").mame_shortname).to eq("orbitq")
+  end
+
   it "reorders pictures and deletes withdrawn media after publication" do
     title = upload_screenshot(release: release, kind: "title")
     first = upload_screenshot(release: release, bytes: red_png)

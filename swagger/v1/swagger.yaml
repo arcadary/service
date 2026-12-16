@@ -164,6 +164,7 @@ paths:
                     - atari7800
                     - c64
                     - amiga
+                    - arcade
                     -
                     nullable: true
                   developer:
@@ -2639,6 +2640,12 @@ paths:
                             release: a500-1.3 (A500, Kickstart 1.3), a500plus-2.04
                             (A500+, Kickstart 2.04) or a1200-3.1 (A1200, Kickstart
                             3.1).'
+                        mame_shortname:
+                          type: string
+                          pattern: "^[a-z0-9_]+$"
+                          maxLength: 16
+                          description: Arcade machine shortname from the pinned MAME
+                            catalog, without the .zip extension.
                         disk_count:
                           type: integer
                           minimum: 2
@@ -2755,6 +2762,16 @@ paths:
                                 not:
                                   required:
                                   - disk_number
+                      - oneOf:
+                        - required:
+                          - mame_shortname
+                          properties:
+                            system:
+                              enum:
+                              - arcade
+                        - not:
+                            required:
+                            - mame_shortname
                   pictures:
                     type: array
                     items:

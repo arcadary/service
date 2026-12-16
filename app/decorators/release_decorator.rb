@@ -9,6 +9,7 @@ class ReleaseDecorator
     ).tap do |document|
       document["controls"] = release.controls if release.controls.present?
       document["kickstart"] = release.kickstart if release.kickstart
+      document["mame_shortname"] = release.mame_shortname if release.mame_shortname
       document["disk_count"] = release.disk_count if release.disk_count
       document["amiga_drive_count"] = release.amiga_drive_count if release.amiga_drive_count
       shared = shared_disks(release)

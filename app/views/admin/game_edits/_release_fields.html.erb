@@ -12,6 +12,12 @@
     <%= render "editor_field", key: key, name: field, label: title, value: draft.fetch(field, release.public_send(field)),
       type: field == :year ? :number : :text %>
   <% end %>
+  <% if release.new_record? || release.system == "arcade" %>
+    <%= render "editor_field", key: key, name: :mame_shortname, label: "MAME shortname",
+      value: draft.fetch(:mame_shortname, release.mame_shortname),
+      options: { maxlength: Release::MAX_MAME_SHORTNAME_LENGTH },
+      hint: "Required for Arcade. Use the machine shortname without the .zip extension." %>
+  <% end %>
   <% if release.new_record? || release.system == "amiga" %>
     <%= render "editor_field", key: key, name: :disk_count, label: "Amiga disk count", type: :number,
       value: draft.fetch(:disk_count, release.disk_count), options: { min: 2, max: Release::MAX_DISK_COUNT },
