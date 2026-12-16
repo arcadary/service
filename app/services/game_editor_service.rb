@@ -4,7 +4,7 @@ class GameEditorService
   class FileConflict < StandardError; end
 
   FACTS = %i[title developer genre players about impact significance].freeze
-  RELEASE_FIELDS = %i[dat_name region revision label year publisher kickstart disk_count amiga_drive_count].freeze
+  RELEASE_FIELDS = %i[dat_name region revision label year publisher kickstart disk_count amiga_drive_count mame_shortname].freeze
   TEXT_LIMIT = 300
   LINE_LIMIT = 3
   WHY_TEXT_LIMIT = 360

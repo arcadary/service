@@ -153,7 +153,7 @@ The admin offers the same merge from the source game's page.
    values. Wait for Ben to confirm all three
    for this release before creating any records for it.
 3. Create the game if needed, then create the release with its system
-   (`nes`, `snes`, `n64`, `ps1`, `gb`, `gbc`, `atari2600`, `atari7800`, `c64` or `amiga`) and first SHA-1. For NES, hash the ROM
+   (`nes`, `snes`, `n64`, `ps1`, `gb`, `gbc`, `atari2600`, `atari7800`, `c64`, `amiga` or `arcade`) and first SHA-1. For NES, hash the ROM
    without the 16-byte iNES header. For SNES, omit any 512-byte copier header.
    For Nintendo 64, hash the ROM in big-endian `.z64` byte order.
    For PlayStation, hash the complete self-contained `.chd` file. Use Redump track
@@ -164,6 +164,11 @@ The admin offers the same merge from the source game's page.
    the whole cartridge file. For Atari 7800, use the No-Intro SHA-1 for the
    exact `.a78` file or headerless ROM payload. The exact checksum lookup
    identifies the system for a headerless `.bin` on either Atari console.
+   For Arcade, confirm the release and machine shortname against the pinned
+   MAME catalog. Pass the confirmed entry name as `dat_name`, the machine
+   shortname as `mame_shortname`, and the SHA-1 of the complete ZIP.
+   Use `edit_release` to correct a shortname and `add_file` to register a
+   repacked ZIP after confirming its ROM contents are equivalent.
    Send the checksum only. Record each additional equivalent checksum
    separately with its reason.
 

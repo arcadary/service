@@ -638,6 +638,45 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     end
   end
 
+  it "finds a MAME release by shortname or either complete ZIP checksum" do
+    game = create(:game)
+    sha1 = "2" * 40
+    repack = "3" * 40
+    release = mcp_tool(name: "create_release", game_id: game.public_id, system: "arcade", dat_name: "Orbit Quest (World)",
+      mame_shortname: "orbitq", sha1: sha1, status: "verified")
+    release_id = release.fetch("id")
+    expect(release).to include("mame_shortname" => "orbitq")
+    expect(mcp_tool(name: "search_releases", query: "orbitq").fetch("items").pluck("id")).to eq([ release_id ])
+    expect(mcp_tool(name: "add_file", release_id: release_id, sha1: repack,
+      status: "verified", note: "The complete ZIP contains the same ROM members.")).to include("sha1" => repack)
+
+    [ sha1, repack ].each do |checksum|
+      expect(mcp_tool(name: "get_release", sha1: checksum)).to include("id" => release_id, "mame_shortname" => "orbitq")
+      get "/v1/files/#{checksum}.json"
+      expect(response.parsed_body).to eq("sha1" => checksum, "system" => "arcade", "status" => "verified",
+        "game_id" => game.public_id, "region" => nil, "revision" => nil)
+    end
+
+    get "/v1/games/#{game.public_id}.json"
+    old_etag = response.headers.fetch("ETag")
+    expect(mcp_tool(name: "edit_release", id: release_id, mame_shortname: "orbitq1")).to include("mame_shortname" => "orbitq1")
+    get "/v1/games/#{game.public_id}.json", headers: { "If-None-Match" => old_etag }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("releases").sole).to include("system" => "arcade", "mame_shortname" => "orbitq1",
+      "files" => [ { "sha1" => sha1, "status" => "verified" }, { "sha1" => repack, "status" => "verified" } ])
+  end
+
+  it "rejects missing or invalid MAME shortnames and shortnames on console releases" do
+    game = create(:game)
+    entry = { game_id: game.public_id, system: "arcade", dat_name: "Orbit Quest", sha1: "2" * 40, status: "unverified" }
+    expect {
+      expect(mcp_tool(name: "create_release", **entry)).to eq("code" => "invalid_input")
+      expect(mcp_tool(name: "create_release", **entry, mame_shortname: "orbitq.zip")).to eq("code" => "invalid_input")
+      expect(mcp_tool(name: "create_release", **entry, mame_shortname: "a" * 17)).to eq("code" => "invalid_input")
+      expect(mcp_tool(name: "create_release", **entry.merge(system: "nes"), mame_shortname: "orbitq")).to eq("code" => "invalid_input")
+    }.not_to change(Release, :count)
+  end
+
   it "edits release identity metadata and refreshes the game and checksum lookup" do
     file = create(:catalog_file)
     release = file.release

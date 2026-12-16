@@ -12,6 +12,7 @@ class McpCatalogToolsService
   }.freeze
   EDITABLE_RELEASE = { dat_name: TEXT, region: SCHEMA::NULL_TEXT, revision: SCHEMA::NULL_TEXT,
     label: SCHEMA::NULL_TEXT, year: SCHEMA::NULL_NUMBER, publisher: SCHEMA::NULL_TEXT,
+    mame_shortname: SCHEMA::MAME_SHORTNAME,
     preferred: { type: "boolean", description: "True replaces the preferred release for this game and system. False clears this release's preference." },
     kickstart: SCHEMA::KICKSTART.merge(description: "#{SCHEMA::KICKSTART.fetch(:description)} " \
       "Use a500-1.3 for most floppy games, a500plus-2.04 for games that need Kickstart 2 and a1200-3.1 for AGA games. " \
@@ -28,7 +29,7 @@ class McpCatalogToolsService
   SEARCH = { query: TEXT, after_id: POSITIVE_INTEGER, limit: POSITIVE_INTEGER.merge(maximum: 50) }.freeze
   GAME_SUMMARY = SCHEMA.object(id: SCHEMA::TEXT, title: SCHEMA::TEXT)
   ADMIN_FILE = SCHEMA.object(optional: %w[disk_number], **SCHEMA::FILE.fetch(:properties).merge(source: SCHEMA::TEXT, note: SCHEMA::NULL_TEXT, size: SCHEMA::NULL_NUMBER))
-  ADMIN_RELEASE = SCHEMA.object(optional: %w[controls kickstart disk_count amiga_drive_count shared_disks], **SCHEMA::RELEASE.fetch(:properties).merge(id: POSITIVE_INTEGER, game_id: SCHEMA::TEXT,
+  ADMIN_RELEASE = SCHEMA.object(optional: SCHEMA::OPTIONAL_RELEASE_FIELDS, **SCHEMA::RELEASE.fetch(:properties).merge(id: POSITIVE_INTEGER, game_id: SCHEMA::TEXT,
     dat_name: SCHEMA::TEXT, files: SCHEMA.array(ADMIN_FILE))).merge(SCHEMA::RELEASE_RULES)
   PROFILE_BINDINGS = InputOverrides.schema(settings: ControllerProfile::SETTINGS)
   PROFILE_RELEASE_IDS = SCHEMA.array(POSITIVE_INTEGER).merge(uniqueItems: true)
@@ -55,7 +56,7 @@ class McpCatalogToolsService
       input: SEARCH, optional: %w[query after_id limit], output: SEARCH_GAME, annotations: READ
     },
     "search_releases" => {
-      description: "Find catalog releases by game title, alternative title or DAT entry name.",
+      description: "Find catalog releases by game title, alternative title, catalog entry name or MAME shortname.",
       input: SEARCH, optional: %w[query after_id limit], output: SEARCH_RELEASE, annotations: READ
     },
     "get_game" => {
@@ -86,6 +87,7 @@ class McpCatalogToolsService
     },
     "create_release" => {
       description: "Create a release with its first SHA-1 and known-copy status. Use the confirmed catalog entry name as dat_name (Redump for PlayStation). " \
+        "For Arcade, supply mame_shortname and the SHA-1 of the complete game ZIP. " \
         "For multi-disk Amiga releases, supply disk_count and the first file's disk_number. Register remaining disks with add_file. " \
         "Optional input_overrides set emulated hardware, kickstart selects the Amiga model and Kickstart ROM, controls set release-specific action guidance, " \
         "and shared_disks links compatible secondary disks, as in edit_release.",
@@ -105,7 +107,7 @@ class McpCatalogToolsService
         "input_overrides configure emulator settings for the release's system: a setting with a value sets it, null restores the " \
         "emulator default, and settings left out keep their value. On NES, expansion_port none disconnects an expansion device " \
         "the emulator would select. Set controller_port_2 to zapper to aim and shoot with a gamepad. Set remove_sprite_limit to enabled to reduce NES sprite flicker. " \
-        "On Amiga, kickstart selects the machine model and Kickstart ROM. " \
+        "On Arcade, mame_shortname sets the machine shortname. On Amiga, kickstart selects the machine model and Kickstart ROM. " \
         "Setting disk_count on a single-disk Amiga release puts its registered copies in slot 1. Null restores single-disk mode after disks above slot 1 are removed or reassigned. Use shared_disks to link compatible secondary disks by SHA-1 and slot. " \
         "On Commodore 64, joystick_port selects port_1 or port_2, and video_standard selects PAL or NTSC. " \
         "start_key and select_key send a keyboard key on a tap of Start or Select, respectively. Both accept space, return, or f1 through f8. " \
@@ -198,7 +200,9 @@ class McpCatalogToolsService
       game = Game.arel_table
       secondary = scope.klass == Game ? game[:public_id] : table[:dat_name]
       alternative = game[:id].in(Game.with_alternative_title(query: query).ids)
-      scope = scope.where(game[:title].matches(pattern, "\\").or(secondary.matches(pattern, "\\")).or(alternative))
+      matching = game[:title].matches(pattern, "\\").or(secondary.matches(pattern, "\\")).or(alternative)
+      matching = matching.or(table[:mame_shortname].matches(pattern, "\\")) if scope.klass == Release
+      scope = scope.where(matching)
     end
     records = scope.where(table[:id].gt(after_id)).order(table[:id].asc).limit(limit + 1).to_a
     has_more = records.size > limit

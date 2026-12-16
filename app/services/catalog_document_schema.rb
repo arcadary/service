@@ -52,11 +52,18 @@ module CatalogDocumentSchema
     { not: { anyOf: [ { required: %w[disk_count] }, { required: %w[amiga_drive_count] }, { required: %w[shared_disks] } ] },
       properties: { files: array({ not: { required: %w[disk_number] } }) } }
   ] }.freeze
-  RELEASE_RULES = { allOf: [ AMIGA_KICKSTART_RULE, AMIGA_DISK_RULE ] }.freeze
-  RELEASE = object(optional: %w[controls kickstart disk_count amiga_drive_count shared_disks], system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
+  MAME_SHORTNAME = TEXT.merge(pattern: "^[a-z0-9_]+$", maxLength: Release::MAX_MAME_SHORTNAME_LENGTH,
+    description: "Arcade machine shortname from the pinned MAME catalog, without the .zip extension.").freeze
+  MAME_SHORTNAME_RULE = { oneOf: [
+    { required: %w[mame_shortname], properties: { system: { enum: %w[arcade] } } },
+    { not: { required: %w[mame_shortname] } }
+  ] }.freeze
+  OPTIONAL_RELEASE_FIELDS = %w[controls kickstart disk_count amiga_drive_count shared_disks mame_shortname].freeze
+  RELEASE_RULES = { allOf: [ AMIGA_KICKSTART_RULE, AMIGA_DISK_RULE, MAME_SHORTNAME_RULE ] }.freeze
+  RELEASE = object(optional: OPTIONAL_RELEASE_FIELDS, system: TEXT, region: NULL_TEXT, revision: NULL_TEXT, label: NULL_TEXT, year: NULL_NUMBER, publisher: NULL_TEXT,
     preferred: { type: "boolean" }, files: array(FILE), verification: object(emulator: VERIFICATION, steam_machine: VERIFICATION, steam_deck: VERIFICATION),
     recorded_video_ids: array(TEXT), recordings: array(RECORDING_REFERENCE), input_overrides: InputOverrides.schema(settings: InputOverrides.settings.merge(ControllerProfile::SETTINGS)),
-    kickstart: KICKSTART,
+    kickstart: KICKSTART, mame_shortname: MAME_SHORTNAME,
     disk_count: DISK_COUNT, amiga_drive_count: AMIGA_DRIVE_COUNT, shared_disks: SHARED_DISKS.merge(minItems: 1),
     controls: Release::CONTROLS_SCHEMA.merge(minItems: 1, description: "Guidance for this release. When present, replaces the game's controls for this release."))
     .merge(RELEASE_RULES).freeze

@@ -4,7 +4,9 @@ class Release < ApplicationRecord
   class HasRecordings < StandardError; end
 
   SYSTEMS = { "nes" => "NES", "snes" => "SNES", "n64" => "Nintendo 64", "ps1" => "PlayStation", "gb" => "Game Boy", "gbc" => "Game Boy Color",
-              "atari2600" => "Atari 2600", "atari7800" => "Atari 7800", "c64" => "Commodore 64", "amiga" => "Amiga" }.freeze
+              "atari2600" => "Atari 2600", "atari7800" => "Atari 7800", "c64" => "Commodore 64", "amiga" => "Amiga", "arcade" => "Arcade" }.freeze
+  MAME_SHORTNAME = /\A[a-z0-9_]+\z/
+  MAX_MAME_SHORTNAME_LENGTH = 16
   VERIFICATION_LAYERS = { emulator: "emulator", steam_machine: "machine", steam_deck: "deck" }.freeze
   VERIFICATION_STATUSES = %w[works attention does_not_work unknown].freeze
   LOOKUP_FIELDS = %w[game_id system region revision].freeze
@@ -37,6 +39,10 @@ class Release < ApplicationRecord
   validates :year, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validates :kickstart, inclusion: { in: KICKSTARTS.keys }, if: -> { system == "amiga" }
   validates :kickstart, inclusion: { in: [ nil ] }, unless: -> { system == "amiga" }
+  validates :mame_shortname, format: { with: MAME_SHORTNAME }, length: { maximum: MAX_MAME_SHORTNAME_LENGTH }, allow_nil: true
+  validates :mame_shortname, presence: true,
+    if: -> { system == "arcade" && (new_record? || will_save_change_to_system? || will_save_change_to_mame_shortname?) }
+  validates :mame_shortname, absence: true, unless: -> { system == "arcade" }
   validates :disk_count, numericality: { only_integer: true, in: 2..MAX_DISK_COUNT }, allow_nil: true
   validates :amiga_drive_count, numericality: { only_integer: true, in: 2..MAX_AMIGA_DRIVE_COUNT }, allow_nil: true
   VERIFICATION_LAYERS.each_value do |layer|

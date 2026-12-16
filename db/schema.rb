@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_070000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_210000) do
   create_table "controller_profiles", force: :cascade do |t|
     t.integer "game_id", null: false
     t.string "system", null: false
@@ -148,6 +148,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_070000) do
     t.string "kickstart"
     t.integer "disk_count"
     t.integer "amiga_drive_count"
+    t.string "mame_shortname"
     t.index ["controller_profile_id"], name: "index_releases_on_controller_profile_id"
     t.index ["game_id", "system"], name: "index_preferred_release_per_game_system", unique: true, where: "preferred = 1"
     t.index ["game_id"], name: "index_releases_on_game_id"

@@ -211,6 +211,11 @@ For a release confirmed to work with multiple drives, set
 `amiga_drive_count` to the smaller of `disk_count` and 4. With the field
 omitted, the launcher uses one drive. Pass `null` to restore one drive.
 
+New Arcade releases (`arcade`) require a `mame_shortname` from the pinned
+MAME catalog. The game document publishes it on the release so the launcher
+can stage the ZIP under that name. Register the SHA-1 of the complete ZIP.
+An equivalent repack can have its own registered SHA-1 on the same release.
+
 Child changes touch the game and invalidate its document. A file change or a
 change to release fields in the lookup invalidates affected checksum URLs,
 including a previously cached 404 when a file is added. A game document shape
