@@ -5,7 +5,10 @@ the shared admin Basic credentials. Clients should supply the Authorization
 header from their secret store. The endpoint checks Host and Origin and
 returns `Cache-Control: no-store`. MCP calls carry metadata. Use the
 authenticated upload URLs for binary content. A tool returns either
-`{data: ...}` or `{error: {code: ...}}` in its structured result.
+`{data: ...}` or `{error: {code: ...}}` in its structured result. Data
+objects may gain fields in a later deploy. Their output schemas allow fields
+they do not list, so a client that listed the tools earlier keeps validating
+results. Ignore fields you do not know.
 
 ## Catalog
 
@@ -101,8 +104,15 @@ the current release, `disk_number` outside `1..disk_count`, or lowering
 `disk_count` below an occupied slot returns `invalid_input`. A concurrent unique-key collision
 returns `conflict`. A move that crosses a recorded video's game or system
 returns `target_mismatch`. Setting the status of an unknown SHA-1 returns
-`not_found`. A release mismatch returns `invalid_input`. Moving or removing a file a recording was checked
-with returns `file_has_recordings`. Removal guards also return `last_file`,
+`not_found`. A release mismatch returns `invalid_input`. The
+`file_has_recordings` guard prevents `move_file`, `remove_file` and
+`set_file_disk_number` from changing a file used by a recording, including an
+Amiga secondary disk. The shared-source and video guards above can take
+precedence. Removing a `shared_disks` link through
+`edit_release` also returns `file_has_recordings` while a recording on that
+release uses the disk. Changing the `kickstart`, `disk_count`,
+`amiga_drive_count` or a `<button>_action` of an Amiga release with a
+recording returns `release_has_recordings`. Removal guards also return `last_file`,
 `file_has_videos` or `release_in_use`.
 
 ### One game per game
@@ -195,6 +205,18 @@ recordings as `{id, release_id, sha1, core_version, frames}`. Use
 `remove_recording` with that `id` as `recording_id` to withdraw one.
 Removing a video removes its recordings.
 
+For an Amiga recording, supply the boot disk's whole ADF SHA-1 in `gameSha1` and
+each additional disk's SHA-1 in the `disks` array, starting at disk 2. Record it
+with the release's settings: PUAE in PAL mode with the model and Kickstart of its
+`kickstart`, its drive count and its `<button>_action` settings as `buttonActions`.
+The service ignores the local media paths. Attach the recording using the boot
+disk SHA-1. The hashes must match the release's disk slots, and the settings must
+equal the release's. The release's recording reference and recording document
+both expose the captured `amiga_setup`, and the recording document the button
+actions, so the launcher replays it with the settings it was recorded with.
+While the recording exists, the release keeps those settings: see
+[Recordings](#recordings).
+
 Find a screenshot or poster by `id` and `review_status` in `list_screenshots`.
 Use `pending` to identify a picture awaiting review. A null status means the
 picture is outside the review queue. Pass its ID as `picture_id` to
@@ -244,28 +266,107 @@ these fields and ignores every other key:
 
 | Field | Accepted |
 | --- | --- |
-| `system` | `nes`, `snes`, `gb`, `gbc`, `atari2600`, `atari7800` or `c64`. The recorder's `gameboy` alias maps to `gb`. |
-| `coreName` | `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy and Game Boy Color, `tia` for Atari 2600, `ProSystem` for Atari 7800 or `VICE x64sc` for C64 |
+| `system` | `nes`, `snes`, `gb`, `gbc`, `atari2600`, `atari7800`, `c64` `n64` or `amiga`. The recorder's `gameboy` alias maps to `gb`. |
+| `coreName` | `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy and Game Boy Color, `tia` for Atari 2600, `ProSystem` for Atari 7800, `VICE x64sc` for C64, `Mupen64Plus-Next` for Nintendo 64 or `PUAE` for Amiga |
 | `coreVersion` | The exact version reported by the core, up to 32 characters. Use letters, digits, `.`, `+` or `-`. A single internal space can precede a letter or digit, as in `1.3e 8a88014`. |
-| `options` | Absent or `{}`. SameBoy accepts `{"sameboy_model":"Game Boy"}` for `gb` or `{"sameboy_model":"Game Boy Color"}` for `gbc`. C64 accepts `vice_joyport` (`1` or `2`), `vice_c64_model` (`C64 PAL` or `C64 NTSC`) and fixed VICE settings that match the launcher’s replay defaults. Option values are strings. |
+| `options` | Absent or `{}`. SameBoy accepts `{"sameboy_model":"Game Boy"}` for `gb` or `{"sameboy_model":"Game Boy Color"}` for `gbc`. C64 accepts `vice_joyport` (`1` or `2`), `vice_c64_model` (`C64 PAL` or `C64 NTSC`) and fixed VICE settings that match the launcher’s replay defaults. Amiga accepts the PUAE profiles, multidrive setting and fixed values below. Option values are strings. |
 | `startKey` | Optional C64 key sent by a recorded Start tap. Accepts `Space`, `Return` or `F1` through `F8`, case-insensitively. |
 | `selectKey` | Optional C64 key sent by a recorded Select tap, with the same values as `startKey`. |
-| `buttonActions` | Optional C64 object from a button name to an action, with the buttons and actions of `<button>_action`, such as `{"y": "run_stop"}`. `start` cannot be combined with `startKey`, nor `select` with `selectKey`. |
-| `chapters` | 1 to 1024 chapters. Each has `runs`, a non-empty list of `[buttons, frames]` with the player-one RetroPad bitmask from 0 to 65535 and at least one frame, and `pictureSha1`, 40 lowercase hexadecimal digits for the picture after the chapter's last frame. At most 8,000,000 frames in total. |
+| `buttonActions` | Optional C64 or Amiga object from a button name to an action, with the buttons and the system's actions of `<button>_action`, such as `{"y": "run_stop"}` on C64 or `{"start": "f1"}` on Amiga. On C64, `start` cannot be combined with `startKey`, nor `select` with `selectKey`. |
+| `gameSha1` | Required for Amiga: the boot disk's whole-ADF SHA-1, 40 lowercase hexadecimal digits. Ignored for other systems. |
+| `disks` | Optional Amiga secondary disks as objects with `sha1`, starting at disk 2 in drive order. Each `sha1` is a whole-ADF checksum, 40 lowercase hexadecimal digits. Omit or send `[]` for one disk. Local media paths are ignored. |
+| `chapters` | 1 to 1024 chapters. Each has `runs`, a non-empty list of input runs starting with the player-one RetroPad bitmask from 0 to 65535 and a positive frame count, and `pictureSha1`, 40 lowercase hexadecimal digits for the picture after the chapter's last frame. At most 8,000,000 frames in total. |
 | `videoStart` | The number of frames run before the first filmed chapter: 0 or the frame count at which a later chapter starts |
+| `videoTimeline` | Optional for edited Nintendo 64 video. Object with the published video package’s `uploadId`, `framesPerSecond` (50 or 60), and 1 to 1024 `segments`. Each segment is `[firstFrame, count]`. Frame 1 is the picture after the first emulator step. |
+
+Most systems use `[buttons, frames]`. Nintendo 64 uses
+`[buttons, frames, stick_x, stick_y, c_stick_x, c_stick_y]`. Each axis is an
+integer from −32767 to 32767, with zero for a centered axis. The launcher
+uses the recorded Mupen64Plus-Next version, Angrylion, CXD4, a 15% stick
+deadzone and 100% stick sensitivity for replay.
+
+Edited segments must be ascending and non-overlapping, start at or after
+`max(1, videoStart)`, and stay within the recording's total frames. Each count
+is positive. Segments may skip gameplay. At `upload_recording`, their combined
+frame count divided by `framesPerSecond`, rounded up to whole seconds, must
+equal the published video duration. A duration mismatch returns
+`upload_rejected`. A timeline whose `uploadId` differs from the video's current
+upload returns `target_mismatch`. Both failures leave the upload `confirmed`
+with no `rejection_reason` and preserve any existing recording. Replacing the
+video package through `upload_video` removes recordings that have a timeline;
+their old IDs return 404.
+
+#### Amiga replay settings
+
+PUAE recordings use PAL (50 Hz). Set both `puae_model` and
+`puae_kickstart` to one of these pairs, or omit both for `a500-1.3`:
+
+| `puae_model` | `puae_kickstart` | Published `amiga_setup.kickstart` |
+| --- | --- | --- |
+| `A500` | `kick34005.A500` | `a500-1.3` |
+| `A500PLUS` | `kick37175.A500` | `a500plus-2.04` |
+| `A1200OG` | `kick40068.A1200` | `a1200-3.1` |
+
+`puae_floppy_multidrive` sets the drive count, as the launcher does in live
+play: `enabled` mounts the first disks in DF0 to DF3 from power-on, up to the
+disk count or four drives, and `disabled` mounts only DF0. A recording with
+several disks must set it; a single-disk recording may omit it. A recording
+lists the release's whole disk set, up to 20 distinct checksums. The
+recorded inputs cannot swap disks, so with one drive the replay reads only
+the boot disk. `startKey` and `selectKey` must be absent or null for Amiga.
+Button actions go in `buttonActions`, not in `puae_mapper_*` options.
+
+The following options may be omitted or supplied with these exact values.
+Other options or values return `unsupported_options`:
+
+| Option | Value |
+| --- | --- |
+| `puae_video_standard` | `PAL` |
+| `puae_video_resolution` | `lores` |
+| `puae_floppy_sound` | `85` |
+| `puae_floppy_sound_type` | `internal` |
+| `puae_floppy_sound_empty_mute` | `enabled` |
+| `puae_floppy_write_protection` | `disabled` |
+| `puae_floppy_write_redirect` | `disabled` |
+| `puae_use_whdload` | `disabled` |
+| `puae_use_boot_hd` | `disabled` |
+| `puae_mapper_r3` | `TOGGLE_VKBD` |
+| `puae_mapper_start` | `---` |
+| `puae_mapper_select` | `---` |
+
+#### Publication and rejection
 
 Confirmation rejects the upload with `invalid_recording_file`,
 `unsupported_system`, `unsupported_core`, `unsupported_options`,
-`invalid_recording_chapters` or `invalid_video_start`. A body that is not
-JSON is refused at the PUT with HTTP 400. `upload_recording` stores the runs
+`invalid_recording_chapters`, `invalid_video_start` or `invalid_video_timeline`.
+A body that is not JSON is refused at the PUT with HTTP 400. `upload_recording` stores the runs
 joined from power-on, one checkpoint per chapter, the core name and version
-and the video start. For C64, it publishes any supplied replay settings as
+and the video start. Edited Nintendo 64 recordings publish `video_timeline`
+with `frames_per_second` and `segments`; the public document omits `uploadId`.
+For C64, it publishes any supplied replay settings as
 `input_overrides` with `joystick_port` (`port_1` or `port_2`),
 `video_standard` (`pal` or `ntsc`), a lowercase `start_key` and
-`select_key`, and one `<button>_action` per entry in `buttonActions`. It drops `media`, `game` and `gameSha1`. The recording
+`select_key`, and one `<button>_action` per entry in `buttonActions`. For Amiga,
+it publishes the `buttonActions` the same way, and stores `gameSha1` followed
+by `disks[].sha1` as `amiga_setup.disk_sha1s` in slot order from disk 1,
+together with the captured `kickstart` profile and `drive_count` (1 to 4).
+Both `releases[].recordings` references and the anonymous
+`GET /v1/recordings/{public_id}.json` document include this `amiga_setup`.
+Other systems omit it. It drops `media` and `game`, and ignores `gameSha1`
+outside Amiga. The recording
 belongs to the video and to the release of the given `sha1`, which must be on
 the video's game and system. The recording must also match that system. A
-mismatch returns `target_mismatch`. Attaching to a video and release that
+mismatch returns `target_mismatch`. An Amiga recording's boot disk must be
+the attachment's `sha1`, and each checksum must occupy the matching disk
+slot, either on that release or through an explicit `shared_disks` link for
+a secondary disk; otherwise it returns `target_mismatch`. Its `kickstart`,
+disk count, drive count (`amiga_drive_count`, or 1 without it) and button
+actions (every `<button>_action` of the release, and no others) must equal
+the release's; otherwise it returns `settings_mismatch`. Both fail before
+replacing an existing recording. While an Amiga release has a recording,
+`edit_release` refuses to change its `kickstart`, `disk_count`,
+`amiga_drive_count` or a `<button>_action` with `release_has_recordings`.
+Remove the recording, change the setting, and record again. Attaching to a video and release that
 already have a recording replaces it under a new ID. Staging a recording does
 not need media storage.
 

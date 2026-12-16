@@ -295,6 +295,19 @@ RSpec.describe "Catalog curation over MCP", type: :request do
     expect(releases.fetch("nes").sole).not_to have_key("kickstart")
   end
 
+  it "keeps results valid for clients that listed the tools before a release field was added" do
+    game = create(:game)
+    mcp_tool(name: "create_release", game_id: game.public_id, system: "amiga", dat_name: "Disk revision", sha1: "d" * 40, status: "unverified")
+    published = mcp_rpc(method: "tools/list").dig("result", "tools").find { |tool| tool.fetch("name") == "get_release" }.fetch("outputSchema")
+    cached = published.deep_dup.tap { |schema| schema.dig("properties", "data", "properties").delete("kickstart") }
+    result = mcp_result(name: "get_release", sha1: "d" * 40).fetch("structuredContent")
+
+    expect(result.dig("data", "kickstart")).to eq("a500-1.3")
+    expect(JSONSchemer.schema(published).validate(result).to_a).to be_empty
+    expect(JSONSchemer.schema(cached).validate(result).to_a).to be_empty
+    expect(published.dig("properties", "error", "additionalProperties")).to be(false)
+  end
+
   it "rejects clearing or setting an unsupported Kickstart and assigning it to another system" do
     amiga = create(:release, system: "amiga", kickstart: "a500-1.3")
     nes = create(:release, system: "nes")

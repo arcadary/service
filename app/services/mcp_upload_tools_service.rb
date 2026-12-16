@@ -8,7 +8,7 @@ class McpUploadToolsService
     Recording::NotFound => "not_found",
     Upload::Expired => "upload_expired", Upload::Conflict => "upload_conflict", Upload::Incomplete => "upload_incomplete",
     Upload::Rejected => "upload_rejected", Picture::InvalidImage => "upload_rejected",
-    Picture::TargetMismatch => "target_mismatch", Video::TargetMismatch => "target_mismatch",
+    Picture::TargetMismatch => "target_mismatch", Video::TargetMismatch => "target_mismatch", Recording::SettingsMismatch => "settings_mismatch",
     Upload::StorageDisabled => "uploads_disabled", Upload::StorageUnavailable => "storage_unavailable",
     Picture::StorageUnavailable => "storage_unavailable", Video::StorageUnavailable => "storage_unavailable",
     Video::AlreadyExists => "video_already_exists", Video::InvalidInput => "invalid_input", Picture::InvalidInput => "invalid_input",
@@ -52,13 +52,15 @@ class McpUploadToolsService
     },
     "upload_video" => {
       description: "Publish a confirmed video for the game and system of the exact recorded file. Include a title for a new video. " \
-        "One video per game and system. Supply its video_id to replace it or receive video_already_exists.",
+        "One video per game and system. Supply its video_id to replace it or receive video_already_exists. " \
+        "Replacing the video package removes recordings with a video timeline.",
       input: { upload_id: UPLOAD_ID, sha1: SCHEMA::SHA1, kind: { type: "string", enum: Video::KINDS }, title: TEXT, video_id: TEXT,
         is_sample: { type: "boolean", description: "New videos default to full playthroughs; omitting this on replacement keeps the current value." } },
       optional: %w[title video_id is_sample], output: VIDEO, annotations: EDIT
     },
     "upload_recording" => {
       description: "Publish a confirmed recording.json for a video and the release of the exact file it was checked with. " \
+        "An Amiga recording's Kickstart, disk count, drive count and button actions must equal the release's, or settings_mismatch is returned. " \
         "A recording that exists for that video and release is replaced under a new ID.",
       input: { upload_id: UPLOAD_ID, video_id: TEXT, sha1: SCHEMA::SHA1 }, output: RECORDING, annotations: EDIT
     },
