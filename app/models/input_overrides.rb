@@ -6,6 +6,7 @@ module InputOverrides
     { "space" => "Space", "return" => "Return" }.fetch(key) { key.upcase }
   end.freeze
 
+  NO_INPUT = "none".freeze
   GAMEPAD_BUTTONS = %w[a b x y start select up down left right l r l2 r2 l3 r3].freeze
   AMIGA_KEYS = (%w[
     backspace tab return escape space quote comma minus period slash semicolon less equals leftbracket backslash rightbracket backquote
@@ -16,7 +17,7 @@ module InputOverrides
   AMIGA_ACTIONS = AMIGA_KEYS.index_with { |key| "Key: #{key.tr('_', ' ').upcase}" }.merge(
     "mouse_left" => "Left mouse click", "mouse_right" => "Right mouse click", "mouse_middle" => "Middle mouse click",
     "joy_up" => "Joystick up", "joy_down" => "Joystick down", "joy_left" => "Joystick left", "joy_right" => "Joystick right",
-    "fire" => "Joystick fire", "fire_2" => "Joystick second fire", "keyboard" => "Toggle virtual keyboard"
+    "fire" => "Joystick fire", "fire_2" => "Joystick second fire", "keyboard" => "Toggle virtual keyboard", NO_INPUT => "Nothing"
   ).freeze
 
   C64_ACTIONS = {
@@ -29,8 +30,23 @@ module InputOverrides
   }.merge((1..8).to_h { |n| [ "f#{n}", "F#{n}" ] }, (("a".."z").to_a + ("0".."9").to_a).index_with(&:upcase))
     .transform_values { |key| "Key: #{key}" }.merge(
       "joy_up" => "Joystick up", "joy_down" => "Joystick down", "joy_left" => "Joystick left", "joy_right" => "Joystick right",
-      "fire" => "Joystick fire", "swap_joystick_port" => "Swap joystick port", "keyboard" => "Toggle virtual keyboard"
+      "fire" => "Joystick fire", "swap_joystick_port" => "Swap joystick port", "keyboard" => "Toggle virtual keyboard", NO_INPUT => "Nothing"
     ).freeze
+  DIRECTIONS = { "up" => "Up", "down" => "Down", "left" => "Left", "right" => "Right" }.freeze
+  NINTENDO_PAD = { "a" => "A", "b" => "B", "select" => "Select", "start" => "Start" }.merge(DIRECTIONS).freeze
+  CONSOLE_INPUTS = {
+    "nes" => NINTENDO_PAD,
+    "gb" => NINTENDO_PAD,
+    "gbc" => NINTENDO_PAD,
+    "snes" => NINTENDO_PAD.merge("x" => "X", "y" => "Y", "l" => "L", "r" => "R"),
+    "n64" => { "a" => "A", "b" => "B", "z" => "Z", "l" => "L", "r" => "R", "start" => "Start",
+      "c_up" => "C up", "c_down" => "C down", "c_left" => "C left", "c_right" => "C right" }.merge(DIRECTIONS),
+    "ps1" => { "cross" => "Cross", "circle" => "Circle", "square" => "Square", "triangle" => "Triangle", "l1" => "L1", "r1" => "R1",
+      "l2" => "L2", "r2" => "R2", "l3" => "L3", "r3" => "R3", "select" => "Select", "start" => "Start" }.merge(DIRECTIONS),
+    "atari2600" => { "fire" => "Fire", "select" => "Game Select", "reset" => "Game Reset" }.merge(DIRECTIONS),
+    "atari7800" => { "fire_1" => "Left fire button", "fire_2" => "Right fire button", "select" => "Select", "pause" => "Pause",
+      "reset" => "Reset" }.merge(DIRECTIONS)
+  }.transform_values { |inputs| inputs.merge(NO_INPUT => "Nothing").freeze }.freeze
   EXCLUSIVE_SETTINGS = [ %w[start_key start_action], %w[select_key select_action] ].freeze
 
   def self.button_actions(values:)
@@ -41,7 +57,7 @@ module InputOverrides
   end
   private_class_method :button_actions
 
-  REGISTRY = {
+  HARDWARE = {
     "nes" => {
       "controller_port_2" => { label: "Controller port 2", values: { "zapper" => "NES Zapper (gamepad aim)" } },
       "expansion_port" => { label: "Expansion port", values: { "none" => "Nothing connected (disable the expansion device)" } },
@@ -57,9 +73,12 @@ module InputOverrides
       **button_actions(values: C64_ACTIONS)
     }
   }.freeze
+  REGISTRY = HARDWARE.merge(CONSOLE_INPUTS.transform_values { |inputs| button_actions(values: inputs) }) do |_, hardware, buttons|
+    hardware.merge(buttons)
+  end.freeze
 
   def self.settings(system: nil)
-    systems = system ? REGISTRY.slice(system) : REGISTRY
+    systems = system ? REGISTRY.slice(*system) : REGISTRY
     systems.values.each_with_object({}) do |settings, all|
       settings.each { |setting, details| all[setting] = (all.fetch(setting, []) + details.fetch(:values).keys).uniq }
     end

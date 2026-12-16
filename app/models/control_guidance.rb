@@ -1,9 +1,9 @@
 require "json_schemer"
 
 module ControlGuidance
-  BUTTONS = %w[a b select start dpad x y l r z stick c-buttons].freeze
+  BUTTONS = %w[a b select start dpad x y l r l2 r2 l3 r3 z stick c-buttons].freeze
   SCHEMA = {
-    type: "array", maxItems: 9,
+    type: "array", maxItems: BUTTONS.size,
     items: {
       type: "object", additionalProperties: false, required: %w[button action],
       properties: {
