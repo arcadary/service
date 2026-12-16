@@ -8,7 +8,7 @@ class McpUploadToolsService
     Recording::NotFound => "not_found",
     Upload::Expired => "upload_expired", Upload::Conflict => "upload_conflict", Upload::Incomplete => "upload_incomplete",
     Upload::Rejected => "upload_rejected", Picture::InvalidImage => "upload_rejected",
-    Picture::TargetMismatch => "target_mismatch", Video::TargetMismatch => "target_mismatch",
+    Picture::TargetMismatch => "target_mismatch", Video::TargetMismatch => "target_mismatch", Recording::SettingsMismatch => "settings_mismatch",
     Upload::StorageDisabled => "uploads_disabled", Upload::StorageUnavailable => "storage_unavailable",
     Picture::StorageUnavailable => "storage_unavailable", Video::StorageUnavailable => "storage_unavailable",
     Video::AlreadyExists => "video_already_exists", Video::InvalidInput => "invalid_input", Picture::InvalidInput => "invalid_input",
@@ -60,6 +60,7 @@ class McpUploadToolsService
     },
     "upload_recording" => {
       description: "Publish a confirmed recording.json for a video and the release of the exact file it was checked with. " \
+        "An Amiga recording's Kickstart, disk count, drive count and button actions must equal the release's, or settings_mismatch is returned. " \
         "A recording that exists for that video and release is replaced under a new ID.",
       input: { upload_id: UPLOAD_ID, video_id: TEXT, sha1: SCHEMA::SHA1 }, output: RECORDING, annotations: EDIT
     },

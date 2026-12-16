@@ -108,8 +108,8 @@ the video files.
 
 A recording stores a playthrough video's inputs for the player's own copy.
 The service accepts `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy and Game Boy Color,
-`tia` for Atari 2600, `ProSystem` for Atari 7800, `VICE x64sc` for C64 and
-`Mupen64Plus-Next` for Nintendo 64. The recording, video and release must match
+`tia` for Atari 2600, `ProSystem` for Atari 7800, `VICE x64sc` for C64,
+`Mupen64Plus-Next` for Nintendo 64, and `PUAE` for Amiga. The recording, video and release must match
 by system. The recorder's `gameboy` key maps to the catalog's
 `gb`. Recordings may omit the SameBoy model or specify the launcher model for
 their system, `{"sameboy_model":"Game Boy"}` for `gb` or
@@ -128,7 +128,15 @@ integer from -32767 to 32767, with zero at the center.
 A recording never changes under its ID. Replacing it publishes
 a new ID and the old one returns 404. For C64, `input_overrides` carries any
 joystick port, video standard, Start and Select keys and button actions
-specified by the recording.
+specified by the recording, and for Amiga its button actions.
+
+Amiga recordings add `amiga_setup` to both the release's recording reference and
+the recording document. It gives the `kickstart` profile, the release's whole disk
+set as `disk_sha1s` in slot order starting at disk 1, and `drive_count`, the drives
+mounted from power-on (1, or the disk count up to four). Each checksum covers the
+whole ADF. The launcher needs all of those exact copies. An Amiga recording is
+accepted only with its release's Kickstart, disk count, drive count and button
+actions, and the release keeps them while the recording exists.
 
 Edited Nintendo 64 recordings can include `video_timeline`, with
 `frames_per_second` (50 or 60) and `segments` as `[first_frame, count]` pairs.

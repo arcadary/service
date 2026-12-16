@@ -1,6 +1,7 @@
 class Release < ApplicationRecord
   class NotFound < StandardError; end
   class InUse < StandardError; end
+  class HasRecordings < StandardError; end
 
   SYSTEMS = { "nes" => "NES", "snes" => "SNES", "n64" => "Nintendo 64", "ps1" => "PlayStation", "gb" => "Game Boy", "gbc" => "Game Boy Color",
               "atari2600" => "Atari 2600", "atari7800" => "Atari 7800", "c64" => "Commodore 64", "amiga" => "Amiga" }.freeze
@@ -51,6 +52,13 @@ class Release < ApplicationRecord
   validate :valid_amiga_drive_count, if: :amiga_drive_count
 
   after_update :schedule_lookup_purge, if: -> { (saved_changes.keys & LOOKUP_FIELDS).any? }
+
+  def amiga_settings
+    return unless system == "amiga"
+
+    { "kickstart" => kickstart, "disk_count" => disk_count || 1, "drive_count" => amiga_drive_count || 1,
+      "button_actions" => input_overrides.select { |setting, _| setting.end_with?("_action") } }
+  end
 
   def system_label
     self.class.system_label(system)

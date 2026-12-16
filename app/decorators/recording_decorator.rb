@@ -10,7 +10,9 @@ class RecordingDecorator
   end
 
   def self.reference(recording)
-    { "id" => recording.public_id, "video_id" => recording.video.public_id }
+    attributes = { "id" => recording.public_id, "video_id" => recording.video.public_id }
+    attributes["amiga_setup"] = recording.amiga_setup if recording.amiga_setup
+    attributes
   end
 
   def self.admin(recording)

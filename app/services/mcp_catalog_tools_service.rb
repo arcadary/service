@@ -47,7 +47,7 @@ class McpCatalogToolsService
     ActiveRecord::RecordInvalid => "invalid_input", ActiveRecord::RecordNotUnique => "conflict",
     CatalogFile::Shared => "file_shared", CatalogFile::LastFile => "last_file", CatalogFile::HasVideos => "file_has_videos",
     CatalogFile::HasRecordings => "file_has_recordings",
-    Release::InUse => "release_in_use", Video::TargetMismatch => "target_mismatch", Game::MergeConflict => "merge_conflict"
+    Release::InUse => "release_in_use", Release::HasRecordings => "release_has_recordings", Video::TargetMismatch => "target_mismatch", Game::MergeConflict => "merge_conflict"
   }.freeze
   TOOLS = {
     "search_games" => {
@@ -112,6 +112,7 @@ class McpCatalogToolsService
         "On Amiga and Commodore 64, <button>_action maps a gamepad button (a, b, x, y by their face labels, start, select, d-pad up to right, l, r, l2, r2, l3, r3) " \
         "to a key, joystick action or virtual keyboard, and on Amiga to a mouse click. C64 keys use their C64 names, such as run_stop, commodore, restore or f2. " \
         "A release sets start_key or start_action, and select_key or select_action, not both. Start applies to taps only. L/R swap Amiga disks when needed. " \
+        "While an Amiga release has a recording, changing its kickstart, disk_count, amiga_drive_count or a <button>_action returns release_has_recordings. " \
         "Set true_drive_emulation to enabled for disks whose loader or copy protection needs drive emulation, also in replays, or to disabled for disks that only load without it, also in live play. " \
         "Use set_controller_profile for SNES or N64 gamepad bindings.",
       input: { id: POSITIVE_INTEGER, **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s),
