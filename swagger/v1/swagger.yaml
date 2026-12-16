@@ -2960,11 +2960,19 @@ paths:
                   inputs:
                     type: array
                     items:
-                      type: array
-                      items:
-                        type: integer
-                      minItems: 2
-                      maxItems: 2
+                      oneOf:
+                      - type: array
+                        items:
+                          type: integer
+                        minItems: 2
+                        maxItems: 2
+                        description: Buttons and frames
+                      - type: array
+                        items:
+                          type: integer
+                        minItems: 6
+                        maxItems: 6
+                        description: N64 buttons, frames, stick X/Y and C-stick X/Y
                   checkpoints:
                     type: array
                     items:
@@ -5067,6 +5075,31 @@ paths:
                         - plus
                         - colon
                         - swap_joystick_port
+                  video_timeline:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - frames_per_second
+                    - segments
+                    properties:
+                      frames_per_second:
+                        type: integer
+                        enum:
+                        - 50
+                        - 60
+                      segments:
+                        type: array
+                        items:
+                          type: array
+                          items:
+                            type: integer
+                            minimum: 1
+                          minItems: 2
+                          maxItems: 2
+                          description: First source frame after power-on and number
+                            of consecutive frames
+                        minItems: 1
+                        maxItems: 1024
                   amiga_setup:
                     type: object
                     additionalProperties: false

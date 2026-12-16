@@ -4,7 +4,7 @@ class Recording < ApplicationRecord
 
   PUBLIC_ID = /\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/
   CORES_BY_SYSTEM = { "nes" => "Mesen", "snes" => "bsnes", "gb" => "SameBoy", "gbc" => "SameBoy",
-                      "atari2600" => "tia", "atari7800" => "ProSystem", "c64" => "VICE x64sc", "amiga" => "PUAE" }.freeze
+                      "atari2600" => "tia", "atari7800" => "ProSystem", "c64" => "VICE x64sc", "n64" => "Mupen64Plus-Next", "amiga" => "PUAE" }.freeze
   INPUT_SETTINGS = {
     "c64" => InputOverrides.settings(system: "c64").except("true_drive_emulation"),
     "amiga" => InputOverrides.settings(system: "amiga")

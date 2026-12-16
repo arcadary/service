@@ -111,4 +111,27 @@ RSpec.describe RecordingService do
     expect { described_class.parse(bytes: "[]") }.to raise_error(Upload::Rejected, "invalid_recording_file")
     expect { described_class.parse(bytes: "{\"system\":\"\xff\"}".b) }.to raise_error(Upload::Rejected, "invalid_recording_file")
   end
+  it "preserves edited video spans in the order they appear" do
+    source = recording_source(system: "n64", coreName: "Mupen64Plus-Next")
+    source["chapters"].each { |chapter| chapter["runs"].each { |run| run.concat([ 0, 0, 0, 0 ]) } }
+    timeline = { "framesPerSecond" => 60, "segments" => [ [ 4, 2 ], [ 8, 5 ] ], "uploadId" => SecureRandom.uuid }
+    expect(parse(source.merge("videoTimeline" => timeline)).fetch(:video_timeline)).to eq(
+      "frames_per_second" => 60, "segments" => [ [ 4, 2 ], [ 8, 5 ] ], "upload_id" => timeline.fetch("uploadId"))
+
+    [ [], [ [ 0, 2 ] ], [ [ 4, 0 ] ], [ [ 4, 4 ], [ 7, 2 ] ], [ [ 8, 6 ] ] ].each do |segments|
+      expect { parse(source.merge("videoTimeline" => timeline.merge("segments" => segments))) }
+        .to raise_error(Upload::Rejected, "invalid_video_timeline")
+    end
+    expect { parse(recording_source(videoTimeline: timeline)) }
+      .to raise_error(Upload::Rejected, "invalid_video_timeline")
+  end
+  it "merges only adjacent Nintendo 64 runs with the same buttons and axes" do
+    source = recording_source(system: "n64", coreName: "Mupen64Plus-Next", chapters: [
+      { "runs" => [ [ 0, 3, 0, 0, 0, 0 ] ], "pictureSha1" => "1" * 40 },
+      { "runs" => [ [ 0, 2, 0, 0, 0, 0 ], [ 0, 1, 123, -32767, 456, 0 ] ], "pictureSha1" => "2" * 40 }
+    ])
+    expect(parse(source).fetch(:inputs)).to eq([ [ 0, 5, 0, 0, 0, 0 ], [ 0, 1, 123, -32767, 456, 0 ] ])
+    source.fetch("chapters").last.fetch("runs").last[3] = -32768
+    expect { parse(source) }.to raise_error(Upload::Rejected, "invalid_recording_chapters")
+  end
 end

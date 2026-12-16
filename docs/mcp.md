@@ -266,8 +266,8 @@ these fields and ignores every other key:
 
 | Field | Accepted |
 | --- | --- |
-| `system` | `nes`, `snes`, `gb`, `gbc`, `atari2600`, `atari7800`, `c64` or `amiga`. The recorder's `gameboy` alias maps to `gb`. |
-| `coreName` | `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy and Game Boy Color, `tia` for Atari 2600, `ProSystem` for Atari 7800, `VICE x64sc` for C64 or `PUAE` for Amiga |
+| `system` | `nes`, `snes`, `gb`, `gbc`, `atari2600`, `atari7800`, `c64` `n64` or `amiga`. The recorder's `gameboy` alias maps to `gb`. |
+| `coreName` | `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy and Game Boy Color, `tia` for Atari 2600, `ProSystem` for Atari 7800, `VICE x64sc` for C64, `Mupen64Plus-Next` for Nintendo 64 or `PUAE` for Amiga |
 | `coreVersion` | The exact version reported by the core, up to 32 characters. Use letters, digits, `.`, `+` or `-`. A single internal space can precede a letter or digit, as in `1.3e 8a88014`. |
 | `options` | Absent or `{}`. SameBoy accepts `{"sameboy_model":"Game Boy"}` for `gb` or `{"sameboy_model":"Game Boy Color"}` for `gbc`. C64 accepts `vice_joyport` (`1` or `2`), `vice_c64_model` (`C64 PAL` or `C64 NTSC`) and fixed VICE settings that match the launcher’s replay defaults. Amiga accepts the PUAE profiles, multidrive setting and fixed values below. Option values are strings. |
 | `startKey` | Optional C64 key sent by a recorded Start tap. Accepts `Space`, `Return` or `F1` through `F8`, case-insensitively. |
@@ -275,8 +275,26 @@ these fields and ignores every other key:
 | `buttonActions` | Optional C64 or Amiga object from a button name to an action, with the buttons and the system's actions of `<button>_action`, such as `{"y": "run_stop"}` on C64 or `{"start": "f1"}` on Amiga. On C64, `start` cannot be combined with `startKey`, nor `select` with `selectKey`. |
 | `gameSha1` | Required for Amiga: the boot disk's whole-ADF SHA-1, 40 lowercase hexadecimal digits. Ignored for other systems. |
 | `disks` | Optional Amiga secondary disks as objects with `sha1`, starting at disk 2 in drive order. Each `sha1` is a whole-ADF checksum, 40 lowercase hexadecimal digits. Omit or send `[]` for one disk. Local media paths are ignored. |
-| `chapters` | 1 to 1024 chapters. Each has `runs`, a non-empty list of `[buttons, frames]` with the player-one RetroPad bitmask from 0 to 65535 and at least one frame, and `pictureSha1`, 40 lowercase hexadecimal digits for the picture after the chapter's last frame. At most 8,000,000 frames in total. |
+| `chapters` | 1 to 1024 chapters. Each has `runs`, a non-empty list of input runs starting with the player-one RetroPad bitmask from 0 to 65535 and a positive frame count, and `pictureSha1`, 40 lowercase hexadecimal digits for the picture after the chapter's last frame. At most 8,000,000 frames in total. |
 | `videoStart` | The number of frames run before the first filmed chapter: 0 or the frame count at which a later chapter starts |
+| `videoTimeline` | Optional for edited Nintendo 64 video. Object with the published video package’s `uploadId`, `framesPerSecond` (50 or 60), and 1 to 1024 `segments`. Each segment is `[firstFrame, count]`. Frame 1 is the picture after the first emulator step. |
+
+Most systems use `[buttons, frames]`. Nintendo 64 uses
+`[buttons, frames, stick_x, stick_y, c_stick_x, c_stick_y]`. Each axis is an
+integer from −32767 to 32767, with zero for a centered axis. The launcher
+uses the recorded Mupen64Plus-Next version, Angrylion, CXD4, a 15% stick
+deadzone and 100% stick sensitivity for replay.
+
+Edited segments must be ascending and non-overlapping, start at or after
+`max(1, videoStart)`, and stay within the recording's total frames. Each count
+is positive. Segments may skip gameplay. At `upload_recording`, their combined
+frame count divided by `framesPerSecond`, rounded up to whole seconds, must
+equal the published video duration. A duration mismatch returns
+`upload_rejected`. A timeline whose `uploadId` differs from the video's current
+upload returns `target_mismatch`. Both failures leave the upload `confirmed`
+with no `rejection_reason` and preserve any existing recording. Replacing the
+video package through `upload_video` removes recordings that have a timeline;
+their old IDs return 404.
 
 #### Amiga replay settings
 
@@ -320,10 +338,12 @@ Other options or values return `unsupported_options`:
 
 Confirmation rejects the upload with `invalid_recording_file`,
 `unsupported_system`, `unsupported_core`, `unsupported_options`,
-`invalid_recording_chapters` or `invalid_video_start`. A body that is not
-JSON is refused at the PUT with HTTP 400. `upload_recording` stores the runs
+`invalid_recording_chapters`, `invalid_video_start` or `invalid_video_timeline`.
+A body that is not JSON is refused at the PUT with HTTP 400. `upload_recording` stores the runs
 joined from power-on, one checkpoint per chapter, the core name and version
-and the video start. For C64, it publishes any supplied replay settings as
+and the video start. Edited Nintendo 64 recordings publish `video_timeline`
+with `frames_per_second` and `segments`; the public document omits `uploadId`.
+For C64, it publishes any supplied replay settings as
 `input_overrides` with `joystick_port` (`port_1` or `port_2`),
 `video_standard` (`pal` or `ntsc`), a lowercase `start_key` and
 `select_key`, and one `<button>_action` per entry in `buttonActions`. For Amiga,

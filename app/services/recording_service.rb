@@ -2,7 +2,9 @@ class RecordingService
   FILE = "recording.json"
   CONTENT_TYPE = "application/json"
   MAX_CHAPTERS = 1024
+  MAX_VIDEO_SEGMENTS = 1024
   MAX_BUTTONS = 65_535
+  MAX_AXIS = 32_767
   C64_REPLAY_DEFAULTS = {
     "vice_sound_sample_rate" => "48000", "vice_read_vicerc" => "disabled",
     "vice_drive_true_emulation" => "disabled", "vice_floppy_write_protection" => "enabled",
@@ -47,6 +49,12 @@ class RecordingService
     UploadService.use(upload_id: upload_id, kind: "recording", uploader: uploader) do |upload|
       attributes = parse(bytes: staged(upload: upload), target_system: release.system)
       Recording.transaction do
+        video.lock!
+        if (timeline = attributes[:video_timeline])
+          raise Video::TargetMismatch unless timeline.fetch("upload_id") == video.upload.public_id
+          frames = timeline.fetch("segments").sum { |_, length| length }
+          reject!("invalid_video_timeline") unless Rational(frames, timeline.fetch("frames_per_second")).ceil == video.duration
+        end
         recording = Recording.new(video: video, release: release, file: file, uploader: upload.uploader, **attributes)
         check_amiga_release!(recording: recording) if release.system == "amiga"
         Recording.where(video: video, release: release).destroy_all
@@ -94,7 +102,7 @@ class RecordingService
       reject!("unsupported_options")
     end
 
-    chapters = valid_chapters(source: source)
+    chapters = valid_chapters(source: source, system: system)
     checkpoints = cumulative_checkpoints(chapters: chapters)
     video_start = source["videoStart"]
     chapter_starts = [ 0, *checkpoints.map { |checkpoint| checkpoint.fetch("frame") } ][0...-1]
@@ -103,9 +111,36 @@ class RecordingService
     attributes = { core_name: core_name, core_version: core_version, video_start: video_start,
       frames: checkpoints.last.fetch("frame"), inputs: merged_inputs(chapters: chapters), checkpoints: checkpoints }
     attributes[:input_overrides] = input_overrides if input_overrides.present?
+    if source.key?("videoTimeline")
+      reject!("invalid_video_timeline") unless system == "n64"
+      attributes[:video_timeline] = parse_video_timeline(source["videoTimeline"], video_start: video_start, frames: attributes[:frames])
+    end
     attributes[:amiga_setup] = amiga_setup if amiga_setup
     attributes
   end
+
+  def self.parse_video_timeline(timeline, video_start:, frames:)
+    reject!("invalid_video_timeline") unless timeline.is_a?(Hash) && timeline.keys.sort == %w[framesPerSecond segments uploadId]
+
+    fps, segments, upload_id = timeline.values_at("framesPerSecond", "segments", "uploadId")
+    unless fps.is_a?(Integer) && [ 50, 60 ].include?(fps) &&
+        segments.is_a?(Array) && segments.length.between?(1, MAX_VIDEO_SEGMENTS) &&
+        upload_id.is_a?(String) && VideoService::UPLOAD_ID.match?(upload_id)
+      reject!("invalid_video_timeline")
+    end
+
+    next_frame = [ 1, video_start ].max
+    segments.each do |segment|
+      unless segment.is_a?(Array) && segment.size == 2 && segment.all?(Integer)
+        reject!("invalid_video_timeline")
+      end
+      first, count = segment
+      reject!("invalid_video_timeline") unless first.between?(next_frame, frames) && count.between?(1, frames - first + 1)
+      next_frame = first + count
+    end
+    { "frames_per_second" => fps, "segments" => segments, "upload_id" => upload_id }
+  end
+  private_class_method :parse_video_timeline
 
   def self.amiga_setup(source:)
     disks = source.fetch("disks", [])
@@ -198,9 +233,9 @@ class RecordingService
   end
   private_class_method :core_version?
 
-  def self.valid_chapters(source:)
+  def self.valid_chapters(source:, system:)
     chapters = source["chapters"]
-    unless chapters.is_a?(Array) && chapters.size.between?(1, MAX_CHAPTERS) && chapters.all? { |chapter| chapter?(chapter) } &&
+    unless chapters.is_a?(Array) && chapters.size.between?(1, MAX_CHAPTERS) && chapters.all? { |chapter| chapter?(chapter, system: system) } &&
         chapters.sum { |chapter| frames(chapter: chapter) } <= Recording::MAX_FRAMES
       reject!("invalid_recording_chapters")
     end
@@ -209,24 +244,24 @@ class RecordingService
   end
   private_class_method :valid_chapters
 
-  def self.chapter?(chapter)
+  def self.chapter?(chapter, system:)
     return false unless chapter.is_a?(Hash)
 
     runs, picture = chapter.values_at("runs", "pictureSha1")
-    picture.is_a?(String) && CatalogFile::SHA1.match?(picture) && runs.is_a?(Array) && runs.any? && runs.all? { |run| run?(run) }
+    picture.is_a?(String) && CatalogFile::SHA1.match?(picture) && runs.is_a?(Array) && runs.any? && runs.all? { |run| run?(run, system: system) }
   end
   private_class_method :chapter?
 
-  def self.run?(run)
-    return false unless run.is_a?(Array) && run.size == 2 && run.all?(Integer)
+  def self.run?(run, system:)
+    return false unless run.is_a?(Array) && run.size == (system == "n64" ? 6 : 2) && run.all?(Integer)
 
-    buttons, count = run
-    buttons.between?(0, MAX_BUTTONS) && count >= 1
+    buttons, count, *axes = run
+    buttons.between?(0, MAX_BUTTONS) && count >= 1 && axes.all? { |axis| axis.between?(-MAX_AXIS, MAX_AXIS) }
   end
   private_class_method :run?
 
   def self.frames(chapter:)
-    chapter.fetch("runs").sum(&:last)
+    chapter.fetch("runs").sum { |run| run.fetch(1) }
   end
   private_class_method :frames
 
@@ -240,11 +275,12 @@ class RecordingService
   private_class_method :cumulative_checkpoints
 
   def self.merged_inputs(chapters:)
-    chapters.flat_map { |chapter| chapter.fetch("runs") }.each_with_object([]) do |(buttons, count), merged|
-      if merged.last&.first == buttons
-        merged.last[1] += count
+    chapters.flat_map { |chapter| chapter.fetch("runs") }.each_with_object([]) do |(buttons, count, *axes), merged|
+      previous = merged.last
+      if previous && previous.first == buttons && previous.drop(2) == axes
+        previous[1] += count
       else
-        merged << [ buttons, count ]
+        merged << [ buttons, count, *axes ]
       end
     end
   end

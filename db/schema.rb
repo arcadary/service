@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_070000) do
   create_table "controller_profiles", force: :cascade do |t|
     t.integer "game_id", null: false
     t.string "system", null: false
@@ -110,6 +110,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_210000) do
     t.datetime "updated_at", null: false
     t.json "input_overrides", default: {}, null: false
     t.json "amiga_setup"
+    t.json "video_timeline"
     t.index ["file_id"], name: "index_recordings_on_file_id"
     t.index ["public_id"], name: "index_recordings_on_public_id", unique: true
     t.index ["release_id"], name: "index_recordings_on_release_id"

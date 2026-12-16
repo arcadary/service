@@ -27,7 +27,11 @@ class VideoService
         target = video_id ? find(video_id: video_id) : group.new(position: 0)
         raise Video::TargetMismatch unless target.game_id == release.game_id && target.system == release.system && target.kind == kind
 
+        target.lock! if target.persisted?
         replaced_upload_id = target.upload&.public_id
+        if replaced_upload_id && replaced_upload_id != upload.public_id
+          target.recordings.where.not(video_timeline: nil).destroy_all
+        end
         target.is_sample = is_sample unless is_sample.nil?
         target.update!(file: file, upload: upload, title: title || target.title,
           storage_key: key(public_id: upload.public_id, name: CHAPTERS_FILE), duration: chapters.last.fetch("end").ceil,
