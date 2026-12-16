@@ -15,7 +15,10 @@
     "arcadary_catalog": {
       "type": "http",
       "url": "https://api.arcadary.org/mcp",
-      "headersHelper": "PATH=\"$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin\"; login=\"$ARCADARY_CATALOG_AUTHORIZATION\"; [ -n \"$login\" ] || login=\"$(mise exec -- fnox get ARCADARY_CATALOG_AUTHORIZATION)\"; printf '{\"Authorization\":\"%s\"}' \"$login\""
+      "headers": {
+        "Authorization": "${ARCADARY_CATALOG_AUTHORIZATION:-}"
+      },
+      "headersHelper": "PATH=\"$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin\"; if login=\"$(mise exec -- fnox get ARCADARY_CATALOG_AUTHORIZATION)\" && [ -n \"$login\" ]; then printf '{\"Authorization\":\"%s\"}' \"$login\"; else printf '{}'; fi"
     }
   }
 }

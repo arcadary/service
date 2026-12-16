@@ -10,6 +10,14 @@ objects may gain fields in a later deploy. Their output schemas allow fields
 they do not list, so a client that listed the tools earlier keeps validating
 results. Ignore fields you do not know.
 
+For Claude Code, the repository's `.mcp.json` supplies a static header from
+`ARCADARY_CATALOG_AUTHORIZATION` and a `headersHelper` that reads the login from
+fnox through mise. A nonempty fnox login overrides the static header. If fnox
+fails or returns no login, the helper returns `{}`, preserving the static header.
+The helper needs mise, fnox and the age key, and runs only after the project
+folder is trusted. Claude removes credential environment variables before
+running project helpers; it expands the static header itself.
+
 ## Catalog
 
 | Tool | Use |
