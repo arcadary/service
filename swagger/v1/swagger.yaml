@@ -3372,6 +3372,11 @@ paths:
                         enum:
                         - pal
                         - ntsc
+                      true_drive_emulation:
+                        type: string
+                        enum:
+                        - enabled
+                        - disabled
                       a_action:
                         type: string
                         enum:

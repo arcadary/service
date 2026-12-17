@@ -13,7 +13,8 @@ class RecordingService
   }.freeze
   C64_RECORDING_OPTIONS = {
     "vice_joyport" => [ "joystick_port", { "1" => "port_1", "2" => "port_2" } ],
-    "vice_c64_model" => [ "video_standard", { "C64 PAL" => "pal", "C64 NTSC" => "ntsc" } ]
+    "vice_c64_model" => [ "video_standard", { "C64 PAL" => "pal", "C64 NTSC" => "ntsc" } ],
+    "vice_drive_true_emulation" => [ "true_drive_emulation", { "enabled" => "enabled" } ]
   }.freeze
   AMIGA_PROFILES = {
     [ "A500", "kick34005.A500" ] => "a500-1.3",
@@ -180,12 +181,10 @@ class RecordingService
     reject!("unsupported_options") unless options.nil? || options.is_a?(Hash)
 
     overrides = (options || {}).each_with_object({}) do |(option, value), result|
-      if (mapping = C64_RECORDING_OPTIONS[option])
-        setting, values = mapping
-        result[setting] = values.fetch(value) { reject!("unsupported_options") }
-      elsif !C64_REPLAY_DEFAULTS.key?(option) || value != C64_REPLAY_DEFAULTS[option]
-        reject!("unsupported_options")
-      end
+      next if C64_REPLAY_DEFAULTS.key?(option) && value == C64_REPLAY_DEFAULTS[option]
+
+      setting, values = C64_RECORDING_OPTIONS.fetch(option) { reject!("unsupported_options") }
+      result[setting] = values.fetch(value) { reject!("unsupported_options") }
     end
     keys.compact.each do |setting, key|
       reject!("unsupported_options") unless key.is_a?(String) && InputOverrides::C64_KEYS.key?(key.downcase)

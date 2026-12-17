@@ -74,7 +74,7 @@ RSpec.describe RecordingService do
     chapter = recording_source.fetch("chapters").first
     {
       { "options" => { "vice_joyport" => "3" } } => "unsupported_options",
-      { "options" => { "vice_drive_true_emulation" => "enabled" } } => "unsupported_options",
+      { "options" => { "vice_drive_true_emulation" => "maybe" } } => "unsupported_options",
       { "options" => { "vice_unknown" => nil } } => "unsupported_options",
       { "startKey" => "ESCAPE" } => "unsupported_options",
       { "buttonActions" => { "guide" => "space" } } => "unsupported_options",

@@ -181,10 +181,10 @@ RSpec.describe "Playthrough recordings over MCP", type: :request do
       source = recording_source(system: system, coreName: core, coreVersion: version, options: options)
       document = recording_document.merge("core" => { "name" => core, "version" => version })
       if system == "c64"
-        source.merge!("options" => { "vice_joyport" => "1", "vice_c64_model" => "C64 NTSC" }, "startKey" => "F1", "selectKey" => "Space",
-          "buttonActions" => { "y" => "run_stop" })
+        source.merge!("options" => { "vice_joyport" => "1", "vice_c64_model" => "C64 NTSC", "vice_drive_true_emulation" => "enabled" },
+          "startKey" => "F1", "selectKey" => "Space", "buttonActions" => { "y" => "run_stop" })
         document["input_overrides"] = { "joystick_port" => "port_1", "video_standard" => "ntsc", "start_key" => "f1", "select_key" => "space",
-          "y_action" => "run_stop" }
+          "y_action" => "run_stop", "true_drive_emulation" => "enabled" }
       end
       upload_id = stage_recording(source)
 

@@ -6,11 +6,10 @@ class Recording < ApplicationRecord
   CORES_BY_SYSTEM = { "nes" => "Mesen", "snes" => "bsnes", "gb" => "SameBoy", "gbc" => "SameBoy",
                       "atari2600" => "tia", "atari7800" => "ProSystem", "c64" => "VICE x64sc", "n64" => "Mupen64Plus-Next", "amiga" => "PUAE" }.freeze
   INPUT_SETTINGS = {
-    "c64" => InputOverrides.settings(system: "c64").except("true_drive_emulation"),
+    "c64" => InputOverrides.settings(system: "c64"),
     "amiga" => InputOverrides.settings(system: "amiga")
   }.freeze
-  INPUT_OVERRIDES_SCHEMA = InputOverrides.schema(
-    settings: InputOverrides.settings(system: INPUT_SETTINGS.keys).except("true_drive_emulation")).freeze
+  INPUT_OVERRIDES_SCHEMA = InputOverrides.schema(settings: InputOverrides.settings(system: INPUT_SETTINGS.keys)).freeze
   AMIGA_SETUP_SCHEMA = {
     type: "object", additionalProperties: false, required: %w[kickstart disk_sha1s drive_count],
     properties: {
