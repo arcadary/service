@@ -9,7 +9,8 @@ class Recording < ApplicationRecord
     "c64" => InputOverrides.settings(system: "c64").except("true_drive_emulation"),
     "amiga" => InputOverrides.settings(system: "amiga")
   }.freeze
-  INPUT_OVERRIDES_SCHEMA = InputOverrides.schema(settings: InputOverrides.settings.slice(*INPUT_SETTINGS.values.flat_map(&:keys))).freeze
+  INPUT_OVERRIDES_SCHEMA = InputOverrides.schema(
+    settings: InputOverrides.settings(system: INPUT_SETTINGS.keys).except("true_drive_emulation")).freeze
   AMIGA_SETUP_SCHEMA = {
     type: "object", additionalProperties: false, required: %w[kickstart disk_sha1s drive_count],
     properties: {

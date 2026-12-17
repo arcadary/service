@@ -63,11 +63,26 @@ drive in replays and play from here as well, not only in live play. It is
 `disabled` for a disk that only loads without drive emulation: the launcher
 then leaves it off in live play as well.
 
-On Amiga and Commodore 64, `<button>_action` assigns one of the first
-controller's buttons to an action of that computer. The buttons are `a`, `b`,
+On every system, `<button>_action` assigns one of the first
+controller's buttons to an input of that system. Any button can send any input,
+including buttons the original controller did not have. The buttons are `a`, `b`,
 `x` and `y` by their face labels (`a` is the bottom face button), `start`,
 `select`, `up`, `down`, `left`, `right`, `l`, `r`, `l2`, `r2`, `l3` and `r3`.
-A button without a setting keeps its usual role. On Commodore 64, an action is
+A button without a setting keeps its usual role, and `none` makes it do nothing.
+Consoles accept these inputs, plus `up`, `down`, `left` and `right`:
+
+| System | Inputs |
+| --- | --- |
+| `nes`, `gb`, `gbc` | `a`, `b`, `select`, `start` |
+| `snes` | `a`, `b`, `x`, `y`, `l`, `r`, `select`, `start` |
+| `arcade` | `a`, `b`, `x`, `y`, `l`, `r`, `l2`, `r2`, `l3`, `r3`, `select` (insert coin), `start` |
+| `n64` | `a`, `b`, `z`, `l`, `r`, `start`, `c_up`, `c_down`, `c_left`, `c_right` |
+| `ps1` | `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select`, `start` |
+| `atari2600` | `fire`, `select`, `reset` |
+| `atari7800` | `fire_1`, `fire_2`, `select`, `pause`, `reset` |
+
+On SNES and Nintendo 64, a button's `<button>_action` takes precedence over the
+release's controller profile. On Commodore 64, an action is
 `joy_up`, `joy_down`, `joy_left`, `joy_right`, `fire`, `swap_joystick_port`,
 `keyboard` (the on-screen keyboard) or a C64 key: `a` to `z`, `0` to `9`,
 `f1` to `f8`, `space`, `return`, `run_stop`, `restore`, `commodore`, `ctrl`,
@@ -76,7 +91,20 @@ A button without a setting keeps its usual role. On Commodore 64, an action is
 `up_arrow`, `left_arrow`, `at`, `asterisk`, `plus`, `minus`, `colon`,
 `semicolon`, `equals`, `comma`, `period` or `slash`. `f2`, `f4`, `f6`, `f8`,
 `cursor_up` and `cursor_left` press SHIFT with the key, as on the real
-machine. A key or joystick action is held for as long as the button is held.
+machine.
+
+On Amiga, an action is `mouse_left`, `mouse_right`, `mouse_middle`,
+`joy_up`, `joy_down`, `joy_left`, `joy_right`, `fire`, `fire_2`,
+`keyboard` (the on-screen keyboard) or an Amiga key: `a` to `z`, `0` to `9`,
+`f1` to `f10`, `backspace`, `tab`, `return`, `escape`, `space`, `quote`,
+`comma`, `minus`, `period`, `slash`, `semicolon`, `less`, `equals`,
+`leftbracket`, `backslash`, `rightbracket`, `backquote`, `up`, `down`,
+`left`, `right`, `delete`, `capslock`, `lshift`, `rshift`, `lalt`, `ralt`,
+`help`, `ctrl`, `amiga_left`, `amiga_right`, `kp0` to `kp9`, `kp_period`,
+`kp_divide`, `kp_multiply`, `kp_minus`, `kp_plus`, `kp_enter`,
+`kp_leftparen` or `kp_rightparen`. `none` is also accepted on both computers.
+
+A key or joystick action is held for as long as the button is held.
 `start_action` applies to a tap of Start, since holding Start opens the
 launcher menu. A release sets either `start_key` or `start_action`, and either
 `select_key` or `select_action`; setting both returns `invalid_input`.

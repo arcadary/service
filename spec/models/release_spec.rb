@@ -17,4 +17,16 @@ RSpec.describe Release, type: :model do
     end
     expect(build(:release, system: "c64", input_overrides: { "expansion_port" => "none" })).not_to be_valid
   end
+
+  it "accepts button actions beyond the original controller alongside hardware settings" do
+    expect(build(:release, system: "nes", input_overrides: { "y_action" => "a", "expansion_port" => "none" })).to be_valid
+    expect(build(:release, system: "snes", input_overrides: { "l2_action" => "select" })).to be_valid
+    expect(build(:release, system: "n64", input_overrides: { "y_action" => "c_up" })).to be_valid
+    expect(build(:release, system: "arcade", mame_shortname: "pacman", input_overrides: { "y_action" => "select" })).to be_valid
+    expect(build(:release, system: "nes", input_overrides: { "y_action" => "z" })).not_to be_valid
+  end
+
+  it "stores guidance for triggers and stick clicks" do
+    expect(build(:release, controls: %w[l2 r2 l3 r3].map { |button| { "button" => button, "action" => "Use item" } })).to be_valid
+  end
 end

@@ -111,12 +111,13 @@ class McpCatalogToolsService
         "Setting disk_count on a single-disk Amiga release puts its registered copies in slot 1. Null restores single-disk mode after disks above slot 1 are removed or reassigned. Use shared_disks to link compatible secondary disks by SHA-1 and slot. " \
         "On Commodore 64, joystick_port selects port_1 or port_2, and video_standard selects PAL or NTSC. " \
         "start_key and select_key send a keyboard key on a tap of Start or Select, respectively. Both accept space, return, or f1 through f8. " \
-        "On Amiga and Commodore 64, <button>_action maps a gamepad button (a, b, x, y by their face labels, start, select, d-pad up to right, l, r, l2, r2, l3, r3) " \
-        "to a key, joystick action or virtual keyboard, and on Amiga to a mouse click. C64 keys use their C64 names, such as run_stop, commodore, restore or f2. " \
+        "On NES, SNES, Nintendo 64, PlayStation, Game Boy, Game Boy Color, Atari 2600, Atari 7800, Amiga, Commodore 64 and Arcade, " \
+        "<button>_action maps any gamepad button (a, b, x, y by their face labels, start, select, d-pad up to right, l, r, l2, r2, l3, r3) to any input of that system. " \
+        "none switches a button off. Amiga and C64 accept keys, joystick actions and virtual keyboard; Amiga also accepts mouse clicks. C64 keys use their C64 names, such as run_stop, commodore, restore or f2. " \
         "A release sets start_key or start_action, and select_key or select_action, not both. Start applies to taps only. L/R swap Amiga disks when needed. " \
         "While an Amiga release has a recording, changing its kickstart, disk_count, amiga_drive_count or a <button>_action returns release_has_recordings. " \
         "Set true_drive_emulation to enabled for disks whose loader or copy protection needs drive emulation, also in replays, or to disabled for disks that only load without it, also in live play. " \
-        "Use set_controller_profile for SNES or N64 gamepad bindings.",
+        "SNES and N64 retain set_controller_profile; a button's <button>_action takes precedence over its profile binding.",
       input: { id: POSITIVE_INTEGER, **EDITABLE_RELEASE }, optional: EDITABLE_RELEASE.keys.map(&:to_s),
       output: ADMIN_RELEASE, annotations: EDIT
     },
