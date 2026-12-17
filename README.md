@@ -127,8 +127,10 @@ at that frame. Runs are `[buttons, frames]`, or
 integer from -32767 to 32767, with zero at the center.
 A recording never changes under its ID. Replacing it publishes
 a new ID and the old one returns 404. For C64, `input_overrides` carries any
-joystick port, video standard, Start and Select keys and button actions
-specified by the recording, and for Amiga its button actions.
+joystick port, video standard, true drive emulation when enabled, Start and
+Select keys and button actions specified by the recording, and for Amiga its
+button actions. `true_drive_emulation` is `enabled`; the replay default
+`disabled` stores no drive emulation override.
 
 Amiga recordings add `amiga_setup` to both the release's recording reference and
 the recording document. It gives the `kickstart` profile, the release's whole disk

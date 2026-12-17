@@ -310,7 +310,7 @@ these fields and ignores every other key:
 | `system` | `nes`, `snes`, `gb`, `gbc`, `atari2600`, `atari7800`, `c64` `n64` or `amiga`. The recorder's `gameboy` alias maps to `gb`. |
 | `coreName` | `Mesen` for NES, `bsnes` for SNES, `SameBoy` for Game Boy and Game Boy Color, `tia` for Atari 2600, `ProSystem` for Atari 7800, `VICE x64sc` for C64, `Mupen64Plus-Next` for Nintendo 64 or `PUAE` for Amiga |
 | `coreVersion` | The exact version reported by the core, up to 32 characters. Use letters, digits, `.`, `+` or `-`. A single internal space can precede a letter or digit, as in `1.3e 8a88014`. |
-| `options` | Absent or `{}`. SameBoy accepts `{"sameboy_model":"Game Boy"}` for `gb` or `{"sameboy_model":"Game Boy Color"}` for `gbc`. C64 accepts `vice_joyport` (`1` or `2`), `vice_c64_model` (`C64 PAL` or `C64 NTSC`) and fixed VICE settings that match the launcher’s replay defaults. Amiga accepts the PUAE profiles, multidrive setting and fixed values below. Option values are strings. |
+| `options` | Absent or `{}`. SameBoy accepts `{"sameboy_model":"Game Boy"}` for `gb` or `{"sameboy_model":"Game Boy Color"}` for `gbc`. C64 accepts `vice_joyport` (`1` or `2`), `vice_c64_model` (`C64 PAL` or `C64 NTSC`), `vice_drive_true_emulation` (`enabled` or `disabled`) and fixed VICE settings that match the launcher’s replay defaults. Amiga accepts the PUAE profiles, multidrive setting and fixed values below. Option values are strings. |
 | `startKey` | Optional C64 key sent by a recorded Start tap. Accepts `Space`, `Return` or `F1` through `F8`, case-insensitively. |
 | `selectKey` | Optional C64 key sent by a recorded Select tap, with the same values as `startKey`. |
 | `buttonActions` | Optional C64 or Amiga object from a button name to an action, with the buttons and the system's actions of `<button>_action`, such as `{"y": "run_stop"}` on C64 or `{"start": "f1"}` on Amiga. On C64, `start` cannot be combined with `startKey`, nor `select` with `selectKey`. |
@@ -386,9 +386,10 @@ and the video start. Edited Nintendo 64 recordings publish `video_timeline`
 with `frames_per_second` and `segments`; the public document omits `uploadId`.
 For C64, it publishes any supplied replay settings as
 `input_overrides` with `joystick_port` (`port_1` or `port_2`),
-`video_standard` (`pal` or `ntsc`), a lowercase `start_key` and
-`select_key`, and one `<button>_action` per entry in `buttonActions`. For Amiga,
-it publishes the `buttonActions` the same way, and stores `gameSha1` followed
+`video_standard` (`pal` or `ntsc`), `true_drive_emulation` (`enabled`),
+a lowercase `start_key` and `select_key`, and one `<button>_action` per entry in
+`buttonActions`. The replay default `disabled` stores no drive emulation override.
+For Amiga, it publishes the `buttonActions` the same way, and stores `gameSha1` followed
 by `disks[].sha1` as `amiga_setup.disk_sha1s` in slot order from disk 1,
 together with the captured `kickstart` profile and `drive_count` (1 to 4).
 Both `releases[].recordings` references and the anonymous
