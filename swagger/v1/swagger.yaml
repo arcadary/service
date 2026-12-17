@@ -558,6 +558,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -568,10 +572,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -706,6 +706,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -716,10 +720,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -854,6 +854,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -864,10 +868,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -1002,6 +1002,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -1012,10 +1016,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -1150,6 +1150,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -1160,10 +1164,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -1298,6 +1298,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -1308,10 +1312,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -1446,6 +1446,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -1456,10 +1460,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -1594,6 +1594,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -1604,10 +1608,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -1742,6 +1742,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -1752,10 +1756,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -1890,6 +1890,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -1900,10 +1904,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -2038,6 +2038,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -2048,10 +2052,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -2186,6 +2186,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -2196,10 +2200,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -2334,6 +2334,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -2344,10 +2348,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -2482,6 +2482,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -2492,10 +2496,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -2630,6 +2630,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -2640,10 +2644,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
@@ -2778,6 +2778,10 @@ paths:
                               - plus
                               - colon
                               - swap_joystick_port
+                              - l2
+                              - r2
+                              - l3
+                              - r3
                               - c_up
                               - c_down
                               - c_left
@@ -2788,10 +2792,6 @@ paths:
                               - triangle
                               - l1
                               - r1
-                              - l2
-                              - r2
-                              - l3
-                              - r3
                               - reset
                               - fire_1
                               - pause
