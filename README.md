@@ -168,7 +168,7 @@ are Arcadary's own names. Each linked gamepad profile supplies its effective bin
 NES has `expansion_port` with the value `none`, which disconnects an expansion
 device the emulator would select: Lode Runner (USA) needs
 `{"expansion_port": "none"}` so the Family BASIC Keyboard does not take over
-Start and Right. On every system except Arcade, releases can assign any of the
+Start and Right. On every system, releases can assign any of the
 16 gamepad buttons to any input of that system with `<button>_action`, such as
 `{"l2_action": "select"}` on SNES or `{"y_action": "run_stop"}` on Commodore 64.
 `none` switches a button off, including on Amiga and Commodore 64.
