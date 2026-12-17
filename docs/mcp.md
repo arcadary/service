@@ -386,9 +386,10 @@ and the video start. Edited Nintendo 64 recordings publish `video_timeline`
 with `frames_per_second` and `segments`; the public document omits `uploadId`.
 For C64, it publishes any supplied replay settings as
 `input_overrides` with `joystick_port` (`port_1` or `port_2`),
-`video_standard` (`pal` or `ntsc`), a lowercase `start_key` and
-`select_key`, and one `<button>_action` per entry in `buttonActions`. For Amiga,
-it publishes the `buttonActions` the same way, and stores `gameSha1` followed
+`video_standard` (`pal` or `ntsc`), `true_drive_emulation` (`enabled`),
+a lowercase `start_key` and `select_key`, and one `<button>_action` per entry in
+`buttonActions`. The replay default `disabled` stores no drive emulation override.
+For Amiga, it publishes the `buttonActions` the same way, and stores `gameSha1` followed
 by `disks[].sha1` as `amiga_setup.disk_sha1s` in slot order from disk 1,
 together with the captured `kickstart` profile and `drive_count` (1 to 4).
 Both `releases[].recordings` references and the anonymous
