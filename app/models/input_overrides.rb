@@ -73,6 +73,9 @@ module InputOverrides
       "video_standard" => { label: "Video standard", values: { "pal" => "PAL", "ntsc" => "NTSC" } },
       "true_drive_emulation" => { label: "True drive emulation", values: { "enabled" => "On (disk loaders and copy protection, also in replays)", "disabled" => "Off (disks that only load without it, also in live play)" } },
       **button_actions(values: C64_ACTIONS)
+    },
+    "arcade" => {
+      "two_player_start" => { label: "2P start on the first controller", values: { "select_start" => "Hold Select and tap Start (the players take turns)" } }
     }
   }.freeze
   REGISTRY = HARDWARE.merge(CONSOLE_INPUTS.transform_values { |inputs| button_actions(values: inputs) }) do |_, hardware, buttons|

@@ -115,6 +115,7 @@ class McpCatalogToolsService
         "<button>_action maps any gamepad button (a, b, x, y by their face labels, start, select, d-pad up to right, l, r, l2, r2, l3, r3) to any input of that system. " \
         "none switches a button off. Amiga and C64 accept keys, joystick actions and virtual keyboard; Amiga also accepts mouse clicks. C64 keys use their C64 names, such as run_stop, commodore, restore or f2. " \
         "A release sets start_key or start_action, and select_key or select_action, not both. Start applies to taps only. L/R swap Amiga disks when needed. " \
+        "On Arcade, set two_player_start to select_start only when the players take turns on the first controller: hold Select and tap Start for two players. " \
         "While an Amiga release has a recording, changing its kickstart, disk_count, amiga_drive_count or a <button>_action returns release_has_recordings. " \
         "Set true_drive_emulation to enabled for disks whose loader or copy protection needs drive emulation, also in replays, or to disabled for disks that only load without it, also in live play. " \
         "SNES and N64 retain set_controller_profile; a button's <button>_action takes precedence over its profile binding.",

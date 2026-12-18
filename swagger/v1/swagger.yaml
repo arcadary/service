@@ -2836,6 +2836,10 @@ paths:
                               enum:
                               - enabled
                               - disabled
+                            two_player_start:
+                              type: string
+                              enum:
+                              - select_start
                             pad_south:
                               type: string
                               enum:
