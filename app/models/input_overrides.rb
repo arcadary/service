@@ -40,7 +40,7 @@ module InputOverrides
     "gb" => NINTENDO_PAD,
     "gbc" => NINTENDO_PAD,
     "snes" => SNES_PAD,
-    "arcade" => SNES_PAD.merge("l2" => "L2", "r2" => "R2", "l3" => "L3", "r3" => "R3", "select" => "Insert coin", "start_2" => "2P start"),
+    "arcade" => SNES_PAD.merge("l2" => "L2", "r2" => "R2", "l3" => "L3", "r3" => "R3", "select" => "Insert coin"),
     "n64" => { "a" => "A", "b" => "B", "z" => "Z", "l" => "L", "r" => "R", "start" => "Start",
       "c_up" => "C up", "c_down" => "C down", "c_left" => "C left", "c_right" => "C right" }.merge(DIRECTIONS),
     "ps1" => { "cross" => "Cross", "circle" => "Circle", "square" => "Square", "triangle" => "Triangle", "l1" => "L1", "r1" => "R1",
@@ -73,6 +73,9 @@ module InputOverrides
       "video_standard" => { label: "Video standard", values: { "pal" => "PAL", "ntsc" => "NTSC" } },
       "true_drive_emulation" => { label: "True drive emulation", values: { "enabled" => "On (disk loaders and copy protection, also in replays)", "disabled" => "Off (disks that only load without it, also in live play)" } },
       **button_actions(values: C64_ACTIONS)
+    },
+    "arcade" => {
+      "two_player_start" => { label: "2P start on the first controller", values: { "select_start" => "Hold Select and tap Start (the players take turns)" } }
     }
   }.freeze
   REGISTRY = HARDWARE.merge(CONSOLE_INPUTS.transform_values { |inputs| button_actions(values: inputs) }) do |_, hardware, buttons|

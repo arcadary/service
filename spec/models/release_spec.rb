@@ -22,8 +22,8 @@ RSpec.describe Release, type: :model do
     expect(build(:release, system: "nes", input_overrides: { "y_action" => "a", "expansion_port" => "none" })).to be_valid
     expect(build(:release, system: "snes", input_overrides: { "l2_action" => "select" })).to be_valid
     expect(build(:release, system: "n64", input_overrides: { "y_action" => "c_up" })).to be_valid
-    expect(build(:release, system: "arcade", mame_shortname: "pacman", input_overrides: { "y_action" => "select", "r3_action" => "start_2" })).to be_valid
-    expect(build(:release, system: "snes", input_overrides: { "r3_action" => "start_2" })).not_to be_valid
+    expect(build(:release, system: "arcade", mame_shortname: "pacman", input_overrides: { "y_action" => "select", "two_player_start" => "select_start" })).to be_valid
+    expect(build(:release, system: "snes", input_overrides: { "two_player_start" => "select_start" })).not_to be_valid
     expect(build(:release, system: "nes", input_overrides: { "y_action" => "z" })).not_to be_valid
   end
 

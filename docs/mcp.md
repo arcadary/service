@@ -63,6 +63,10 @@ drive in replays and play from here as well, not only in live play. It is
 `disabled` for a disk that only loads without drive emulation: the launcher
 then leaves it off in live play as well.
 
+On Arcade, `two_player_start` is `select_start` for a game whose players take
+turns on the first controller: holding Select and tapping Start then starts a
+two-player game. Start on the second controller always does.
+
 On every system, `<button>_action` assigns one of the first
 controller's buttons to an input of that system. Any button can send any input,
 including buttons the original controller did not have. The buttons are `a`, `b`,
@@ -75,7 +79,7 @@ Consoles accept these inputs, plus `up`, `down`, `left` and `right`:
 | --- | --- |
 | `nes`, `gb`, `gbc` | `a`, `b`, `select`, `start` |
 | `snes` | `a`, `b`, `x`, `y`, `l`, `r`, `select`, `start` |
-| `arcade` | `a`, `b`, `x`, `y`, `l`, `r`, `l2`, `r2`, `l3`, `r3`, `select` (insert coin), `start`, `start_2` (the cabinet's 2P start) |
+| `arcade` | `a`, `b`, `x`, `y`, `l`, `r`, `l2`, `r2`, `l3`, `r3`, `select` (insert coin), `start` |
 | `n64` | `a`, `b`, `z`, `l`, `r`, `start`, `c_up`, `c_down`, `c_left`, `c_right` |
 | `ps1` | `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select`, `start` |
 | `atari2600` | `fire`, `select`, `reset` |

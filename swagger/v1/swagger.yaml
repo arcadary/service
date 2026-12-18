@@ -562,7 +562,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -711,7 +710,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -860,7 +858,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -1009,7 +1006,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -1158,7 +1154,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -1307,7 +1302,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -1456,7 +1450,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -1605,7 +1598,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -1754,7 +1746,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -1903,7 +1894,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -2052,7 +2042,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -2201,7 +2190,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -2350,7 +2338,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -2499,7 +2486,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -2648,7 +2634,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -2797,7 +2782,6 @@ paths:
                               - r2
                               - l3
                               - r3
-                              - start_2
                               - c_up
                               - c_down
                               - c_left
@@ -2852,6 +2836,10 @@ paths:
                               enum:
                               - enabled
                               - disabled
+                            two_player_start:
+                              type: string
+                              enum:
+                              - select_start
                             pad_south:
                               type: string
                               enum:
