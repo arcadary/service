@@ -40,7 +40,7 @@ module InputOverrides
     "gb" => NINTENDO_PAD,
     "gbc" => NINTENDO_PAD,
     "snes" => SNES_PAD,
-    "arcade" => SNES_PAD.merge("l2" => "L2", "r2" => "R2", "l3" => "L3", "r3" => "R3", "select" => "Insert coin"),
+    "arcade" => SNES_PAD.merge("l2" => "L2", "r2" => "R2", "l3" => "L3", "r3" => "R3", "select" => "Insert coin", "start_2" => "2P start"),
     "n64" => { "a" => "A", "b" => "B", "z" => "Z", "l" => "L", "r" => "R", "start" => "Start",
       "c_up" => "C up", "c_down" => "C down", "c_left" => "C left", "c_right" => "C right" }.merge(DIRECTIONS),
     "ps1" => { "cross" => "Cross", "circle" => "Circle", "square" => "Square", "triangle" => "Triangle", "l1" => "L1", "r1" => "R1",

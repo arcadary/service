@@ -75,7 +75,7 @@ Consoles accept these inputs, plus `up`, `down`, `left` and `right`:
 | --- | --- |
 | `nes`, `gb`, `gbc` | `a`, `b`, `select`, `start` |
 | `snes` | `a`, `b`, `x`, `y`, `l`, `r`, `select`, `start` |
-| `arcade` | `a`, `b`, `x`, `y`, `l`, `r`, `l2`, `r2`, `l3`, `r3`, `select` (insert coin), `start` |
+| `arcade` | `a`, `b`, `x`, `y`, `l`, `r`, `l2`, `r2`, `l3`, `r3`, `select` (insert coin), `start`, `start_2` (the cabinet's 2P start) |
 | `n64` | `a`, `b`, `z`, `l`, `r`, `start`, `c_up`, `c_down`, `c_left`, `c_right` |
 | `ps1` | `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select`, `start` |
 | `atari2600` | `fire`, `select`, `reset` |
